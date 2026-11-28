@@ -271,7 +271,7 @@ func parseAddresses(addresses string) ([]net.Addr, error) {
 // then goes to the next server.
 func newResolver(servers *atomic.Pointer[[]string]) *net.Resolver {
 	// first is the position of the server to ask first.
-	var first atomic.Uint32
+	var first atomic.Int64
 	return &net.Resolver{
 		PreferGo: true,
 		// Go would ask the servers of /etc/resolv.conf, which Android does
@@ -282,7 +282,7 @@ func newResolver(servers *atomic.Pointer[[]string]) *net.Resolver {
 			if list == nil || len(*list) == 0 {
 				return dialer.DialContext(ctx, network, address)
 			}
-			count := uint32(len(*list))
+			count := int64(len(*list))
 			start := first.Load()
 			var errs []error
 			for i := range count {
@@ -303,8 +303,8 @@ func newResolver(servers *atomic.Pointer[[]string]) *net.Resolver {
 // answer cannot be read, the resolver asks the next server first.
 type askedConn struct {
 	net.Conn
-	first        *atomic.Uint32
-	index, count uint32
+	first        *atomic.Int64
+	index, count int64
 }
 
 func (c *askedConn) Read(b []byte) (int, error) {
