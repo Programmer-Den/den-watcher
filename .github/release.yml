@@ -1,0 +1,13 @@
+# Groups the notes GitHub writes for a release by the pull requests' Change
+# labels (.github/labels.json). The Release workflow uses them when
+# docs/releases has no notes for the version.
+changelog:
+  categories:
+    - title: New
+      labels: [feature]
+    - title: Fixes
+      labels: [bugfix]
+    - title: Dependencies
+      labels: [dependencies]
+    - title: Other changes
+      labels: ['*']

@@ -102,6 +102,7 @@ bash ci/check-demo-covers-addons.sh
 | `windows.yml` | the x64 and arm64 MSIs, installs and uninstalls them on Windows; attaches them to releases |
 | `linux.yml` | the Linux archives, tests install, update and uninstall under systemd; attaches them to releases |
 | `android.yml` | the APKs of the Android phone app and hub app, after their unit tests and Android's lint, on pull requests that change `android/` or `backend/mobile/` and on main; attaches them to releases, signed with the release key. For a pull request from this repository it also pushes screenshots of both apps to the branch `pr-screenshots-<number>`, under `android/` (the hub app's start with `hub-`) |
+| `release.yml` | started by hand on main: counts the next version from the pull requests since the newest release and leaves a draft release with the notes from `docs/releases` (see below) |
 | `vulnerabilities.yml` | every night, the updates that fix known vulnerabilities on main (`ci/fix-vulnerabilities.sh`), as one pull request; fails when a vulnerability has no fix yet |
 | `demo.yml` | publishes the demo of a release to the root of GitHub Pages on its release tag (not for a release marked as a pre-release, nor for a tag older than the newest release, such as a bugfix 1.0.5 after 1.1.0), and the demo of main to `main/` on every merge to main that changes the frontend; when a pre-release is later made a full release, run it by hand (*Run workflow*) on the tag |
 
@@ -109,8 +110,11 @@ A release is published on GitHub with a tag such as `1.0.4`; the workflows build
 
 The version counts the pull requests merged since the last release, in order:
 
-- Each feature raises the last number: `1.0.3` becomes `1.0.4`. The tenth feature raises the middle one instead: `1.0.9` becomes `1.1.0`.
+- Each feature raises the last number: `4.0.3` becomes `4.0.4`. After 99 the middle one goes up instead: `4.0.99` becomes `4.1.0` (and `4.99.99` becomes `5.0.0`).
 - Each bugfix adds a letter or moves it on: `1.0.4` becomes `1.0.4a`, then `1.0.4b`; after `z` comes `aa`. The next feature drops the letters again.
+- A dependency update counts as a bugfix; documentation and maintenance count nothing. A pull request that fixes several bugs counts one letter for each.
+
+To release, write the notes in `docs/releases/<version>.md` and merge them, then run the `release.yml` workflow (*Actions › Release › Run workflow* on main, also from the GitHub app). It counts the pull requests since the newest release by their Change label with `ci/release-version.sh` and lists them in the run's summary, takes the version from the newest notes in `docs/releases` that have no release yet (or the one typed in, or else the counted one), and leaves a draft release on main's commit with those notes (or GitHub's, grouped by label with `.github/release.yml`, when there are none). Publishing the draft pushes the tag, which starts the workflows above. Ticking *Publish* publishes it right away and starts them itself. The label count gives a pull request that fixes several bugs only one letter, so check the counted version against the rules above before writing the notes.
 
 The Android app is signed with one key for every release, so each APK installs over the one before; a release without it fails. Make it once and keep a copy somewhere safe, as an app signed with another key cannot update it:
 

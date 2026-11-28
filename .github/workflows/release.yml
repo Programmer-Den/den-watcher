@@ -1,0 +1,172 @@
+name: Release
+
+# Prepares the next release from main, started by hand with *Run workflow*
+# (also from the GitHub app on a phone). It counts the pull requests merged
+# since the newest release by their Change labels (ci/release-version.sh): a
+# feature raises the last number, a bugfix or a dependency update adds a
+# letter, documentation and maintenance count nothing. The version is the one
+# typed in, else the newest notes in docs/releases that have no release yet,
+# else the counted one; the run's summary lists every pull request and how it
+# counted. The notes are docs/releases/<version>.md, or GitHub's notes grouped
+# by label (.github/release.yml) when there is no such file.
+#
+# By default the release is left as a draft with its tag on main's commit.
+# Publishing it on GitHub pushes the tag, which starts the Docker, Linux,
+# Windows, Android and demo workflows as before. With *Publish* ticked the
+# workflow publishes it itself and starts those workflows on the tag, since a
+# tag the workflow token makes starts no workflow.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version, such as 4.0.34 or 4.0.33e (empty takes it from docs/releases or counts it)
+        required: false
+        default: ''
+      publish:
+        description: Publish right away instead of leaving a draft
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Prepare the release
+    runs-on: ubuntu-latest
+    permissions:
+      # Creates the release and its tag.
+      contents: write
+      # Starts the build workflows on the tag when it publishes.
+      actions: write
+      pull-requests: read
+    steps:
+      - name: Only from main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "Run the Release workflow on main, not on $GITHUB_REF_NAME." >&2
+          exit 1
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The commits since the last release and the tags.
+          fetch-depth: 0
+
+      - name: Count the version and write the notes
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          releases="$(gh release list --exclude-drafts --exclude-pre-releases --limit 1000 --json tagName --jq '.[].tagName')"
+          last="$(bash ci/release-version.sh newest <<< "$releases")"
+          if ! git rev-parse -q --verify "refs/tags/$last" > /dev/null; then
+            echo "The newest release $last has no tag in the repository." >&2
+            exit 1
+          fi
+
+          # The squash-merged pull requests since the last release, in merge order.
+          mapfile -t numbers < <(git log --reverse --first-parent --format=%s "$last..HEAD" | sed -nE 's/.*\(#([0-9]+)\)$/\1/p')
+          kinds=()
+          {
+            echo "## Since $last"
+            echo
+            echo "| Pull request | Labels | Counts as |"
+            echo "| --- | --- | --- |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          for number in "${numbers[@]}"; do
+            labels="$(gh pr view "$number" --json labels --jq '[.labels[].name] | join(",")')"
+            case ",$labels," in
+              *,feature,*) kind=feature ;;
+              *,bugfix,* | *,dependencies,*) kind=fix ;;
+              *) kind=none ;;
+            esac
+            kinds+=("$kind")
+            echo "| #$number | ${labels//,/, } | $kind |" >> "$GITHUB_STEP_SUMMARY"
+          done
+          counted="$(bash ci/release-version.sh next "$last" "${kinds[@]}")"
+          echo >> "$GITHUB_STEP_SUMMARY"
+          echo "Counted: **$counted** (a pull request that fixes several bugs counts as one letter here; type the version to count each)." >> "$GITHUB_STEP_SUMMARY"
+
+          # The version typed in, else the newest notes without a release, else the counted one.
+          version="${VERSION#v}"
+          if [[ -z "$version" ]]; then
+            noted=""
+            for file in docs/releases/*.md; do
+              [[ -e "$file" ]] || continue
+              name="$(basename "$file" .md)"
+              if bash ci/release-version.sh newer "$name" "$last" 2> /dev/null &&
+                { [[ -z "$noted" ]] || bash ci/release-version.sh newer "$name" "$noted"; }; then
+                noted="$name"
+              fi
+            done
+            version="${noted:-$counted}"
+          fi
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([a-z]*|-[0-9A-Za-z.]+)$ ]]; then
+            echo "$version is not a release version; use <major>.<minor>.<patch>, such as 4.0.34, with letters for bugfixes, such as 4.0.33e, or a word after a dash for a pre-release, such as 4.1.0-rc1." >&2
+            exit 1
+          fi
+          prerelease=false
+          if [[ "$version" == *-* ]]; then
+            prerelease=true
+          elif ! bash ci/release-version.sh newer "$version" "$last"; then
+            echo "$version is not newer than the last release $last." >&2
+            exit 1
+          fi
+          if git rev-parse -q --verify "refs/tags/$version" > /dev/null; then
+            echo "The tag $version already exists." >&2
+            exit 1
+          fi
+          if [[ "$version" != "$counted" ]]; then
+            echo "Releasing **$version** instead of the counted $counted." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+          if [[ -f "docs/releases/$version.md" ]]; then
+            cp "docs/releases/$version.md" "$RUNNER_TEMP/notes.md"
+            if ! grep -q 'Full Changelog' "$RUNNER_TEMP/notes.md"; then
+              printf '\n**Full Changelog**: %s/%s/compare/%s...%s\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$last" "$version" >> "$RUNNER_TEMP/notes.md"
+            fi
+          else
+            echo "docs/releases/$version.md does not exist, so the notes are GitHub's, grouped by label." >> "$GITHUB_STEP_SUMMARY"
+            gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" -f tag_name="$version" -f target_commitish="$GITHUB_SHA" -f previous_tag_name="$last" --jq .body > "$RUNNER_TEMP/notes.md"
+          fi
+          {
+            echo "version=$version"
+            echo "prerelease=$prerelease"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ steps.version.outputs.version }}
+          PRERELEASE: ${{ steps.version.outputs.prerelease }}
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          set -euo pipefail
+          # A draft of the same version from an earlier run is replaced.
+          if draft="$(gh release view "$VERSION" --json isDraft --jq .isDraft 2> /dev/null)"; then
+            if [[ "$draft" != true ]]; then
+              echo "The release $VERSION already exists." >&2
+              exit 1
+            fi
+            gh release delete "$VERSION" --yes
+          fi
+          flags=()
+          [[ "$PUBLISH" == true ]] || flags+=(--draft)
+          [[ "$PRERELEASE" == true ]] && flags+=(--prerelease)
+          url="$(gh release create "$VERSION" --target "$GITHUB_SHA" --title "$VERSION" --notes-file "$RUNNER_TEMP/notes.md" "${flags[@]}")"
+          if [[ "$PUBLISH" != true ]]; then
+            echo "Draft release: $url. Publish it there to start the builds." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          for workflow in docker.yml linux.yml windows.yml android.yml demo.yml; do
+            gh workflow run "$workflow" --ref "$VERSION"
+          done
+          echo "Published $url and started the Docker, Linux, Windows, Android and demo workflows on $VERSION." >> "$GITHUB_STEP_SUMMARY"
