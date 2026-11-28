@@ -262,9 +262,16 @@ func parseAddresses(addresses string) ([]net.Addr, error) {
 	return addrs, nil
 }
 
-// newResolver returns a resolver that asks the servers in order, as they are
-// at each lookup; while there are none yet, the one Go would ask.
+// newResolver returns a resolver that asks the servers as they are at each
+// lookup, starting with the last one that answered; while there are none yet,
+// the one Go would ask.
+//
+// A UDP dial succeeds without asking anything, so a server that does not
+// answer shows only when reading its answer fails: the next dial, Go's retry,
+// then goes to the next server.
 func newResolver(servers *atomic.Pointer[[]string]) *net.Resolver {
+	// first is the position of the server to ask first.
+	var first atomic.Int64
 	return &net.Resolver{
 		PreferGo: true,
 		// Go would ask the servers of /etc/resolv.conf, which Android does
@@ -272,18 +279,38 @@ func newResolver(servers *atomic.Pointer[[]string]) *net.Resolver {
 		Dial: func(ctx context.Context, network, address string) (net.Conn, error) {
 			var dialer net.Dialer
 			list := servers.Load()
-			if list == nil {
+			if list == nil || len(*list) == 0 {
 				return dialer.DialContext(ctx, network, address)
 			}
+			count := int64(len(*list))
+			start := first.Load()
 			var errs []error
-			for _, server := range *list {
-				conn, err := dialer.DialContext(ctx, network, server)
+			for i := range count {
+				index := (start + i) % count
+				conn, err := dialer.DialContext(ctx, network, (*list)[index])
 				if err == nil {
-					return conn, nil
+					first.CompareAndSwap(start, index)
+					return &askedConn{Conn: conn, first: &first, index: index, count: count}, nil
 				}
 				errs = append(errs, err)
 			}
 			return nil, errors.Join(errs...)
 		},
 	}
+}
+
+// askedConn is the connection to one of the resolver's servers; when its
+// answer cannot be read, the resolver asks the next server first.
+type askedConn struct {
+	net.Conn
+	first        *atomic.Int64
+	index, count int64
+}
+
+func (c *askedConn) Read(b []byte) (int, error) {
+	n, err := c.Conn.Read(b)
+	if err != nil && !errors.Is(err, net.ErrClosed) {
+		c.first.CompareAndSwap(c.index, (c.index+1)%c.count)
+	}
+	return n, err
 }

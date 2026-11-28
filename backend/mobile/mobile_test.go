@@ -80,6 +80,48 @@ func TestNewResolverAsksTheServersInOrder(t *testing.T) {
 	_ = conn.Close()
 }
 
+func TestNewResolverAsksTheNextServerAfterOneDidNotAnswer(t *testing.T) {
+	// A UDP dial succeeds even to a server that does not answer, so only a
+	// failed read moves the resolver on to the next server.
+	quiet, err := net.ListenPacket("udp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = quiet.Close() }()
+	answering, err := net.ListenPacket("udp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = answering.Close() }()
+	var servers atomic.Pointer[[]string]
+	servers.Store(&[]string{quiet.LocalAddr().String(), answering.LocalAddr().String()})
+	r := newResolver(&servers)
+
+	conn, err := r.Dial(context.Background(), "udp", "ignored:53")
+	if err != nil {
+		t.Fatalf("Dial() error = %v", err)
+	}
+	if got := conn.RemoteAddr().String(); got != quiet.LocalAddr().String() {
+		t.Fatalf("the first Dial() reached %s, want the first server %s", got, quiet.LocalAddr())
+	}
+	_ = conn.SetReadDeadline(time.Now().Add(10 * time.Millisecond))
+	if _, err := conn.Read(make([]byte, 1)); err == nil {
+		t.Fatal("Read() from the quiet server error = nil, want a timeout")
+	}
+	_ = conn.Close()
+
+	for range 2 {
+		conn, err = r.Dial(context.Background(), "udp", "ignored:53")
+		if err != nil {
+			t.Fatalf("Dial() error = %v", err)
+		}
+		if got := conn.RemoteAddr().String(); got != answering.LocalAddr().String() {
+			t.Errorf("Dial() after a timeout reached %s, want the next server %s", got, answering.LocalAddr())
+		}
+		_ = conn.Close()
+	}
+}
+
 func TestNewResolverAsksGosServerWhileNoneWasPassed(t *testing.T) {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {

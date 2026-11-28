@@ -355,18 +355,22 @@ func withHistory(ctx context.Context, sampler *metrics.Sampler, store *history.S
 	if err != nil {
 		return server.Site{}, nil, err
 	}
-	if phone.Name != "" {
-		// A wrong code or a name another device has must not stop the hub:
-		// it runs without its own phone, and the log says why.
-		if err := others.KeepPhone(ctx, phone.Name, phone.Code); err != nil {
-			slog.Error("the phone in HUB_OWN_PHONE is left out", "error", err)
-		}
-	}
 
 	recent := &history.Recent{}
 	recorder := &history.Recorder{Store: store, Recent: recent, Collector: sampler.Reusing(reuseFor), Device: history.LocalDevice, MaxEntries: historyEntries, WiFi: store}
 	pruner := &history.Pruner{Store: store, Retention: retention, PhoneRetention: phoneRetention}
 	var recording sync.WaitGroup
+	if phone.Name != "" {
+		// In the background, as it waits while a removed device of the same
+		// name is still being deleted. A wrong code or a name another device
+		// has must not stop the hub: it runs without its own phone, and the
+		// log says why.
+		recording.Go(func() {
+			if err := others.KeepPhone(ctx, phone.Name, phone.Code); err != nil && ctx.Err() == nil {
+				slog.Error("the phone in HUB_OWN_PHONE is left out", "error", err)
+			}
+		})
+	}
 	recording.Go(func() { recorder.Run(ctx) })
 	recording.Go(func() { pruner.Run(ctx) })
 	recording.Go(func() { store.RunFlusher(ctx) })
