@@ -278,23 +278,40 @@ func (h *Hub) AddPhone(ctx context.Context, name, code string) (Device, error) {
 	return device, nil
 }
 
+// keepPhoneRetry is how long KeepPhone waits before it tries again while a
+// removed device of the same name is still being deleted.
+var keepPhoneRetry = 10 * time.Second
+
 // KeepPhone adds the phone with the pairing code as AddPhone does, unless
 // the hub has a phone with that code already, under whatever name it was
 // given since. The Android hub app pairs the phone part of its own device so,
-// at every start, without the Devices dialog.
+// at every start, without the Devices dialog. While a removed device of the
+// same name is still being deleted, it tries again until that is done or ctx
+// is, so it is run in the background.
 func (h *Hub) KeepPhone(ctx context.Context, name, code string) error {
 	normalized, err := checkCode(code)
 	if err != nil {
 		return err
 	}
-	h.mu.Lock()
-	known := h.phoneWith(normalized) != nil
-	h.mu.Unlock()
-	if known {
-		return nil
+	for {
+		h.mu.Lock()
+		known := h.phoneWith(normalized) != nil
+		h.mu.Unlock()
+		if known {
+			return nil
+		}
+		_, err = h.AddPhone(ctx, name, code)
+		if !errors.Is(err, errRemoving) {
+			return err
+		}
+		timer := time.NewTimer(keepPhoneRetry)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return ctx.Err()
+		case <-timer.C:
+		}
 	}
-	_, err = h.AddPhone(ctx, name, code)
-	return err
 }
 
 // phoneWith returns the phone with the pairing code, or nil. Every phone's

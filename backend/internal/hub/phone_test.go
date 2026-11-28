@@ -920,3 +920,45 @@ func TestKeepPhoneAddsThePhoneOnce(t *testing.T) {
 		t.Errorf("KeepPhone() with a wrong code error = %v, want problem %q", err, ProblemPairingWrong)
 	}
 }
+
+func TestKeepPhoneWaitsForARemovedDeviceOfTheSameName(t *testing.T) {
+	ctx := context.Background()
+	h := openTestHub(t, openTestStore(t), nil)
+	defer func(retry time.Duration) { keepPhoneRetry = retry }(keepPhoneRetry)
+	keepPhoneRetry = 10 * time.Millisecond
+
+	removed := make(chan struct{})
+	h.mu.Lock()
+	if h.removing == nil {
+		h.removing = map[string]chan struct{}{}
+	}
+	h.removing["old-pixel"] = removed
+	h.mu.Unlock()
+	kept := make(chan error, 1)
+	go func() { kept <- h.KeepPhone(ctx, "Old Pixel", "7KQM-X2RP") }()
+	// The first try gives up after removingWait; KeepPhone tries again.
+	time.Sleep(removingWait + 100*time.Millisecond)
+	select {
+	case err := <-kept:
+		t.Fatalf("KeepPhone() returned %v while the device was being removed, want it to wait", err)
+	default:
+	}
+	h.mu.Lock()
+	delete(h.removing, "old-pixel")
+	h.mu.Unlock()
+	close(removed)
+	select {
+	case err := <-kept:
+		if err != nil {
+			t.Fatalf("KeepPhone() error = %v once the device was removed", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("KeepPhone() did not add the phone once the device was removed")
+	}
+	h.mu.Lock()
+	found := h.find("old-pixel") != nil
+	h.mu.Unlock()
+	if !found {
+		t.Error("the phone is missing after KeepPhone()")
+	}
+}

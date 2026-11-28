@@ -26,17 +26,20 @@ object Root {
     /**
      * Reads the files in one `su` call: the processor's counters twice, a
      * second apart, for its usage in between, the clock of each group of
-     * cores and each thermal zone's name and temperature.
+     * cores and each thermal zone's name and temperature. Only the cpu lines
+     * of /proc/stat are read: its intr line has a counter for every
+     * interrupt, kilobytes on some devices, and su waits once the output no
+     * longer fits the pipe, which is read only after su is done.
      */
     private val SCRIPT = """
-        cat /proc/stat
+        grep '^cpu' /proc/stat
         echo $END
         cat /sys/devices/system/cpu/cpufreq/policy*/scaling_cur_freq 2>/dev/null
         echo $END
         for zone in /sys/class/thermal/thermal_zone*; do echo "${'$'}(cat ${'$'}zone/type 2>/dev/null) ${'$'}(cat ${'$'}zone/temp 2>/dev/null)"; done
         echo $END
         sleep 1
-        cat /proc/stat
+        grep '^cpu' /proc/stat
     """.trimIndent()
 
     /** The most thermal zones kept, as den-watcher keeps of a device's sensors. */
