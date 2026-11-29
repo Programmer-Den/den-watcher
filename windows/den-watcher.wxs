@@ -100,7 +100,7 @@
     ALLOWED_HOSTS   other names this PC answers to, besides its IP addresses,
                     localhost, its hostname and .local names; comma-separated
     DISK_PATHS      drives or folders whose disks are shown, comma-separated
-                    (default: the system drive); the service does not start
+                    (default: every fixed drive); the service does not start
                     while one cannot be read, and says which in the event log
     UPDATE_CHECK    with WEBSITE=1, false to stop the daily check for a newer
                     release (default true); the installer refuses a value

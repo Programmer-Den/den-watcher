@@ -26,16 +26,22 @@ func TestDiskPaths(t *testing.T) {
 		value string
 		want  []string
 	}{
-		{"", []string{systemDisk()}},
+		{"", nil},
 		{"/", []string{"/"}},
 		{" /, /mnt/usb ,", []string{"/", "/mnt/usb"}},
 		{"/,/mnt/usb, /", []string{"/", "/mnt/usb"}},
 	}
+	t.Setenv("HOST_PROC", "")
 	for _, tt := range tests {
 		t.Setenv("DISK_PATHS", tt.value)
 		if got := diskPaths(); !reflect.DeepEqual(got, tt.want) {
 			t.Errorf("diskPaths() with DISK_PATHS=%q = %q, want %q", tt.value, got, tt.want)
 		}
+	}
+	t.Setenv("HOST_PROC", "/host/proc")
+	t.Setenv("DISK_PATHS", "")
+	if got := diskPaths(); !reflect.DeepEqual(got, []string{"/"}) {
+		t.Errorf("diskPaths() in a container = %q, want [/]", got)
 	}
 }
 

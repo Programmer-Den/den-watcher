@@ -115,6 +115,9 @@ type Collector struct {
 	// count to what den-watcher uses; empty leaves it out.
 	DatabasePath string
 
+	// diskPaths are the paths whose disks are read; with none, the disks
+	// localDisks finds at each reading, so one plugged in or taken out
+	// shows up without a restart.
 	diskPaths      []string
 	disks          *diskReader
 	gpus           *gpuReader
@@ -151,7 +154,10 @@ type Collector struct {
 // NewCollector returns a Collector for the machine the program runs on that
 // reports the disk usage of the filesystems holding diskPaths. It fails when
 // one of the paths cannot be read; one that does not answer in time, such as
-// a share whose server is away, is left out until it answers.
+// a share whose server is away, is left out until it answers. With no paths
+// it reports the disks of the machine: on Windows every fixed drive, on
+// Linux / and every other disk mounted, and elsewhere /. One of them that
+// cannot be read, such as a drive locked by BitLocker, is left out.
 func NewCollector(ctx context.Context, diskPaths []string) (*Collector, error) {
 	disks := newDiskReader()
 	if err := disks.check(ctx, diskPaths); err != nil {
@@ -245,7 +251,11 @@ func (c *Collector) readExtras(ctx context.Context, now time.Time) []Extra {
 // readDisks returns the usage of each disk, with its activity measured since
 // the previous call. The activity is only read for the disks that answered.
 func (c *Collector) readDisks(ctx context.Context) []Disk {
-	disks, devices := c.disks.read(ctx, c.diskPaths)
+	paths := c.diskPaths
+	if len(paths) == 0 {
+		paths = localDisks()
+	}
+	disks, devices := c.disks.read(ctx, paths)
 	answered := make([]string, len(disks))
 	for i, d := range disks {
 		answered[i] = d.Path

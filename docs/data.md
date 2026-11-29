@@ -64,7 +64,7 @@ Sensors and GPUs that share a name are numbered (`coretemp 1`, `coretemp 2`), so
 | Memory used | yes | yes | yes |
 | Available memory and cache | both | available only | no |
 | Swap | when a swap file or partition exists | page files | yes |
-| Disk usage | each path in `DISK_PATHS` | each drive in `DISK_PATHS` (default the system drive) | yes |
+| Disk usage | each path in `DISK_PATHS`; by default `/` and each other disk mounted from `/dev` (not loop devices or `/boot`), or only `/` in Docker | each drive in `DISK_PATHS`; by default every fixed drive, such as `C:\` and `D:\` (not network, USB stick or CD drives) | each path in `DISK_PATHS` (default `/`) |
 | Disk read/write speed | disks and partitions; for `/` inside Docker, the host's root disk | per drive letter | yes |
 | Disk operations per second | yes | yes | no |
 | Disk busy % and time per operation | yes | no | no |
