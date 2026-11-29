@@ -52,7 +52,17 @@ type ExtraItem struct {
 	Texts map[string]string `json:"texts,omitempty"`
 	// History asks a hub to keep the value's history and draw it as a chart.
 	History bool `json:"history,omitempty"`
+	// Alert is AlertWarning or AlertCritical while the value needs
+	// attention, so a hub raises an alert for it without knowing the value;
+	// empty for none.
+	Alert string `json:"alert,omitempty"`
 }
+
+// The levels an ExtraItem's Alert can have.
+const (
+	AlertWarning  = "warning"
+	AlertCritical = "critical"
+)
 
 // Unit says how a value of an ExtraItem is shown.
 type Unit string
@@ -160,6 +170,9 @@ func cleanItems(items []ExtraItem, maxEntries int) []ExtraItem {
 		item.Label = CleanText(item.Label)
 		item.Section = CleanText(item.Section)
 		item.Labels = cleanTranslations(item.Labels, MaxTextLength)
+		if item.Alert != AlertWarning && item.Alert != AlertCritical {
+			item.Alert = ""
+		}
 		if !knownUnits[item.Unit] {
 			item.Unit = UnitNumber
 		}

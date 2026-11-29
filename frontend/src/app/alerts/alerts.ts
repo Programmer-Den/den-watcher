@@ -16,6 +16,7 @@ const KNOWN_KINDS: readonly AlertKind[] = [
   'throttling',
   'smart',
   'wifi-lookalike',
+  'extra',
 ];
 
 /** The conditions of a Raspberry Pi's power supply and cooling that have a name on the page. */

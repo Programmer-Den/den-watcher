@@ -50,6 +50,8 @@ export interface ExtraItem {
   texts?: Record<string, string>;
   /** Whether the hub keeps its history, which is then drawn as a chart. */
   history?: boolean;
+  /** Set while the value needs attention, which the hub raises as an alert of the kind "extra". */
+  alert?: 'warning' | 'critical';
 }
 
 /** Describes the stored values of an extra, so its chart can be drawn. */

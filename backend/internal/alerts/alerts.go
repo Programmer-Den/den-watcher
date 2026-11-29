@@ -56,6 +56,9 @@ const (
 	// KindWiFiLookalike is a network nearby named like the one the device
 	// is connected to but secured otherwise; its subject is that name.
 	KindWiFiLookalike Kind = "wifi-lookalike"
+	// KindExtra is a value of a device's extras that the device itself marks
+	// as needing attention; its subject is the value's label.
+	KindExtra Kind = "extra"
 )
 
 // Alert is a value that needed attention, while it lasts or from the log.

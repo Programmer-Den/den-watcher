@@ -1,6 +1,7 @@
 package alerts
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"strings"
@@ -103,6 +104,7 @@ func conditions(ctx context.Context, target Target, now time.Time, levels map[st
 		list = append(list, a)
 	}
 	list = append(list, smartFailures(base, s.Extras)...)
+	list = append(list, marked(base, s.Extras)...)
 	list = append(list, lookalikes(base, s.WiFiNearby)...)
 	return list, true
 }
@@ -116,11 +118,38 @@ func smartFailures(base Alert, extras []metrics.Extra) []Alert {
 			continue
 		}
 		for _, item := range group.Items {
-			if strings.HasSuffix(item.ID, "-health") && item.Text == "✗" {
+			if smartFailed(group, item) {
 				a := base
 				a.Kind, a.Subject, a.Level = KindSMART, item.Section, Critical
 				list = append(list, a)
 			}
+		}
+	}
+	return list
+}
+
+// smartFailed reports whether item of group is a failed SMART check.
+func smartFailed(group metrics.Extra, item metrics.ExtraItem) bool {
+	return group.ID == "smart-checks" && strings.HasSuffix(item.ID, "-health") && item.Text == "✗"
+}
+
+// marked returns an alert for each value of the extras that its device marks
+// as needing attention, at the level it gives, other than a failed SMART
+// check, which smartFailures already raises. The subject is the value's label,
+// so a value whose label changes while it needs attention starts a new alert.
+func marked(base Alert, extras []metrics.Extra) []Alert {
+	var list []Alert
+	for _, group := range extras {
+		for _, item := range group.Items {
+			if item.Alert == "" || smartFailed(group, item) {
+				continue
+			}
+			a := base
+			a.Kind, a.Subject, a.Level = KindExtra, cmp.Or(item.Label, item.ID), Warning
+			if item.Alert == metrics.AlertCritical {
+				a.Level = Critical
+			}
+			list = append(list, a)
 		}
 	}
 	return list

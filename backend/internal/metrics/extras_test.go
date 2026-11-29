@@ -138,6 +138,18 @@ func TestCleanTranslationsKeepsTheSameLanguagesEveryTime(t *testing.T) {
 	}
 }
 
+func TestCleanExtrasKeepsOnlyKnownAlertLevels(t *testing.T) {
+	extras := []Extra{{ID: "nas", Title: "NAS", Items: []ExtraItem{
+		{ID: "backup", Label: "Backup", Unit: UnitText, Text: "failed", Alert: AlertCritical},
+		{ID: "deploy", Label: "Deploy", Unit: UnitText, Text: "failed", Alert: AlertWarning},
+		{ID: "files", Label: "Files", Unit: UnitText, Text: "odd", Alert: "panic"},
+	}}}
+	got := CleanExtras(extras, 64)[0].Items
+	if got[0].Alert != AlertCritical || got[1].Alert != AlertWarning || got[2].Alert != "" {
+		t.Errorf("got %+v", got)
+	}
+}
+
 func TestCleanExtrasCutsTheSection(t *testing.T) {
 	extras := []Extra{{ID: "smart", Title: "Disk health", Items: []ExtraItem{
 		{ID: "a", Label: "x", Section: strings.Repeat("s", MaxTextLength+5), Unit: UnitNumber, Value: number(1)},
