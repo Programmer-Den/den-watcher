@@ -1,0 +1,154 @@
+<h2 mat-dialog-title>{{ i18n.t('devicesDialog.editTitle') }}</h2>
+
+<mat-dialog-content>
+  @if (healthProblems().length) {
+    <section class="health" aria-labelledby="edit-devices-health">
+      <h3 id="edit-devices-health">{{ i18n.t('devicesDialog.healthTitle') }}</h3>
+      <ul>
+        @for (problem of healthProblems(); track $index) {
+          <li>
+            <span class="name">{{ problem.name }}:</span> {{ problem.text }}
+          </li>
+        }
+      </ul>
+    </section>
+  }
+
+  <ul class="devices">
+    @for (device of others(); track device.id) {
+      <li>
+        @if (renaming() === device.id) {
+          <form class="rename" (ngSubmit)="rename(device)">
+            <mat-form-field subscriptSizing="dynamic">
+              <mat-label>{{ i18n.t('devicesDialog.newName', { device: device.name }) }}</mat-label>
+              <input
+                matInput
+                name="new-name"
+                maxlength="64"
+                autocomplete="off"
+                [(ngModel)]="newName"
+              />
+            </mat-form-field>
+            <button
+              mat-stroked-button
+              type="submit"
+              [disabled]="change.busy() || !newName().trim()"
+            >
+              {{ i18n.t('devicesDialog.saveName') }}
+            </button>
+            <button mat-button type="button" (click)="cancelRename()">
+              {{ i18n.t('devicesDialog.cancelRename') }}
+            </button>
+          </form>
+        } @else {
+          <span class="who">
+            <span class="name">{{ device.name }}</span>
+            <span class="hint">{{ device.address }}</span>
+            @if (device.removable) {
+              <button
+                type="button"
+                class="rename-button"
+                [attr.aria-label]="i18n.t('devicesDialog.renameDevice', { device: device.name })"
+                [disabled]="change.busy()"
+                (click)="startRename(device)"
+              >
+                {{ i18n.t('devicesDialog.rename') }}
+              </button>
+            }
+          </span>
+        }
+        @if (device.router) {
+          <span class="router hint">{{ i18n.t('devicesDialog.router') }}</span>
+        } @else if (device.kind === 'phone') {
+          <span class="router hint">{{ kindName('phone', i18n) }}</span>
+        } @else {
+          <span
+            class="choices kind"
+            role="group"
+            [attr.aria-label]="i18n.t('devicesDialog.kindOf', { device: device.name })"
+          >
+            @for (option of kinds; track option) {
+              <button
+                type="button"
+                [attr.aria-pressed]="device.kind === option"
+                [disabled]="change.busy()"
+                (click)="setKind(device, option)"
+              >
+                {{ kindName(option, i18n) }}
+              </button>
+            }
+          </span>
+        }
+        @if (device.removable) {
+          <button mat-button type="button" [disabled]="change.busy()" (click)="remove(device)">
+            {{ i18n.t('devicesDialog.remove') }}
+          </button>
+        } @else {
+          <span class="fixed hint">{{ i18n.t('devicesDialog.fixed') }}</span>
+        }
+        @if (device.kind === 'phone' && device.removable) {
+          <div class="release">
+            <p class="hint">
+              @if (releasedUntil(device); as until) {
+                {{ i18n.t('devicesDialog.releasedUntil', { time: until }) }}
+              } @else {
+                {{ i18n.t('devicesDialog.hubLocked') }}
+              }
+            </p>
+            <button
+              mat-stroked-button
+              type="button"
+              [disabled]="change.busy()"
+              (click)="releasePhone(device)"
+            >
+              {{ i18n.t('devicesDialog.release') }}
+            </button>
+          </div>
+        }
+        @if (device.pairing) {
+          <form class="pairing" (ngSubmit)="setCode(device)">
+            <p class="hint">
+              {{
+                i18n.t(
+                  device.pairing === 'wrong'
+                    ? 'devicesDialog.pairingWrong'
+                    : 'devicesDialog.pairingNeeded'
+                )
+              }}
+            </p>
+            <mat-form-field subscriptSizing="dynamic">
+              <mat-label>{{ i18n.t('devicesDialog.code') }}</mat-label>
+              <input
+                matInput
+                name="device-code"
+                maxlength="32"
+                autocomplete="off"
+                autocapitalize="characters"
+                spellcheck="false"
+                [ngModel]="codeFor(device)"
+                (ngModelChange)="typeCode(device, $event)"
+              />
+            </mat-form-field>
+            <button
+              mat-stroked-button
+              type="submit"
+              [disabled]="change.busy() || !codeFor(device).trim()"
+            >
+              {{ i18n.t('devicesDialog.setCode') }}
+            </button>
+          </form>
+        }
+      </li>
+    } @empty {
+      <li class="hint">{{ i18n.t('devicesDialog.empty') }}</li>
+    }
+  </ul>
+
+  @if (change.problem()) {
+    <p class="error" role="alert">{{ change.problem() }}</p>
+  }
+</mat-dialog-content>
+
+<mat-dialog-actions>
+  <button mat-button type="button" mat-dialog-close>{{ i18n.t('devicesDialog.close') }}</button>
+</mat-dialog-actions>

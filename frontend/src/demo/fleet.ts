@@ -2518,7 +2518,7 @@ const printer: DemoMachine = {
 
 /**
  * A Raspberry Pi added without its pairing code: the hub counts its answers, so it has no outage,
- * but it shares no usage and no history until the code is given in the Devices dialog.
+ * but it shares no usage and no history until the code is given in the Edit devices dialog.
  */
 const garagePi: DemoMachine = {
   device: {

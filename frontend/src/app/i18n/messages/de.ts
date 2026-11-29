@@ -20,7 +20,7 @@ export const de: Messages = {
   'dashboard.deviceRefused':
     '{device} hat eine Adresse des Hubs selbst, zu der sich der Hub bei einem auf der Seite hinzugefügten Gerät nicht verbindet. Entferne es mit angehaktem „Verlauf behalten“ und trage es unter demselben Namen in HUB_DEVICES ein.',
   'dashboard.devicePairingNeeded':
-    '{device} antwortet, gibt seine Auslastung dem Hub aber erst mit dem Kopplungscode des Geräts, daher wird nur seine Verfügbarkeit erfasst. Gib den Code unter Geräte ein: {device} zeigt ihn auf seiner eigenen Seite unter Geräte, im Menü seines Tray-Symbols unter Windows oder in seinem Log.',
+    '{device} antwortet, gibt seine Auslastung dem Hub aber erst mit dem Kopplungscode des Geräts, daher wird nur seine Verfügbarkeit erfasst. Gib den Code unter Geräte › Geräte bearbeiten ein: {device} zeigt ihn auf seiner eigenen Seite unter Geräte › Kopplungscode dieses Geräts, im Menü seines Tray-Symbols unter Windows oder in seinem Log.',
   'dashboard.devicePairingWrong':
     '{device} antwortet, aber der Kopplungscode, den der Hub dafür hat, ist nicht seiner, daher wird nur seine Verfügbarkeit erfasst. Gib unter Geräte den Code ein, den {device} zeigt.',
   'dashboard.deviceNotInUse':
@@ -141,7 +141,7 @@ export const de: Messages = {
   'devices.group.phone': 'Handys',
   'groups.all': 'Alle',
   'groups.label': 'Geräte einer Gruppe zeigen',
-  'groups.title': 'Gruppen',
+  'groups.title': 'Geräte gruppieren',
   'groups.hint':
     'Ordne Geräte in Gruppen wie Räume ein, um in der Geräteliste und im Vergleich nur eine Gruppe zu zeigen. Jeder Browser zeigt dieselben Gruppen.',
   'groups.none': 'Keine Gruppe',
@@ -168,7 +168,6 @@ export const de: Messages = {
   'changeLog.password': 'Das Passwort gewählt',
   'changeLog.wrongPassword': 'Ein falsches Passwort versucht',
   'changeLog.wrongPasswordFor': 'Ein falsches Passwort für {name} versucht',
-  'devicesDialog.title': 'Geräte',
   'devicesDialog.intro':
     'Dieses Gerät kann die Auslastung anderer Geräte im lokalen Netzwerk anzeigen, auf denen Den-Watcher läuft.',
   'devicesDialog.healthTitle': 'Bitte prüfen',
@@ -178,7 +177,7 @@ export const de: Messages = {
   'devicesDialog.healthAddOn': 'das Add-on {addOn} ist stehen geblieben',
   'devicesDialog.healthClockAhead': 'seine Uhr geht gegenüber dem Hub {time} vor',
   'devicesDialog.healthClockBehind': 'seine Uhr geht gegenüber dem Hub {time} nach',
-  'devicesDialog.listTitle': 'Hinzugefügte Geräte',
+  'devicesDialog.editTitle': 'Geräte bearbeiten',
   'devicesDialog.remove': 'Entfernen',
   'devicesDialog.rename': 'Umbenennen',
   'devicesDialog.renameDevice': '{device} umbenennen',
@@ -204,7 +203,7 @@ export const de: Messages = {
     'Eine Kopie der Datenbank des Hubs zum Aufbewahren: der Verlauf, die Geräte mit ihren Adressen, die Alarme und der Hash des Passworts. Router-Passwörter sind nicht darin.',
   'devicesDialog.code': 'Kopplungscode',
   'devicesDialog.codeHint':
-    'Steht auf der Seite des Geräts unter Geräte, im Menü seines Tray-Symbols oder in seinem Log.',
+    'Steht auf der Seite des Geräts unter Geräte › Kopplungscode dieses Geräts, im Menü seines Tray-Symbols oder in seinem Log.',
   'devicesDialog.phoneCodeHint': 'Wird in der Den-Watcher-App des Handys angezeigt.',
   'devicesDialog.phoneHint':
     'Installiere die Den-Watcher-App auf dem Handy und gib hier den Kopplungscode ein, den sie anzeigt. Tippe dann in der App auf Hub-Code scannen und richte das Handy auf diesen Code, der die Adresse dieses Hubs enthält: {address}. Das Handy schickt seine Nutzung, sobald es in diesem Netz ist; solange es weg ist oder schläft, ist es nur nicht in Benutzung.',
@@ -275,9 +274,9 @@ export const de: Messages = {
   'devices.problem.removing':
     'Ein Gerät mit diesem Namen wird gerade noch entfernt. Versuche es gleich noch einmal.',
   'devices.problem.pairingNeeded':
-    'Das Gerät fragt nach seinem Kopplungscode. Es zeigt ihn auf seiner eigenen Seite unter Geräte, im Menü seines Tray-Symbols unter Windows oder in seinem Log.',
+    'Das Gerät fragt nach seinem Kopplungscode. Es zeigt ihn auf seiner eigenen Seite unter Geräte › Kopplungscode dieses Geräts, im Menü seines Tray-Symbols unter Windows oder in seinem Log.',
   'devices.problem.pairingWrong':
-    'Das ist nicht der Kopplungscode des Geräts. Gib den Code ein, den es auf seiner eigenen Seite unter Geräte, im Menü seines Tray-Symbols unter Windows oder in seinem Log zeigt.',
+    'Das ist nicht der Kopplungscode des Geräts. Gib den Code ein, den es auf seiner eigenen Seite unter Geräte › Kopplungscode dieses Geräts, im Menü seines Tray-Symbols unter Windows oder in seinem Log zeigt.',
   'devices.problem.pairingNone':
     'Auf diesem Gerät läuft kein Den-Watcher, daher hat es keinen Kopplungscode.',
   'devices.problem.pairingTaken':

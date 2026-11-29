@@ -1,7 +1,7 @@
 import { Health } from '../app/devices/devices';
 
 /**
- * What GET /api/devices/health answers in the demo: one of each kind, so the Devices dialog shows
+ * What GET /api/devices/health answers in the demo: one of each kind, so the Edit devices dialog shows
  * its list. The NAS runs an older release, an add-on on the Linux desktop stopped, the Windows
  * server's clock is five minutes behind and the garage Pi waits for its pairing code, as the
  * list of devices tells.

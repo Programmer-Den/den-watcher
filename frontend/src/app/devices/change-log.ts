@@ -38,45 +38,34 @@ export interface Change {
 
 /**
  * The changes made to the hub with the password, newest first, with when and from which address,
- * and the tries with a wrong password; read when it is opened, as most visits do not need it.
+ * and the tries with a wrong password; read each time it is shown.
  */
 @Component({
   selector: 'app-change-log',
   template: `
-    <details (toggle)="toggled($event)">
-      <summary>
-        <h3>{{ i18n.t('changeLog.title') }}</h3>
-      </summary>
-      <p class="hint">{{ i18n.t('changeLog.hint') }}</p>
-      @if (failed()) {
-        <p class="hint" role="alert">{{ i18n.t('changeLog.failed') }}</p>
-      } @else if (changes(); as changes) {
-        @if (changes.length === 0) {
-          <p class="hint">{{ i18n.t('changeLog.empty') }}</p>
-        } @else {
-          <ul>
-            @for (change of changes; track $index) {
-              <li [class.wrong]="change.action === 'wrongPassword'">
-                <span class="what">{{ text(change) }}</span>
-                <span class="hint">{{
-                  i18n.t('changeLog.when', { time: when(change), address: change.address })
-                }}</span>
-              </li>
-            }
-          </ul>
-        }
+    <p class="hint">{{ i18n.t('changeLog.hint') }}</p>
+    @if (failed()) {
+      <p class="hint" role="alert">{{ i18n.t('changeLog.failed') }}</p>
+    } @else if (changes(); as changes) {
+      @if (changes.length === 0) {
+        <p class="hint">{{ i18n.t('changeLog.empty') }}</p>
       } @else {
-        <p class="hint">{{ i18n.t('dashboard.loading') }}</p>
+        <ul>
+          @for (change of changes; track $index) {
+            <li [class.wrong]="change.action === 'wrongPassword'">
+              <span class="what">{{ text(change) }}</span>
+              <span class="hint">{{
+                i18n.t('changeLog.when', { time: when(change), address: change.address })
+              }}</span>
+            </li>
+          }
+        </ul>
       }
-    </details>
+    } @else {
+      <p class="hint">{{ i18n.t('dashboard.loading') }}</p>
+    }
   `,
   styles: `
-    summary {
-      cursor: pointer;
-    }
-    summary h3 {
-      display: inline;
-    }
     ul {
       margin: 0;
       padding: 0;
@@ -108,12 +97,8 @@ export class ChangeLog {
   protected readonly changes = signal<Change[] | null>(null);
   protected readonly failed = signal(false);
 
-  /** Reads the changes each time the list is opened, so it shows the ones made meanwhile. */
-  protected toggled(event: Event): void {
-    if (!(event.target as HTMLDetailsElement).open) {
-      return;
-    }
-    this.failed.set(false);
+  /** Reads the changes each time the list is shown, so it shows the ones made meanwhile. */
+  constructor() {
     this.http.get<{ changes: Change[] }>('/api/changes').subscribe({
       next: (answer) => this.changes.set(answer.changes),
       error: () => this.failed.set(true),

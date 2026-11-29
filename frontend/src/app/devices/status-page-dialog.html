@@ -1,0 +1,67 @@
+<h2 mat-dialog-title>{{ i18n.t('devicesDialog.statusTitle') }}</h2>
+
+<mat-dialog-content>
+  @if (statusPage(); as status) {
+    <form class="status-page" (ngSubmit)="setStatusPassword()">
+      <p class="hint">{{ i18n.t('devicesDialog.statusHint', { port: status.port ?? '' }) }}</p>
+      @if (status.fingerprint) {
+        <p class="hint">
+          {{ i18n.t('devicesDialog.statusFingerprint') }}
+          <code class="fingerprint">{{ status.fingerprint }}</code>
+        </p>
+      }
+      <p class="hint">
+        {{
+          i18n.t(
+            statusSaved()
+              ? 'devicesDialog.statusSaved'
+              : status.passwordSet
+                ? 'devicesDialog.statusPasswordSet'
+                : 'devicesDialog.statusPasswordNone'
+          )
+        }}
+      </p>
+      <mat-form-field>
+        <mat-label>{{ i18n.t('devicesDialog.statusNew') }}</mat-label>
+        <input
+          matInput
+          type="password"
+          name="status-password"
+          autocomplete="new-password"
+          [maxlength]="maxLength"
+          [(ngModel)]="statusPassword"
+        />
+        <mat-hint>{{ i18n.t('passwordDialog.minLength', { count: minLength }) }}</mat-hint>
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>{{ i18n.t('passwordDialog.repeat') }}</mat-label>
+        <input
+          matInput
+          type="password"
+          name="status-repeated"
+          autocomplete="new-password"
+          [maxlength]="maxLength"
+          [(ngModel)]="statusRepeated"
+        />
+        @if (statusMismatch()) {
+          <mat-hint class="error">{{ i18n.t('passwordDialog.mismatch') }}</mat-hint>
+        }
+      </mat-form-field>
+      <button
+        mat-stroked-button
+        type="submit"
+        [disabled]="change.busy() || !canSetStatusPassword()"
+      >
+        {{ i18n.t(status.passwordSet ? 'devicesDialog.statusChange' : 'devicesDialog.statusSet') }}
+      </button>
+    </form>
+  }
+
+  @if (change.problem()) {
+    <p class="error" role="alert">{{ change.problem() }}</p>
+  }
+</mat-dialog-content>
+
+<mat-dialog-actions>
+  <button mat-button type="button" mat-dialog-close>{{ i18n.t('devicesDialog.close') }}</button>
+</mat-dialog-actions>

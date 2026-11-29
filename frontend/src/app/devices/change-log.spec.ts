@@ -16,24 +16,19 @@ describe('ChangeLog', () => {
     });
     http = TestBed.inject(HttpTestingController);
     TestBed.inject(DeviceService).devices.set([{ id: 'office-pc', name: 'Office PC' }]);
-    fixture = TestBed.createComponent(ChangeLog);
-    fixture.detectChanges();
   });
 
   afterEach(() => http.verify());
 
+  /** Shows the list, as its dialog does each time it opens. */
   function open(): HTMLElement {
-    const element = fixture.nativeElement as HTMLElement;
-    const details = element.querySelector('details')!;
-    details.open = true;
-    details.dispatchEvent(new Event('toggle'));
-    return element;
+    fixture = TestBed.createComponent(ChangeLog);
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
   }
 
-  it('reads the changes only once it is opened, and tells each with its device and address', () => {
-    const element = fixture.nativeElement as HTMLElement;
-    http.expectNone('/api/changes');
-    open();
+  it('reads the changes when it is shown, and tells each with its device and address', () => {
+    const element = open();
     const changes: Change[] = [
       {
         time: 1_700_000_200,
@@ -86,9 +81,9 @@ describe('ChangeLog', () => {
     fixture.detectChanges();
     expect(element.textContent).toContain('Nothing has been changed yet.');
 
-    open();
+    const again = open();
     http.expectOne('/api/changes').flush('', { status: 404, statusText: 'Not Found' });
     fixture.detectChanges();
-    expect(element.textContent).toContain('The changes could not be read.');
+    expect(again.textContent).toContain('The changes could not be read.');
   });
 });
