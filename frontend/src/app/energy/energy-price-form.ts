@@ -24,7 +24,6 @@ import {
   imports: [FormsModule, MatButtonModule, MatFormFieldModule, MatInputModule],
   template: `
     <form class="energy-price" (ngSubmit)="save()">
-      <h3>{{ i18n.t('energy.title') }}</h3>
       <p class="hint">{{ i18n.t('energy.hint') }}</p>
       <mat-form-field class="price">
         <mat-label>{{ i18n.t('energy.perKwh') }}</mat-label>
@@ -73,22 +72,16 @@ import {
     </form>
   `,
   styles: `
-    /* Laid out like the other forms of the list of devices, its button on a line of its own. */
+    /* Laid out like the forms of the other dialogs of the Devices menu, its button on a line of its own. */
     form.energy-price {
       display: flex;
       flex-wrap: wrap;
       align-items: baseline;
       gap: 0 0.75rem;
-      margin-top: 1.25rem;
-    }
-    h3 {
-      margin: 0 0 0.75rem;
-      font: var(--mat-sys-title-small);
     }
     p {
       margin: 0 0 0.75rem;
     }
-    h3,
     p {
       flex-basis: 100%;
     }

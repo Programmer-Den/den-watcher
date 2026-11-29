@@ -20,7 +20,7 @@ export const es: Messages = {
   'dashboard.deviceRefused':
     '{device} está en una dirección del propio hub, a la que el hub no se conecta para un dispositivo añadido en la página. Quítalo con «Conservar su historial» marcado y añádelo a HUB_DEVICES con el mismo nombre.',
   'dashboard.devicePairingNeeded':
-    '{device} responde, pero no da su uso al hub hasta recibir el código de emparejamiento del dispositivo, así que solo se registra su disponibilidad. Introduce el código en Dispositivos: {device} lo muestra en su propia página en Dispositivos, en el menú de su icono de la bandeja en Windows o en su registro.',
+    '{device} responde, pero no da su uso al hub hasta recibir el código de emparejamiento del dispositivo, así que solo se registra su disponibilidad. Introduce el código en Dispositivos › Editar dispositivos: {device} lo muestra en su propia página en Dispositivos › Código de emparejamiento de este dispositivo, en el menú de su icono de la bandeja en Windows o en su registro.',
   'dashboard.devicePairingWrong':
     '{device} responde, pero el código de emparejamiento que el hub tiene para él no es el suyo, así que solo se registra su disponibilidad. Introduce en Dispositivos el código que muestra {device}.',
   'dashboard.deviceNotInUse':
@@ -141,7 +141,7 @@ export const es: Messages = {
   'devices.group.phone': 'Móviles',
   'groups.all': 'Todos',
   'groups.label': 'Mostrar los dispositivos de un grupo',
-  'groups.title': 'Grupos',
+  'groups.title': 'Agrupar dispositivos',
   'groups.hint':
     'Pon los dispositivos en grupos, como habitaciones, para mostrar solo un grupo en la lista de dispositivos y en la comparación. Todos los navegadores muestran los mismos grupos.',
   'groups.none': 'Sin grupo',
@@ -168,7 +168,6 @@ export const es: Messages = {
   'changeLog.password': 'Se eligió la contraseña',
   'changeLog.wrongPassword': 'Se probó una contraseña incorrecta',
   'changeLog.wrongPasswordFor': 'Se probó una contraseña incorrecta para {name}',
-  'devicesDialog.title': 'Dispositivos',
   'devicesDialog.intro':
     'Este dispositivo puede mostrar el uso de otros dispositivos de la red local que ejecutan Den-Watcher.',
   'devicesDialog.healthTitle': 'Hay que revisar',
@@ -178,7 +177,7 @@ export const es: Messages = {
   'devicesDialog.healthAddOn': 'el complemento {addOn} se ha detenido',
   'devicesDialog.healthClockAhead': 'su reloj va {time} adelantado respecto al hub',
   'devicesDialog.healthClockBehind': 'su reloj va {time} atrasado respecto al hub',
-  'devicesDialog.listTitle': 'Dispositivos añadidos',
+  'devicesDialog.editTitle': 'Editar dispositivos',
   'devicesDialog.remove': 'Quitar',
   'devicesDialog.rename': 'Cambiar nombre',
   'devicesDialog.renameDevice': 'Cambiar el nombre de {device}',
@@ -204,7 +203,7 @@ export const es: Messages = {
     'Una copia de la base de datos del hub para guardar: el historial, los dispositivos con sus direcciones, las alertas y el hash de la contraseña. Las contraseñas de los routers no están en ella.',
   'devicesDialog.code': 'Código de emparejamiento',
   'devicesDialog.codeHint':
-    'Se muestra en la página del dispositivo en Dispositivos, en el menú de su icono de la bandeja o en su registro.',
+    'Se muestra en la página del dispositivo en Dispositivos › Código de emparejamiento de este dispositivo, en el menú de su icono de la bandeja o en su registro.',
   'devicesDialog.phoneCodeHint': 'Se muestra en la app Den-Watcher del móvil.',
   'devicesDialog.phoneHint':
     'Instala la app Den-Watcher en el móvil e introduce aquí el código de emparejamiento que muestra. Luego toca Escanear código del hub en la app y apunta el móvil a este código, que contiene la dirección de este hub: {address}. El móvil envía su uso cuando está en esta red; mientras está fuera o en reposo, simplemente no está en uso.',
@@ -274,9 +273,9 @@ export const es: Messages = {
   'devices.problem.removing':
     'Todavía se está quitando un dispositivo con este nombre. Vuelve a intentarlo en un momento.',
   'devices.problem.pairingNeeded':
-    'El dispositivo pide su código de emparejamiento. Lo muestra en su propia página en Dispositivos, en el menú de su icono de la bandeja en Windows o en su registro.',
+    'El dispositivo pide su código de emparejamiento. Lo muestra en su propia página en Dispositivos › Código de emparejamiento de este dispositivo, en el menú de su icono de la bandeja en Windows o en su registro.',
   'devices.problem.pairingWrong':
-    'Ese no es el código de emparejamiento del dispositivo. Introduce el código que muestra en su propia página en Dispositivos, en el menú de su icono de la bandeja en Windows o en su registro.',
+    'Ese no es el código de emparejamiento del dispositivo. Introduce el código que muestra en su propia página en Dispositivos › Código de emparejamiento de este dispositivo, en el menú de su icono de la bandeja en Windows o en su registro.',
   'devices.problem.pairingNone':
     'En este dispositivo no se ejecuta Den-Watcher, así que no tiene código de emparejamiento.',
   'devices.problem.pairingTaken':

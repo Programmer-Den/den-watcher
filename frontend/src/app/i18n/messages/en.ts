@@ -21,7 +21,7 @@ export const en = {
   'dashboard.deviceRefused':
     '{device} is at an address of the hub itself, which the hub does not connect to for a device added on the page. Remove it with “Keep its history” ticked and list it in HUB_DEVICES under the same name.',
   'dashboard.devicePairingNeeded':
-    "{device} answers, but keeps its usage from the hub until it is given the device's pairing code, so only its availability is kept. Enter the code under Devices: {device} shows it on its own page under Devices, in its tray icon menu on Windows, or in its log.",
+    "{device} answers, but keeps its usage from the hub until it is given the device's pairing code, so only its availability is kept. Enter the code under Devices › Edit devices: {device} shows it on its own page under Devices › This device's pairing code, in its tray icon menu on Windows, or in its log.",
   'dashboard.devicePairingWrong':
     '{device} answers, but the pairing code the hub has for it is not its own, so only its availability is kept. Enter the code {device} shows under Devices.',
   'dashboard.deviceNotInUse':
@@ -143,7 +143,7 @@ export const en = {
   'devices.group.phone': 'Phones',
   'groups.all': 'All',
   'groups.label': 'Show the devices of a group',
-  'groups.title': 'Groups',
+  'groups.title': 'Group devices',
   'groups.hint':
     'Put devices into groups such as rooms, to show only one group in the list of devices and the comparison. Every browser shows the same groups.',
   'groups.none': 'No group',
@@ -170,7 +170,6 @@ export const en = {
   'changeLog.password': 'Chose the password',
   'changeLog.wrongPassword': 'Tried a wrong password',
   'changeLog.wrongPasswordFor': 'Tried a wrong password for {name}',
-  'devicesDialog.title': 'Devices',
   'devicesDialog.intro':
     'This device can show the usage of other devices on the local network that run Den-Watcher.',
   'devicesDialog.healthTitle': 'Needs a look',
@@ -180,7 +179,7 @@ export const en = {
   'devicesDialog.healthAddOn': 'the {addOn} add-on stopped',
   'devicesDialog.healthClockAhead': "its clock is {time} ahead of the hub's",
   'devicesDialog.healthClockBehind': "its clock is {time} behind the hub's",
-  'devicesDialog.listTitle': 'Added devices',
+  'devicesDialog.editTitle': 'Edit devices',
   'devicesDialog.remove': 'Remove',
   'devicesDialog.rename': 'Rename',
   'devicesDialog.renameDevice': 'Rename {device}',
@@ -206,7 +205,7 @@ export const en = {
     "A copy of the hub's database to keep: the history, the devices with their addresses, the alerts and the hash of the password. Router passwords are not in it.",
   'devicesDialog.code': 'Pairing code',
   'devicesDialog.codeHint':
-    "Shown on the device's page under Devices, in its tray icon menu or in its log.",
+    "Shown on the device's page under Devices › This device's pairing code, in its tray icon menu or in its log.",
   'devicesDialog.phoneCodeHint': "Shown in the phone's Den-Watcher app.",
   'devicesDialog.phoneHint':
     "Install the Den-Watcher app on the phone and enter the pairing code it shows here. Then tap Scan hub code in the app and point the phone at this code, which holds this hub's address, {address}. The phone sends its usage whenever it is on this network; while it is away or asleep, it is just not in use.",
@@ -273,9 +272,9 @@ export const en = {
   'devices.problem.removing':
     'A device with this name is still being removed. Try again in a moment.',
   'devices.problem.pairingNeeded':
-    'The device asks for its pairing code. It shows it on its own page under Devices, in its tray icon menu on Windows, or in its log.',
+    "The device asks for its pairing code. It shows it on its own page under Devices › This device's pairing code, in its tray icon menu on Windows, or in its log.",
   'devices.problem.pairingWrong':
-    "That is not the device's pairing code. Enter the code it shows on its own page under Devices, in its tray icon menu on Windows, or in its log.",
+    "That is not the device's pairing code. Enter the code it shows on its own page under Devices › This device's pairing code, in its tray icon menu on Windows, or in its log.",
   'devices.problem.pairingNone': 'This device runs no Den-Watcher, so it has no pairing code.',
   'devices.problem.pairingTaken':
     'Another phone already has this pairing code. Enter the code this phone shows in its app.',

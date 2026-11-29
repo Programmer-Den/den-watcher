@@ -6,22 +6,24 @@ import { MissingParts } from '../update/missing-part';
 import { ManageButton } from './manage-button';
 
 describe('ManageButton', () => {
-  it('loads the list through MissingParts, so one that is missing is not just ignored', async () => {
+  it('loads the menu through MissingParts, so one that is missing is not just ignored', async () => {
     TestBed.configureTestingModule({
       imports: [ManageButton],
       providers: [provideHttpClient(), provideHttpClientTesting()],
     });
-    const openDevicesDialog = vi.fn();
+    const openManageMenu = vi.fn();
     const load = vi
       .spyOn(TestBed.inject(MissingParts), 'load')
-      .mockResolvedValue({ openDevicesDialog } as never);
+      .mockResolvedValue({ openManageMenu } as never);
     const fixture = TestBed.createComponent(ManageButton);
     fixture.detectChanges();
 
-    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button')!.click();
+    const button = (fixture.nativeElement as HTMLElement).querySelector('button')!;
+    button.click();
     await fixture.whenStable();
 
     expect(load).toHaveBeenCalledTimes(1);
-    expect(openDevicesDialog).toHaveBeenCalledTimes(1);
+    // Next to the button that opened it.
+    expect(openManageMenu).toHaveBeenCalledWith(expect.anything(), button);
   });
 });

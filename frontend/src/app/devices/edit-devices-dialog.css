@@ -1,19 +1,4 @@
-/* Every device listed at its full height; the dialog scrolls as a whole when it is taller. */
-mat-dialog-content {
-  display: flex;
-  flex-direction: column;
-  max-width: 32rem;
-}
-
-mat-dialog-content > * {
-  flex-shrink: 0;
-}
-
-p {
-  margin: 0 0 0.75rem;
-}
-
-mat-dialog-content > ul {
+ul.devices {
   margin: 0 0 1rem;
   padding: 0;
   list-style: none;
@@ -46,11 +31,6 @@ li {
   font: var(--mat-sys-label-medium);
 }
 
-form .kind {
-  flex-basis: 100%;
-  margin: 0.5rem 0;
-}
-
 .name {
   font-weight: 500;
 }
@@ -58,53 +38,6 @@ form .kind {
 li button,
 .fixed {
   margin-left: auto;
-}
-
-h3 {
-  margin: 0 0 0.75rem;
-  font: var(--mat-sys-title-small);
-}
-
-ul[hidden] {
-  display: none;
-}
-
-/* A field for the group of each device, as many in a row as fit. */
-.groups {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 0.75rem;
-  margin-bottom: 1.5rem;
-}
-
-form {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 0.75rem;
-}
-
-/* The button to add a device below the form, the one to close at the other end. */
-mat-dialog-actions {
-  justify-content: space-between;
-}
-
-form h3,
-form .hint {
-  flex-basis: 100%;
-}
-
-mat-form-field {
-  flex: 1 1 12rem;
-}
-
-.error {
-  margin-top: 0.75rem;
-}
-
-/* The backup's button as wide as its label, at the start of its line. */
-.backup {
-  align-self: flex-start;
 }
 
 /* The pairing code of a device that waits for one, below its name and kind. */
@@ -168,41 +101,6 @@ form.rename button {
 .release .hint {
   flex: 1 1 12rem;
   margin: 0;
-}
-
-/* The code a phone's app scans, large enough for a phone held a little away from the screen. */
-.hub-code {
-  width: 11rem;
-  height: 11rem;
-  margin: 0 0 0.75rem;
-  border-radius: 0.5rem;
-  shape-rendering: crispEdges;
-}
-
-/* This device's own code, large enough to read off and type in elsewhere. */
-.own-code {
-  font: var(--mat-sys-title-large);
-  font-family: ui-monospace, monospace;
-  letter-spacing: 0.1em;
-  user-select: all;
-}
-
-/* The remote status page below the backup, its button on a line of its own. */
-form.status-page {
-  margin-top: 1.25rem;
-}
-
-form.status-page button {
-  flex-basis: 100%;
-  max-width: max-content;
-}
-
-/* The certificate's fingerprint, wrapped anywhere, to read off and compare. */
-.fingerprint {
-  font-family: ui-monospace, monospace;
-  font-size: 0.85em;
-  overflow-wrap: anywhere;
-  user-select: all;
 }
 
 /* What needs a look in how the devices are set up, set off like a warning. */

@@ -1,0 +1,18 @@
+.kind > button {
+  height: 1.75rem;
+  font: var(--mat-sys-label-medium);
+}
+
+form .kind {
+  flex-basis: 100%;
+  margin: 0.5rem 0;
+}
+
+/* The code a phone's app scans, large enough for a phone held a little away from the screen. */
+.hub-code {
+  width: 11rem;
+  height: 11rem;
+  margin: 0 0 0.75rem;
+  border-radius: 0.5rem;
+  shape-rendering: crispEdges;
+}

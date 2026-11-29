@@ -1,0 +1,13 @@
+/* The button on a line of its own. */
+form.status-page button {
+  flex-basis: 100%;
+  max-width: max-content;
+}
+
+/* The certificate's fingerprint, wrapped anywhere, to read off and compare. */
+.fingerprint {
+  font-family: ui-monospace, monospace;
+  font-size: 0.85em;
+  overflow-wrap: anywhere;
+  user-select: all;
+}

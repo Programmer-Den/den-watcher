@@ -93,6 +93,13 @@ async function click(page, locator) {
   await page.waitForTimeout(300);
 }
 
+/** Opens the Devices menu and tells how many entries it has once it has read what it offers. */
+async function openManageMenu(page) {
+  await click(page, page.locator('app-manage-button button').first());
+  await page.locator('app-manage-menu button').first().waitFor();
+  return page.locator('app-manage-menu button').count();
+}
+
 for (const colorScheme of ['dark', 'light']) {
   test(`every view opens without errors, ${colorScheme}`, async () => {
     const { page, errors } = await open({ colorScheme, viewport: { width: 1400, height: 900 } });
@@ -115,6 +122,17 @@ for (const colorScheme of ['dark', 'light']) {
     await click(page, page.locator('app-alerts-button button'));
     await page.getByRole('dialog').waitFor();
     await page.keyboard.press('Escape');
+    // Every dialog of the Devices menu, each opened from the menu.
+    const entries = await openManageMenu(page);
+    assert.ok(entries > 4, 'the Devices menu offers its dialogs');
+    await page.keyboard.press('Escape');
+    for (let i = 0; i < entries; i++) {
+      await openManageMenu(page);
+      await click(page, page.locator('app-manage-menu button').nth(i));
+      await page.locator('mat-dialog-container h2').waitFor();
+      await page.keyboard.press('Escape');
+      await page.locator('mat-dialog-container').waitFor({ state: 'detached' });
+    }
 
     assert.deepEqual(errors, []);
     await page.close();

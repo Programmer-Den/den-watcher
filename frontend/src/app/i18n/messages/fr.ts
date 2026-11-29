@@ -18,7 +18,7 @@ export const fr: Messages = {
   'dashboard.deviceRefused':
     '{device} est à une adresse du hub lui-même, à laquelle le hub ne se connecte pas pour un appareil ajouté sur la page. Retirez-le avec « Conserver son historique » coché et ajoutez-le à HUB_DEVICES sous le même nom.',
   'dashboard.devicePairingNeeded':
-    "{device} répond, mais ne donne son utilisation au hub qu'avec le code d'appairage de l'appareil, donc seule sa disponibilité est suivie. Saisissez le code sous Appareils : {device} l'affiche sur sa propre page sous Appareils, dans le menu de son icône de la barre des tâches sous Windows ou dans son journal.",
+    "{device} répond, mais ne donne son utilisation au hub qu'avec le code d'appairage de l'appareil, donc seule sa disponibilité est suivie. Saisissez le code sous Appareils › Modifier les appareils : {device} l'affiche sur sa propre page sous Appareils › Code d'appairage de cet appareil, dans le menu de son icône de la barre des tâches sous Windows ou dans son journal.",
   'dashboard.devicePairingWrong':
     "{device} répond, mais le code d'appairage que le hub a pour lui n'est pas le sien, donc seule sa disponibilité est suivie. Saisissez sous Appareils le code qu'affiche {device}.",
   'dashboard.deviceNotInUse':
@@ -139,7 +139,7 @@ export const fr: Messages = {
   'devices.group.phone': 'Téléphones',
   'groups.all': 'Tous',
   'groups.label': 'Afficher les appareils d’un groupe',
-  'groups.title': 'Groupes',
+  'groups.title': 'Grouper les appareils',
   'groups.hint':
     'Rangez les appareils dans des groupes, par exemple des pièces, pour n’afficher qu’un groupe dans la liste des appareils et la comparaison. Chaque navigateur affiche les mêmes groupes.',
   'groups.none': 'Aucun groupe',
@@ -166,7 +166,6 @@ export const fr: Messages = {
   'changeLog.password': 'Mot de passe choisi',
   'changeLog.wrongPassword': 'Essai avec un mauvais mot de passe',
   'changeLog.wrongPasswordFor': 'Essai avec un mauvais mot de passe pour {name}',
-  'devicesDialog.title': 'Appareils',
   'devicesDialog.intro':
     'Cet appareil peut afficher l’utilisation d’autres appareils du réseau local sur lesquels Den-Watcher est lancé.',
   'devicesDialog.healthTitle': 'À vérifier',
@@ -176,7 +175,7 @@ export const fr: Messages = {
   'devicesDialog.healthAddOn': "l'extension {addOn} s'est arrêtée",
   'devicesDialog.healthClockAhead': 'son horloge avance de {time} sur celle du hub',
   'devicesDialog.healthClockBehind': 'son horloge retarde de {time} sur celle du hub',
-  'devicesDialog.listTitle': 'Appareils ajoutés',
+  'devicesDialog.editTitle': 'Modifier les appareils',
   'devicesDialog.remove': 'Retirer',
   'devicesDialog.rename': 'Renommer',
   'devicesDialog.renameDevice': 'Renommer {device}',
@@ -202,7 +201,7 @@ export const fr: Messages = {
     'Une copie de la base de données du hub à conserver : l’historique, les appareils avec leurs adresses, les alertes et le hachage du mot de passe. Les mots de passe des routeurs n’y figurent pas.',
   'devicesDialog.code': "Code d'appairage",
   'devicesDialog.codeHint':
-    "Affiché sur la page de l'appareil sous Appareils, dans le menu de son icône de la barre des tâches ou dans son journal.",
+    "Affiché sur la page de l'appareil sous Appareils › Code d'appairage de cet appareil, dans le menu de son icône de la barre des tâches ou dans son journal.",
   'devicesDialog.phoneCodeHint': "Affiché dans l'app Den-Watcher du téléphone.",
   'devicesDialog.phoneHint':
     "Installez l'app Den-Watcher sur le téléphone et saisissez ici le code d'appairage qu'elle affiche. Touchez ensuite Scanner le code du hub dans l'app et visez ce code, qui contient l'adresse de ce hub : {address}. Le téléphone envoie son utilisation dès qu'il est sur ce réseau ; tant qu'il est absent ou en veille, il n'est simplement pas utilisé.",
@@ -272,9 +271,9 @@ export const fr: Messages = {
   'devices.problem.removing':
     'Un appareil portant ce nom est encore en cours de retrait. Réessayez dans un instant.',
   'devices.problem.pairingNeeded':
-    "L'appareil demande son code d'appairage. Il l'affiche sur sa propre page sous Appareils, dans le menu de son icône de la barre des tâches sous Windows ou dans son journal.",
+    "L'appareil demande son code d'appairage. Il l'affiche sur sa propre page sous Appareils › Code d'appairage de cet appareil, dans le menu de son icône de la barre des tâches sous Windows ou dans son journal.",
   'devices.problem.pairingWrong':
-    "Ce n'est pas le code d'appairage de l'appareil. Saisissez le code qu'il affiche sur sa propre page sous Appareils, dans le menu de son icône de la barre des tâches sous Windows ou dans son journal.",
+    "Ce n'est pas le code d'appairage de l'appareil. Saisissez le code qu'il affiche sur sa propre page sous Appareils › Code d'appairage de cet appareil, dans le menu de son icône de la barre des tâches sous Windows ou dans son journal.",
   'devices.problem.pairingNone':
     "Cet appareil n'exécute pas Den-Watcher, il n'a donc pas de code d'appairage.",
   'devices.problem.pairingTaken':

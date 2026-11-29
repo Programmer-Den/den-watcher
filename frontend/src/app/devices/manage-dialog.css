@@ -1,0 +1,48 @@
+/* Shared by the dialogs of the Devices menu. Everything at its full height; the dialog scrolls as a whole when it is taller. */
+mat-dialog-content {
+  display: flex;
+  flex-direction: column;
+  max-width: 32rem;
+}
+
+mat-dialog-content > * {
+  flex-shrink: 0;
+}
+
+p {
+  margin: 0 0 0.75rem;
+}
+
+h3 {
+  margin: 0 0 0.75rem;
+  font: var(--mat-sys-title-small);
+}
+
+form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.75rem;
+}
+
+form h3,
+form .hint {
+  flex-basis: 100%;
+}
+
+mat-form-field {
+  flex: 1 1 12rem;
+}
+
+.error {
+  margin-top: 0.75rem;
+}
+
+/* A button that does the dialog's one thing, at the end of the dialog, the one to close at the other end. */
+mat-dialog-actions {
+  justify-content: space-between;
+}
+
+mat-dialog-actions > :only-child {
+  margin-left: auto;
+}
