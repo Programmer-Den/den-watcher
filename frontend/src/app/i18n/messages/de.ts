@@ -472,6 +472,7 @@ export const de: Messages = {
   'alerts.kind.smart': 'SMART-Prüfung von {subject} nicht bestanden',
   'alerts.kind.wifi-lookalike':
     'In der Nähe ist ein Netzwerk, das wie {subject} heißt, aber anders gesichert ist',
+  'alerts.kind.extra': '{subject} braucht Aufmerksamkeit',
   'alerts.kind.other': 'Etwas braucht Aufmerksamkeit',
   'alerts.level.warning': 'Warnung',
   'alerts.level.alert': 'Alarm',

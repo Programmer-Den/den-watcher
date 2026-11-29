@@ -100,7 +100,11 @@ describe('DemoBackend', () => {
     const usage = await firstValueFrom(metrics.phoneUsage(to - 86400, to, DEMO_PHONE));
     expect(usage.screenSeconds).toBeGreaterThan(3600);
     expect(usage.unlocks).toBeGreaterThan(10);
-    expect(usage.apps[0].label).toBe('Firefox');
+    // Each app's share moves from hour to hour, so the two most used ones can swap on some days.
+    expect(['Firefox', 'Signal']).toContain(usage.apps[0].label);
+    expect(usage.apps.map((a) => a.seconds)).toEqual(
+      usage.apps.map((a) => a.seconds).sort((a, b) => b - a),
+    );
     expect(usage.steps.reduce((sum, s) => sum + s.screenSeconds, 0)).toBeCloseTo(
       usage.screenSeconds,
     );

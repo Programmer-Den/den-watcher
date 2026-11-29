@@ -3,6 +3,7 @@ package alerts
 import (
 	"context"
 	"errors"
+	"maps"
 	"path/filepath"
 	"testing"
 	"time"
@@ -209,6 +210,32 @@ func TestThrottlingAndSMART(t *testing.T) {
 	kinds := map[Kind]string{got[0].Kind: got[0].Subject, got[1].Kind: got[1].Subject}
 	if kinds[KindThrottling] != "undervoltage,throttled" || kinds[KindSMART] != "Disk (sda)" {
 		t.Errorf("got %+v", got)
+	}
+}
+
+func TestValuesTheDeviceMarks(t *testing.T) {
+	ctx := context.Background()
+	s := metrics.Snapshot{Extras: []metrics.Extra{
+		{ID: "smart-checks", Items: []metrics.ExtraItem{
+			// A failed check is a SMART alert already, marked or not.
+			{ID: "md127-health", Section: "RAID md127", Label: "RAID md127: STOPPED", Unit: metrics.UnitText, Text: "✗", Alert: metrics.AlertCritical},
+		}},
+		{ID: "data-den", Items: []metrics.ExtraItem{
+			{ID: "backup", Label: "Backup", Unit: metrics.UnitText, Text: "FAILED", Alert: metrics.AlertCritical},
+			{ID: "deploy", Label: "Last deploy", Unit: metrics.UnitText, Text: "FAILED", Alert: metrics.AlertWarning},
+			{ID: "files", Label: "Files", Unit: metrics.UnitText, Text: "ready"},
+		}},
+	}}
+	targets := []Target{{ID: "nas", Name: "NAS", Usage: &usage{snapshot: s}}}
+	w, _ := openTest(t, &targets)
+	w.Check(ctx, time.Unix(1_800_000_000, 0))
+	got := map[string]string{}
+	for _, a := range w.Active("nas") {
+		got[string(a.Kind)+" "+a.Subject] = string(a.Level)
+	}
+	want := map[string]string{"smart RAID md127": "alert", "extra Backup": "alert", "extra Last deploy": "warning"}
+	if !maps.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
 	}
 }
 

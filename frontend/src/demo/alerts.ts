@@ -61,6 +61,16 @@ function earlierAlerts(t: number): Alert[] {
   const at = (hoursAgo: number) => new Date((t - hoursAgo * 3600) * 1000).toISOString();
   return [
     {
+      id: 5,
+      device: 'linux-nas',
+      deviceName: 'Linux NAS',
+      kind: 'extra',
+      subject: 'Backup',
+      level: 'alert',
+      started: at(3.9),
+      ended: at(3.1),
+    },
+    {
       id: 4,
       device: 'windows-laptop',
       deviceName: 'Windows laptop',

@@ -49,6 +49,9 @@ describe('alerts', () => {
     expect(
       alertText({ ...disk, kind: 'wifi-lookalike', subject: 'Den', value: undefined }, i18n),
     ).toBe('A network named like Den but secured otherwise is nearby');
+    expect(alertText({ ...disk, kind: 'extra', subject: 'Backup', value: undefined }, i18n)).toBe(
+      'Backup needs attention',
+    );
     expect(alertText({ ...disk, kind: 'fan' as Alert['kind'] }, i18n)).toBe(
       'Something needs attention',
     );

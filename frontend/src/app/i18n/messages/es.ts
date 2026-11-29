@@ -470,6 +470,7 @@ export const es: Messages = {
   'alerts.kind.smart': 'La comprobación SMART de {subject} falló',
   'alerts.kind.wifi-lookalike':
     'Hay cerca una red que se llama como {subject} pero con otra seguridad',
+  'alerts.kind.extra': '{subject} requiere atención',
   'alerts.kind.other': 'Algo requiere atención',
   'alerts.level.warning': 'Aviso',
   'alerts.level.alert': 'Alerta',
