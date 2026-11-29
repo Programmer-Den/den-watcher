@@ -18,6 +18,9 @@ func TestParseMountinfoDisksFindsEachDiskOnce(t *testing.T) {
 30 22 253:0 / /home rw shared:9 - ext4 /dev/mapper/vg-home rw
 32 22 8:16 / /var/lib/kubelet/pods/x/volumes/pv rw shared:11 - ext4 /dev/sdb rw
 33 22 8:32 / /run/media/usb rw shared:12 - ext4 /dev/sdc rw
+34 22 11:0 / /media/pi/DVD ro shared:13 - udf /dev/sr0 ro
+35 22 11:1 / /media/pi/CD ro shared:14 - iso9660 /dev/sr1 ro
+36 22 8:48 / /mnt/image ro shared:15 - squashfs /dev/sdd ro
 31 22 179:2 /var/lib/docker /var/lib/docker rw shared:10 - ext4 /dev/mmcblk0p2 rw
 `
 	want := []string{"/", "/mnt/usb disk", "/home", "/run/media/usb"}

@@ -7,8 +7,9 @@
 //	LISTEN_ADDR     address to listen on (default ":9393")
 //	PUBLIC_PORT     port the page is reachable on from the network, when it is
 //	                not the one in LISTEN_ADDR (set by compose.yaml)
-//	DISK_PATHS      comma-separated paths whose disk usage is shown (default "/",
-//	                or the system drive such as "C:\" on Windows)
+//	DISK_PATHS      comma-separated paths whose disk usage is shown (default
+//	                every fixed drive on Windows, / and each other disk on
+//	                Linux, and / in Docker and on macOS)
 //	DATABASE_PATH   SQLite file the history is kept in, or with DATA_ONLY the
 //	                minutes kept for a hub (default "den-watcher.db"; a
 //	                usage-control.db next to it, the name up to 4.0.0, is
