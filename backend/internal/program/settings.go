@@ -5,7 +5,6 @@ import (
 	"log/slog"
 	"net"
 	"os"
-	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -68,8 +67,10 @@ func allowedHosts() []string {
 	return valid
 }
 
-// diskPaths returns the paths from DISK_PATHS, each once, or the system disk
-// when it is not set.
+// diskPaths returns the paths from DISK_PATHS, each once. When it is not set
+// it returns none, so the disks of the machine are found at each reading, or
+// / in a container, where HOST_PROC is set: there the host's other disks are
+// only seen when they are mounted, and then listed in DISK_PATHS.
 func diskPaths() []string {
 	var paths []string
 	for _, path := range listSetting("DISK_PATHS") {
@@ -77,8 +78,8 @@ func diskPaths() []string {
 			paths = append(paths, path)
 		}
 	}
-	if len(paths) == 0 {
-		return []string{systemDisk()}
+	if len(paths) == 0 && os.Getenv("HOST_PROC") != "" {
+		return []string{"/"}
 	}
 	return paths
 }
@@ -92,15 +93,6 @@ func listSetting(name string) []string {
 		}
 	}
 	return values
-}
-
-// systemDisk returns the root of the disk the operating system is installed
-// on: / on Linux and macOS, and the system drive, usually C:\, on Windows.
-func systemDisk() string {
-	if runtime.GOOS == "windows" {
-		return os.Getenv("SystemDrive") + `\`
-	}
-	return "/"
 }
 
 // pagePort returns the port the page is reachable on from the network, which
