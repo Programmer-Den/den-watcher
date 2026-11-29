@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -252,6 +253,8 @@ func setUpRun(t *testing.T, addr string) string {
 	for _, name := range []string{"PUBLIC_PORT", "RETENTION_DAYS", "HISTORY_MAX_ENTRIES", "HUB_DEVICES", "DATA_ONLY", "BUFFER_HOURS", "RESET_PASSWORD", "UPDATE_CHECK", "ADDONS_DIR", "ALLOWED_HOSTS", "PROMETHEUS", "HUB_OWN_PHONE"} {
 		t.Setenv(name, "")
 	}
+	// Tests do not reach out to the internet.
+	t.Setenv("INTERNET_CHECK", "false")
 	return database
 }
 
@@ -504,5 +507,28 @@ func TestRunPairsTheOwnPhone(t *testing.T) {
 	}
 	if !strings.Contains(string(body), `"old-pixel"`) {
 		t.Errorf("GET /api/devices = %s, want the own phone old-pixel", body)
+	}
+}
+
+func TestInternetCheckSetting(t *testing.T) {
+	for _, tt := range []struct {
+		value string
+		want  []string
+	}{
+		{"", metrics.DefaultInternetTargets},
+		{"true", metrics.DefaultInternetTargets},
+		{"false", nil},
+		{"0", nil},
+		{"example.org:443, 192.0.2.1:53", []string{"example.org:443", "192.0.2.1:53"}},
+	} {
+		t.Setenv("INTERNET_CHECK", tt.value)
+		got, err := internetCheckSetting()
+		if err != nil || !slices.Equal(got, tt.want) {
+			t.Errorf("INTERNET_CHECK=%q: %v, %v; want %v", tt.value, got, err, tt.want)
+		}
+	}
+	t.Setenv("INTERNET_CHECK", "example.org")
+	if _, err := internetCheckSetting(); err == nil || !strings.Contains(err.Error(), "INTERNET_CHECK") {
+		t.Errorf("INTERNET_CHECK without a port: %v, want an error naming INTERNET_CHECK", err)
 	}
 }

@@ -210,10 +210,11 @@ func settingsFor(t *testing.T) (string, string) {
 	addr := free.Addr().String()
 	_ = free.Close()
 	values := map[string]string{
-		"LISTEN_ADDR":   addr,
-		"DATABASE_PATH": filepath.Join(t.TempDir(), "den-watcher.db"),
-		"DISK_PATHS":    t.TempDir(),
-		"UPDATE_CHECK":  "false",
+		"LISTEN_ADDR":    addr,
+		"DATABASE_PATH":  filepath.Join(t.TempDir(), "den-watcher.db"),
+		"DISK_PATHS":     t.TempDir(),
+		"UPDATE_CHECK":   "false",
+		"INTERNET_CHECK": "false",
 	}
 	var lines []string
 	for name, value := range values {

@@ -128,6 +128,101 @@ function addOnValue(id: string, unit: ExtraUnit, label: string, labels: Record<s
   return { id, label, labels, unit, history: true };
 }
 
+/** The status texts of the internet check, in English and other languages. */
+const internetConnected = {
+  text: 'Connected',
+  texts: { de: 'Verbunden', fr: 'Connecté', es: 'Conectado' },
+};
+
+/**
+ * The internet check as a device reports it, connected now; its values come from
+ * internetValues(). answeredBy is the target that answered, or undefined for a phone, which
+ * tells Android's own check and no response time.
+ */
+function internetCheck(answeredBy?: string): Extra[] {
+  const description = answeredBy
+    ? {
+        description:
+          'Whether this device reaches the internet. Every 30 seconds it opens a connection to github.com:443, then 9.9.9.9:443 and closes it at once, sending nothing. Online is the share of checks that got through.',
+        descriptions: {
+          de: 'Ob dieses Gerät das Internet erreicht. Alle 30 Sekunden öffnet es eine Verbindung zu github.com:443, dann 9.9.9.9:443 und schließt sie sofort, ohne etwas zu senden. Online ist der Anteil der Prüfungen, die durchkamen.',
+          fr: 'Si cet appareil atteint Internet. Toutes les 30 secondes, il ouvre une connexion vers github.com:443, puis 9.9.9.9:443 et la ferme aussitôt, sans rien envoyer. En ligne est la part des vérifications réussies.',
+          es: 'Si este dispositivo llega a Internet. Cada 30 segundos abre una conexión con github.com:443, luego 9.9.9.9:443 y la cierra enseguida, sin enviar nada. En línea es la parte de las comprobaciones que pasaron.',
+        },
+      }
+    : {
+        description:
+          "Whether the phone reaches the internet, as Android's own check of its network finds it. Online is the share of the time it did.",
+        descriptions: {
+          de: 'Ob das Handy das Internet erreicht, wie Androids eigene Prüfung des Netzes es feststellt. Online ist der Anteil der Zeit, in der es das tat.',
+          fr: "Si le téléphone atteint Internet, d'après la vérification du réseau faite par Android. En ligne est la part du temps où c'était le cas.",
+          es: 'Si el teléfono llega a Internet, según la comprobación de la red que hace Android. En línea es la parte del tiempo en que lo hizo.',
+        },
+      };
+  const items: Extra['items'] = [
+    {
+      id: 'status',
+      label: 'Status',
+      labels: { de: 'Status', fr: 'État', es: 'Estado' },
+      unit: 'text',
+      ...internetConnected,
+    },
+    addOnValue('online', 'percent', 'Online', { de: 'Online', fr: 'En ligne', es: 'En línea' }),
+  ];
+  if (answeredBy) {
+    items.push(
+      addOnValue('response-time', 'milliseconds', 'Response time', {
+        de: 'Antwortzeit',
+        fr: 'Temps de réponse',
+        es: 'Tiempo de respuesta',
+      }),
+      {
+        id: 'answered-by',
+        label: 'Answered by',
+        labels: { de: 'Antwort von', fr: 'Réponse de', es: 'Respuesta de' },
+        unit: 'text',
+        text: answeredBy,
+      },
+    );
+  }
+  return [
+    {
+      id: 'internet',
+      title: 'Internet',
+      titles: { de: 'Internet', fr: 'Internet', es: 'Internet' },
+      ...description,
+      items,
+    },
+  ];
+}
+
+/** When the demo's internet was down: for 7 minutes, ending 18 minutes before the page opened. */
+const internetOutage: [number, number] = [openedAt - 25 * 60, openedAt - 18 * 60];
+
+/**
+ * The values of internetCheck(): online is the share of the time from t to t + step the
+ * internet answered, so the outage shows as a dip; the response time, with responseMs, only
+ * for a device that measures it.
+ */
+function internetValues(t: number, step: number, seed: number, responseMs?: number): Values {
+  const span = Math.max(1, step);
+  const down = Math.max(0, Math.min(t + span, internetOutage[1]) - Math.max(t, internetOutage[0]));
+  const values: Values = { 'extra:internet/online': 100 * (1 - Math.min(1, down / span)) };
+  if (responseMs !== undefined && down < span) {
+    values['extra:internet/response-time'] = vary(
+      t,
+      step,
+      seed,
+      responseMs,
+      3,
+      500,
+      [4, 120],
+      [3, 3600],
+    );
+  }
+  return values;
+}
+
 /** What the power add-on reports, with the given values; their watts come from values() as "extra:power/<id>". */
 function powerAddOn(
   items: { id: string; label: string; labels?: Record<string, string> }[],
@@ -1297,6 +1392,7 @@ const piHub: DemoMachine = {
         [1, 'systemd'],
       ],
     ),
+    ...internetCheck('github.com:443'),
     ...ownUsage(),
   ],
   bootedDaysAgo: 12.3,
@@ -1318,6 +1414,7 @@ const piHub: DemoMachine = {
       'network.send:eth0': vary(t, step, 12, 35e3, 0, 1e9, [25e3, 45]),
       'gpu:VideoCore VII': vary(t, step, 13, 3, 0, 100, [3, 120]),
       'extra:power/raspberry-pi': 2.6 + cpu * 0.045,
+      ...internetValues(t, step, 15, 21),
       'extra:inodes/root': vary(t, step, 14, 9, 0, 100, [0.2, 86400 * 5]),
       'extra:inodes/mnt-usb': vary(t, step, 15, 3, 0, 100, [0.1, 86400 * 9]),
       'extra:pressure/cpu-some': Math.max(0, cpu * 0.12 - 0.3),
@@ -1383,6 +1480,7 @@ const windowsPc: DemoMachine = {
       ['6e2f04ab', 'WH-1000XM4', bluetoothKinds.headphones],
       ['b18d5c73', 'MX Keys', bluetoothKinds.keyboard],
     ]),
+    ...internetCheck('github.com:443'),
   ],
   bootedDaysAgo: 0.4,
   values: (t, step) => {
@@ -1392,6 +1490,7 @@ const windowsPc: DemoMachine = {
       cpu: vary(t, step, 22, 6 + 22 * busy, 1, 100, [12, 30], [8, 900]),
       memory: vary(t, step, 23, 41 + 15 * busy, 0, 100, [6, 1200]),
       swap: vary(t, step, 24, 11, 0, 100, [4, 7200]),
+      ...internetValues(t, step, 31, 19),
       'disk:C:\\': vary(t, step, 25, 63, 0, 100, [0.5, 86400 * 4]),
       'disk:D:\\': vary(t, step, 26, 78, 0, 100, [1, 86400 * 7]),
       'disk.read:C:\\': vary(t, step, 27, 2e6 * busy + 300e3, 0, 2e9, [1.5e6, 20]),
@@ -2274,6 +2373,7 @@ const androidPhone: DemoMachine = {
     ...phoneAppData(),
     ...phoneAppStorage(),
     ...phoneSteps(),
+    ...internetCheck(),
     // The Android app tells the connected devices as the Bluetooth add-on does.
     ...bluetoothAddOn([
       ['4b1e9a07', 'Pixel Buds Pro', bluetoothKinds.headphones],
@@ -2294,6 +2394,7 @@ const androidPhone: DemoMachine = {
       'extra:battery-health/current': Math.round(milliamps),
       'extra:battery-health/cycles': 312,
       'extra:thermal/headroom': 18 + cpu * 0.5,
+      ...internetValues(t, step, 142),
       ...phoneAppDataValues(t),
       ...Object.fromEntries(
         phoneStorageApps.map((app) => [`extra:app-storage/${app.id}`, app.bytes]),

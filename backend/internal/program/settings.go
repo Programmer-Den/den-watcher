@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Programmer-Den/den-watcher/backend/internal/metrics"
 	"github.com/Programmer-Den/den-watcher/backend/internal/server"
 )
 
@@ -163,4 +164,25 @@ func ownPhoneSetting() (ownPhone, error) {
 		return ownPhone{}, fmt.Errorf("HUB_OWN_PHONE is %q; set it to the phone's name and pairing code, such as Old Pixel=7KQM-X2RP, or leave it empty", value)
 	}
 	return ownPhone{Name: name, Code: code}, nil
+}
+
+// internetCheckSetting reads INTERNET_CHECK: empty or true checks the
+// internet connection with metrics.DefaultInternetTargets, false not at all
+// (nil), and a list of host:port entries with those targets.
+func internetCheckSetting() ([]string, error) {
+	value := strings.TrimSpace(os.Getenv("INTERNET_CHECK"))
+	if value == "" {
+		return metrics.DefaultInternetTargets, nil
+	}
+	if on, err := strconv.ParseBool(value); err == nil {
+		if on {
+			return metrics.DefaultInternetTargets, nil
+		}
+		return nil, nil
+	}
+	targets, err := metrics.ParseInternetTargets(value)
+	if err != nil {
+		return nil, fmt.Errorf("check INTERNET_CHECK, which is true, false or a list of host:port targets: %w", err)
+	}
+	return targets, nil
 }
