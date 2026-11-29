@@ -12,6 +12,7 @@ import {
   DEMO_DAILY_DAYS,
   DEMO_PAIRING_CODE,
   DEMO_RETENTION_DAYS,
+  DEMO_INTERNET_CHECK,
   DEMO_STATUS_PAGE,
   DemoBackend,
   DEMO_ENERGY_PRICE,
@@ -263,6 +264,14 @@ describe('DemoBackend', () => {
     expect(await firstValueFrom(http.get('/api/update'))).toEqual({
       current: demoVersion({}),
     });
+  });
+
+  it('shows the default internet check targets, which cannot be changed', async () => {
+    expect(await firstValueFrom(devices.internetCheck())).toEqual(DEMO_INTERNET_CHECK);
+    const refused = await firstValueFrom(
+      devices.setInternetCheck(['example.org:443'], 'hub'),
+    ).catch((error: unknown) => error);
+    expect(problemMessage(refused, TestBed.inject(I18n))).toContain('demo');
   });
 
   it('shows a remote status page whose password cannot be changed', async () => {

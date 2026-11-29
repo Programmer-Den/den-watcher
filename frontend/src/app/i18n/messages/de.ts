@@ -838,4 +838,26 @@ export const de: Messages = {
   'system.architecture': 'Architektur',
   'system.cpu': 'Prozessor',
   'system.version': 'Den-Watcher',
+  'changeLog.internetCheck': 'Ziele der Internetprüfung auf {targets} geändert',
+  'changeLog.internetCheckDefaults':
+    'Ziele der Internetprüfung auf die Standardziele zurückgesetzt',
+  'devices.problem.targets':
+    'Schreibe jedes Ziel als Host:Port, etwa github.com:443, und nenne höchstens 5.',
+  'internetCheck.title': 'Internetprüfung',
+  'internetCheck.hint':
+    'Alle 30 Sekunden prüft jedes Gerät, ob es das Internet erreicht: Es verbindet sich der Reihe nach mit diesen Zielen und schließt die Verbindung sofort, ohne etwas zu senden. Der Hub nutzt sie und nennt sie jedem Gerät, von dem er sammelt, außer einem, dessen eigenes INTERNET_CHECK andere Ziele nennt. Handys nutzen die eigene Prüfung von Android.',
+  'internetCheck.chosen': 'Diese Ziele wurden hier gewählt.',
+  'internetCheck.defaults':
+    'Das sind die Standardziele: GitHub, das die Updateprüfung schon fragt, dann Quad9, ein DNS-Dienst einer gemeinnützigen Stiftung.',
+  'internetCheck.target': 'Ziel {number}',
+  'internetCheck.targetHint': 'Host:Port, etwa github.com:443',
+  'internetCheck.invalid': 'Schreibe es als Host:Port, etwa github.com:443.',
+  'internetCheck.add': 'Ziel hinzufügen',
+  'internetCheck.remove': 'Ziel {number} entfernen',
+  'internetCheck.useDefaults': 'Standardziele nutzen',
+  'internetCheck.save': 'Ziele speichern',
+  'internetCheck.saved': 'Gespeichert. Die Geräte prüfen ab ihrer nächsten Messung damit.',
+  'internetCheck.failed': 'Die Ziele konnten nicht gelesen werden.',
+  'passwordDialog.internetCheck': 'Die Ziele der Internetprüfung für alle Geräte ändern?',
+  'passwordDialog.confirmInternetCheck': 'Ändern',
 };

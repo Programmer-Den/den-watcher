@@ -12,6 +12,7 @@ import { DeviceService, LOCAL_DEVICE, StatusPage } from './devices';
 import { EditDevicesDialog } from './edit-devices-dialog';
 import { EnergyPriceDialog } from './energy-price-dialog';
 import { GroupsDialog } from './groups-dialog';
+import { InternetCheckDialog } from './internet-check-dialog';
 import { PairingCodeDialog } from './pairing-code-dialog';
 import { StatusPageDialog } from './status-page-dialog';
 
@@ -106,6 +107,7 @@ export class ManageMenu {
           ]
         : []),
       { label: t('energy.title'), dialog: EnergyPriceDialog },
+      { label: t('internetCheck.title'), dialog: InternetCheckDialog },
       ...(status
         ? [{ label: t('devicesDialog.statusTitle'), dialog: StatusPageDialog, data: status }]
         : []),

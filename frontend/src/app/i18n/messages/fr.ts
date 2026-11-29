@@ -837,4 +837,26 @@ export const fr: Messages = {
   'system.architecture': 'Architecture',
   'system.cpu': 'Processeur',
   'system.version': 'Den-Watcher',
+  'changeLog.internetCheck': 'Cibles de la vérification Internet changées en {targets}',
+  'changeLog.internetCheckDefaults': 'Cibles de la vérification Internet remises par défaut',
+  'devices.problem.targets':
+    'Écrivez chaque cible sous la forme hôte:port, par exemple github.com:443, et 5 au plus.',
+  'internetCheck.title': 'Vérification Internet',
+  'internetCheck.hint':
+    'Toutes les 30 secondes, chaque appareil vérifie s’il atteint Internet : il se connecte à ces cibles l’une après l’autre et ferme aussitôt la connexion, sans rien envoyer. Le hub les utilise et les transmet à chaque appareil dont il collecte les données, sauf celui dont le propre INTERNET_CHECK nomme d’autres cibles. Les téléphones utilisent la vérification d’Android.',
+  'internetCheck.chosen': 'Ces cibles ont été choisies ici.',
+  'internetCheck.defaults':
+    'Ce sont les cibles par défaut : GitHub, que la recherche de mises à jour interroge déjà, puis Quad9, un service DNS géré par une fondation à but non lucratif.',
+  'internetCheck.target': 'Cible {number}',
+  'internetCheck.targetHint': 'hôte:port, par exemple github.com:443',
+  'internetCheck.invalid': 'Écrivez-la sous la forme hôte:port, par exemple github.com:443.',
+  'internetCheck.add': 'Ajouter une cible',
+  'internetCheck.remove': 'Retirer la cible {number}',
+  'internetCheck.useDefaults': 'Utiliser les cibles par défaut',
+  'internetCheck.save': 'Enregistrer les cibles',
+  'internetCheck.saved': 'Enregistré. Les appareils les utilisent dès leur prochaine mesure.',
+  'internetCheck.failed': 'Les cibles n’ont pas pu être lues.',
+  'passwordDialog.internetCheck':
+    'Changer les cibles de la vérification Internet pour tous les appareils ?',
+  'passwordDialog.confirmInternetCheck': 'Changer',
 };

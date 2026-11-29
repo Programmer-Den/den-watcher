@@ -12,7 +12,7 @@ import (
 // fakeInternet returns a check whose dial answers for the targets in up,
 // fails to look up the names in noDNS and refuses the rest.
 func fakeInternet(targets []string, up map[string]bool, noDNS map[string]bool) *InternetCheck {
-	c := NewInternetCheck(targets)
+	c := NewInternetCheck(targets, false)
 	c.dial = func(_ context.Context, address string) (net.Conn, error) {
 		if noDNS[address] {
 			return nil, &net.OpError{Op: "dial", Err: &net.DNSError{Err: "no such host", Name: address}}
@@ -137,7 +137,7 @@ func TestParseInternetTargets(t *testing.T) {
 	if err != nil || len(got) != 3 || got[0] != "github.com:443" || got[2] != "[2620:fe::fe]:443" {
 		t.Errorf("ParseInternetTargets() = %v, %v", got, err)
 	}
-	for _, bad := range []string{"github.com", "github.com:0", "github.com:http", ":443", " , "} {
+	for _, bad := range []string{"github.com", "github.com:0", "github.com:http", ":443", " , ", "git hub.com:443", "-x:443", "a:1,b:2,c:3,d:4,e:5,f:6"} {
 		if _, err := ParseInternetTargets(bad); err == nil {
 			t.Errorf("ParseInternetTargets(%q) took it, want an error", bad)
 		}
@@ -150,5 +150,27 @@ func TestCollectorShowsTheInternetBeforeOwnUsage(t *testing.T) {
 	extras := c.readExtras(context.Background(), time.Now())
 	if len(extras) == 0 || extras[0].ID != InternetExtraID {
 		t.Errorf("readExtras() = %v, want the internet first", extras)
+	}
+}
+
+func TestInternetCheckFollowsTheHubUnlessItsTargetsAreFixed(t *testing.T) {
+	c := NewInternetCheck(DefaultInternetTargets, false)
+	c.FollowHub("example.org:443, 192.0.2.1:53")
+	if got := c.Targets(); len(got) != 2 || got[0] != "example.org:443" {
+		t.Errorf("Targets() after FollowHub = %v, want the hub's", got)
+	}
+	c.FollowHub("not a target")
+	if got := c.Targets(); got[0] != "example.org:443" {
+		t.Errorf("Targets() after a bad list = %v, want the ones before", got)
+	}
+	c.SetTargets([]string{"own.example:443"}, true)
+	c.FollowHub("example.org:443")
+	if got := c.Targets(); len(got) != 1 || got[0] != "own.example:443" {
+		t.Errorf("Targets() of fixed targets after FollowHub = %v, want its own", got)
+	}
+	c.SetTargets(DefaultInternetTargets, false)
+	c.FollowHub("example.org:443")
+	if got := c.Targets(); got[0] != "example.org:443" {
+		t.Errorf("Targets() after the own ones were reset = %v, want the hub's again", got)
 	}
 }

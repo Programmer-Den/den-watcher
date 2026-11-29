@@ -27,6 +27,7 @@ export interface PasswordDialogData {
     | 'release'
     | 'backup'
     | 'statusPassword'
+    | 'internetCheck'
     | 'deleteRoute';
   /** The name of the device that is changed; empty for a backup and the status page's password. */
   deviceName: string;
@@ -118,6 +119,8 @@ export class PasswordDialog {
         return this.i18n.t('passwordDialog.backup');
       case 'statusPassword':
         return this.i18n.t('passwordDialog.statusPassword');
+      case 'internetCheck':
+        return this.i18n.t('passwordDialog.internetCheck');
       case 'deleteRoute':
         return this.i18n.t('passwordDialog.deleteRoute', { device, day: this.data.day ?? '' });
     }
@@ -140,6 +143,8 @@ export class PasswordDialog {
         return this.i18n.t('passwordDialog.confirmBackup');
       case 'statusPassword':
         return this.i18n.t('passwordDialog.confirmStatus');
+      case 'internetCheck':
+        return this.i18n.t('passwordDialog.confirmInternetCheck');
       case 'deleteRoute':
         return this.i18n.t('passwordDialog.confirmDelete');
     }

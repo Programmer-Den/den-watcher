@@ -836,4 +836,27 @@ export const es: Messages = {
   'system.architecture': 'Arquitectura',
   'system.cpu': 'Procesador',
   'system.version': 'Den-Watcher',
+  'changeLog.internetCheck': 'Cambió los destinos de la comprobación de Internet a {targets}',
+  'changeLog.internetCheckDefaults':
+    'Volvió a los destinos predeterminados de la comprobación de Internet',
+  'devices.problem.targets':
+    'Escribe cada destino como host:puerto, por ejemplo github.com:443, y 5 como máximo.',
+  'internetCheck.title': 'Comprobación de Internet',
+  'internetCheck.hint':
+    'Cada 30 segundos, cada dispositivo comprueba si llega a Internet: se conecta a estos destinos uno tras otro y cierra la conexión enseguida, sin enviar nada. El hub los usa y se los indica a cada dispositivo del que recoge datos, salvo a uno cuyo propio INTERNET_CHECK nombra otros destinos. Los teléfonos usan la comprobación propia de Android.',
+  'internetCheck.chosen': 'Estos destinos se eligieron aquí.',
+  'internetCheck.defaults':
+    'Son los destinos predeterminados: GitHub, al que ya pregunta la búsqueda de actualizaciones, y luego Quad9, un servicio DNS de una fundación sin ánimo de lucro.',
+  'internetCheck.target': 'Destino {number}',
+  'internetCheck.targetHint': 'host:puerto, por ejemplo github.com:443',
+  'internetCheck.invalid': 'Escríbelo como host:puerto, por ejemplo github.com:443.',
+  'internetCheck.add': 'Añadir un destino',
+  'internetCheck.remove': 'Quitar el destino {number}',
+  'internetCheck.useDefaults': 'Usar los predeterminados',
+  'internetCheck.save': 'Guardar destinos',
+  'internetCheck.saved': 'Guardado. Los dispositivos los usan desde su próxima medición.',
+  'internetCheck.failed': 'No se pudieron leer los destinos.',
+  'passwordDialog.internetCheck':
+    '¿Cambiar los destinos de la comprobación de Internet para todos los dispositivos?',
+  'passwordDialog.confirmInternetCheck': 'Cambiar',
 };

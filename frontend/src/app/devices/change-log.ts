@@ -16,6 +16,7 @@ export type ChangeAction =
   | 'release'
   | 'backup'
   | 'statusPassword'
+  | 'internetCheck'
   | 'deleteRoute'
   | 'password'
   | 'wrongPassword';
@@ -135,6 +136,10 @@ export class ChangeLog {
           day: formatDate(from * 1000, 'mediumDate', this.i18n.language()),
         });
       }
+      case 'internetCheck':
+        return detail
+          ? this.i18n.t('changeLog.internetCheck', { targets: detail })
+          : this.i18n.t('changeLog.internetCheckDefaults');
       case 'wrongPassword':
         return this.i18n.t(name ? 'changeLog.wrongPasswordFor' : 'changeLog.wrongPassword', {
           name,

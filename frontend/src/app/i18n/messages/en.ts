@@ -825,6 +825,27 @@ export const en = {
   'system.architecture': 'Architecture',
   'system.cpu': 'Processor',
   'system.version': 'Den-Watcher',
+  'changeLog.internetCheck': 'Changed the targets of the internet check to {targets}',
+  'changeLog.internetCheckDefaults': 'Set the targets of the internet check back to the defaults',
+  'devices.problem.targets':
+    'Write each target as host:port, such as github.com:443, and name at most 5.',
+  'internetCheck.title': 'Internet check',
+  'internetCheck.hint':
+    "Every 30 seconds each device checks whether it reaches the internet: it connects to these targets in turn and closes the connection at once, sending nothing. The hub uses them and tells them to every device it collects from, except one whose own INTERNET_CHECK names other targets. Phones use Android's own check.",
+  'internetCheck.chosen': 'These targets were chosen here.',
+  'internetCheck.defaults':
+    'These are the default targets: GitHub, which the update check asks already, then Quad9, a DNS service run by a non-profit.',
+  'internetCheck.target': 'Target {number}',
+  'internetCheck.targetHint': 'host:port, such as github.com:443',
+  'internetCheck.invalid': 'Write it as host:port, such as github.com:443.',
+  'internetCheck.add': 'Add a target',
+  'internetCheck.remove': 'Remove target {number}',
+  'internetCheck.useDefaults': 'Use the defaults',
+  'internetCheck.save': 'Save targets',
+  'internetCheck.saved': 'Saved. The devices check with them from their next reading.',
+  'internetCheck.failed': 'The targets could not be read.',
+  'passwordDialog.internetCheck': 'Change the targets of the internet check for every device?',
+  'passwordDialog.confirmInternetCheck': 'Change',
 } as const;
 
 /** The key of one text on the website. */

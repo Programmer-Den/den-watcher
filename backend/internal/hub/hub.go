@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/Programmer-Den/den-watcher/backend/internal/history"
@@ -51,6 +52,9 @@ type Hub struct {
 	pagePort string
 	// id is the hub's own id, which every device is told; see HubIDHeader.
 	id string
+	// internetTargets are the targets of the internet check every device is
+	// told, comma-separated; see InternetTargetsHeader.
+	internetTargets atomic.Pointer[string]
 	// phoneSecret is what each phone's key is made from; see phoneKey.
 	phoneSecret []byte
 	// suggester works out which device the page offers to add.
@@ -491,6 +495,7 @@ func (h *Hub) start(device Device, fixed bool, own []netip.Addr) {
 	}
 	agent.pagePort = h.pagePort
 	agent.hubID = h.id
+	agent.internetTargets = h.InternetTargets
 	agent.maxEntries = h.historyEntries
 	if !device.ReadByHub() || device.Phone {
 		code, err := readCode(h.ctx, h.store.DB(), device.ID)
