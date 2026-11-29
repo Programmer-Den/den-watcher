@@ -22,6 +22,12 @@ interface Entry {
   data?: unknown;
 }
 
+/** Where the menu was opened from. */
+interface ManageMenuData {
+  injector: Injector;
+  button: HTMLElement;
+}
+
 /** About as wide as the menu is, to keep it on the screen next to its button. */
 const MENU_WIDTH = 288;
 /** About as tall as the menu is at most, to open it above its button near the bottom. */
@@ -75,8 +81,11 @@ export class ManageMenu {
   private readonly devices = inject(DeviceService);
   private readonly dialog = inject(MatDialog);
   private readonly ref = inject<MatDialogRef<ManageMenu>>(MatDialogRef);
-  /** Where the menu was opened from, for its dialogs: the menu's own goes once it is closed. */
-  private readonly injector = inject<Injector>(MAT_DIALOG_DATA);
+  /**
+   * Where the menu was opened from, for its dialogs: the menu's own injector goes once it is
+   * closed, and so does the entry focused, so focus goes back to the Devices button.
+   */
+  private readonly opener = inject<ManageMenuData>(MAT_DIALOG_DATA);
 
   /** This device's own pairing code, for a hub that collects from it; empty until it is read. */
   private readonly ownCode = signal('');
@@ -132,7 +141,8 @@ export class ManageMenu {
     this.dialog.open(entry.dialog, {
       autoFocus: 'first-tabbable',
       data: entry.data,
-      injector: this.injector,
+      injector: this.opener.injector,
+      restoreFocus: this.opener.button,
     });
   }
 }
@@ -152,7 +162,7 @@ export function openManageMenu(injector: Injector, button: HTMLElement): void {
     ariaLabel: injector.get(I18n).t('devices.manage'),
     autoFocus: 'first-tabbable',
     backdropClass: 'cdk-overlay-transparent-backdrop',
-    data: injector,
+    data: { injector, button } satisfies ManageMenuData,
     injector,
     maxWidth: `calc(100vw - 16px)`,
     position: { left: `${left}px`, ...vertical },

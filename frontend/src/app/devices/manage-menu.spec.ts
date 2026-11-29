@@ -13,6 +13,7 @@ describe('ManageMenu', () => {
   let fixture: ComponentFixture<ManageMenu>;
   let http: HttpTestingController;
   const close = vi.fn();
+  const button = document.createElement('button');
 
   beforeEach(() => {
     close.mockReset();
@@ -22,7 +23,10 @@ describe('ManageMenu', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: MatDialogRef, useValue: { close } },
-        { provide: MAT_DIALOG_DATA, useFactory: () => TestBed.inject(Injector) },
+        {
+          provide: MAT_DIALOG_DATA,
+          useFactory: () => ({ injector: TestBed.inject(Injector), button }),
+        },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -85,20 +89,21 @@ describe('ManageMenu', () => {
   it('closes and opens the dialog of the entry picked, with what it needs', () => {
     answer('7KQM-X2RP', true);
     const open = vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({} as never);
-    const button = (label: string) =>
+    const entry = (label: string) =>
       Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button')).find(
         (b) => b.textContent?.trim() === label,
       )!;
     fixture.detectChanges();
 
-    button("This device's pairing code").click();
+    entry("This device's pairing code").click();
     expect(close).toHaveBeenCalledTimes(1);
     expect(open).toHaveBeenLastCalledWith(
       PairingCodeDialog,
-      expect.objectContaining({ data: '7KQM-X2RP' }),
+      // Focus goes back to the Devices button once the dialog closes, as the menu is gone.
+      expect.objectContaining({ data: '7KQM-X2RP', restoreFocus: button }),
     );
 
-    button('Remote status page').click();
+    entry('Remote status page').click();
     expect(open).toHaveBeenLastCalledWith(
       StatusPageDialog,
       expect.objectContaining({ data: expect.objectContaining({ port: '9443' }) }),
