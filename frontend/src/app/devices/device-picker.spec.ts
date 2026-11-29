@@ -147,7 +147,7 @@ describe('DevicePicker', () => {
     ]);
   });
 
-  it('shows the picked device, or the comparison until a device is picked', () => {
+  it('opens on the comparison, and shows a device once it is picked', () => {
     show([
       { id: 'local', name: '' },
       { id: 'pi', name: 'Pi' },
@@ -157,10 +157,6 @@ describe('DevicePicker', () => {
     const pressed = () =>
       [compare, ...items()].map((b) => b.getAttribute('aria-pressed') === 'true');
 
-    expect(pressed()).toEqual([false, true, false]);
-
-    compare.click();
-    fixture.detectChanges();
     expect(devices.comparing()).toBe(true);
     expect(pressed()).toEqual([true, false, false]);
 
@@ -169,6 +165,11 @@ describe('DevicePicker', () => {
     expect(devices.comparing()).toBe(false);
     expect(devices.selected().name).toBe('Pi');
     expect(pressed()).toEqual([false, false, true]);
+
+    compare.click();
+    fixture.detectChanges();
+    expect(devices.comparing()).toBe(true);
+    expect(pressed()).toEqual([true, false, false]);
   });
 
   it('shows the home page until a device or the comparison is picked', () => {
