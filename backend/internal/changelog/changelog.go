@@ -25,6 +25,9 @@ const (
 	ActionRelease        Action = "release"
 	ActionBackup         Action = "backup"
 	ActionStatusPassword Action = "statusPassword"
+	// ActionInternetCheck is the targets of the internet check being
+	// changed; its detail is the new ones, empty for the defaults.
+	ActionInternetCheck Action = "internetCheck"
 	// ActionDeleteRoute is a stretch of a phone's route deleted; its detail
 	// is the stretch, as from-to in Unix seconds.
 	ActionDeleteRoute Action = "deleteRoute"

@@ -167,6 +167,13 @@ type Site struct {
 	// StatusPage is the remote status page, from STATUS_ADDR; nil when it is
 	// off, which GET /api/status-page then tells.
 	StatusPage StatusPage
+	// Internet checks this machine's internet connection: it follows the
+	// targets a hub that collects from it tells, and with InternetTargets
+	// set the targets are changed on this page; nil follows none.
+	Internet InternetFollower
+	// InternetTargets are the targets of the internet check chosen on the
+	// page; nil leaves out GET and PUT /api/internet-check.
+	InternetTargets InternetTargets
 }
 
 // LayoutStore keeps how the page is arranged, for every browser that opens it.
@@ -235,9 +242,13 @@ func New(site Site) http.Handler {
 		if site.StatusPage != nil {
 			mux.HandleFunc("POST /api/status-page/password", changes.setStatusPassword(site.StatusPage))
 		}
+		if site.InternetTargets != nil {
+			mux.HandleFunc("GET /api/internet-check", internetCheckHandler(site.InternetTargets))
+			mux.HandleFunc("PUT /api/internet-check", changes.setInternetCheck(site.InternetTargets))
+		}
 	}
 	mux.HandleFunc("GET /api/status-page", statusPageHandler(site.StatusPage))
-	link := &hubLink{}
+	link := &hubLink{internet: site.Internet}
 	mux.HandleFunc("GET /api/metrics", pairedOnly(site.Pairing, true, link.remember(forDevice(site.Devices, metricsHandler))))
 	mux.HandleFunc("GET /api/hub", link.handler)
 	if site.Pairing != nil {
@@ -322,10 +333,11 @@ func New(site Site) http.Handler {
 // GET /api/pairing, the code a hub must be given, on this machine only (left
 // out when paired is nil, which lets every hub collect). Requests from
 // outside the local network, and requests that address the machine by a name
-// it does not know, are refused.
-func NewDataOnly(collector metrics.Source, minutes MinuteSource, paired Pairing, allowedHosts []string) http.Handler {
+// it does not know, are refused. internet follows the targets of the
+// internet check the hub tells; nil follows none.
+func NewDataOnly(collector metrics.Source, minutes MinuteSource, paired Pairing, allowedHosts []string, internet InternetFollower) http.Handler {
 	mux := http.NewServeMux()
-	link := &hubLink{}
+	link := &hubLink{internet: internet}
 	mux.HandleFunc("GET /api/metrics", pairedOnly(paired, false, link.remember(metricsHandler(Device{ID: hub.LocalID, Metrics: collector}))))
 	if minutes != nil {
 		mux.HandleFunc("GET "+hub.MinutesPath, pairedOnly(paired, false, minutesHandler(minutes)))

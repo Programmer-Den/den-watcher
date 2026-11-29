@@ -27,6 +27,10 @@ type hubLink struct {
 	// now returns the time; nil means time.Now.
 	now func() time.Time
 
+	// internet takes the targets of the internet check the linked hub tells;
+	// nil takes none.
+	internet InternetFollower
+
 	mu    sync.Mutex
 	url   string
 	id    string
@@ -38,8 +42,12 @@ type hubLink struct {
 func (l *hubLink) remember(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if url, ok := hubURL(r); ok {
-			if id := hubAsking(r); id != "" {
-				l.note(id, url)
+			if id := hubAsking(r); id != "" && l.note(id, url) && l.internet != nil {
+				// Only the hub that collects follows, so another one asking
+				// cannot change what this device connects to.
+				if targets := pairing.Header(r.Header, hub.InternetTargetsHeader); targets != "" {
+					l.internet.FollowHub(targets)
+				}
 			}
 		}
 		next(w, r)
@@ -47,8 +55,8 @@ func (l *hubLink) remember(next http.HandlerFunc) http.HandlerFunc {
 }
 
 // note remembers url as the page of the hub with this id, unless another hub
-// asked less than hubLinkTakeover ago.
-func (l *hubLink) note(id, url string) {
+// asked less than hubLinkTakeover ago, and reports whether it did.
+func (l *hubLink) note(id, url string) bool {
 	now := time.Now
 	if l.now != nil {
 		now = l.now
@@ -56,9 +64,16 @@ func (l *hubLink) note(id, url string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if id != l.id && l.id != "" && now().Sub(l.asked) < hubLinkTakeover {
-		return
+		return false
 	}
 	l.url, l.id, l.asked = url, id, now()
+	return true
+}
+
+// InternetFollower checks the internet connection with the targets the hub
+// that collects from this machine tells; see metrics.InternetCheck.
+type InternetFollower interface {
+	FollowHub(targets string)
 }
 
 // hubURL builds the hub's page address from a request, if it is from a hub.

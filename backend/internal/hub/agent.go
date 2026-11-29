@@ -45,6 +45,13 @@ const (
 // came from, so its tray icon can link to the hub's page.
 const PagePortHeader = "Den-Watcher-Hub-Port"
 
+// InternetTargetsHeader is sent with every request a hub makes, with the
+// targets of the internet check, comma-separated, such as
+// "github.com:443,9.9.9.9:443": the device checks its internet connection
+// with them unless it has targets of its own (see
+// metrics.InternetCheck.FollowHub).
+const InternetTargetsHeader = "Den-Watcher-Internet-Targets"
+
 // ErrUnreachable is returned when a device has not answered recently.
 var ErrUnreachable = errors.New("the device has not answered recently")
 
@@ -81,6 +88,9 @@ type Agent struct {
 	pagePort string
 	// hubID is sent as HubIDHeader; empty sends none.
 	hubID string
+	// internetTargets returns what is sent as InternetTargetsHeader; nil, or
+	// an empty answer, sends none.
+	internetTargets func() string
 	// code is the device's pairing code, sent as pairing.CodeHeader; empty
 	// sends none. Guarded by mu, as the page can change it.
 	code string
@@ -237,6 +247,11 @@ func (a *Agent) get(ctx context.Context, url string, limit int64, answer any) (t
 	}
 	if a.hubID != "" {
 		pairing.SetHeader(request.Header, HubIDHeader, a.hubID)
+	}
+	if a.internetTargets != nil {
+		if targets := a.internetTargets(); targets != "" {
+			pairing.SetHeader(request.Header, InternetTargetsHeader, targets)
+		}
 	}
 	if code := a.pairingCode(); code != "" {
 		pairing.SetHeader(request.Header, pairing.CodeHeader, code)

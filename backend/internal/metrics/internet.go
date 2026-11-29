@@ -4,7 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net"
+	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -28,6 +31,16 @@ const (
 	internetStale = 3 * internetInterval
 )
 
+// MaxInternetTargets is the most targets a check connects to in turn.
+const MaxInternetTargets = 5
+
+// maxTargetLength is the longest host:port a target may be.
+const maxTargetLength = 260
+
+// targetHost matches the host of a target: a host name or IPv4 address, or
+// an IPv6 address.
+var targetHost = regexp.MustCompile(`^(?:[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?|[0-9A-Fa-f:.]*:[0-9A-Fa-f:.]*)$`)
+
 // ParseInternetTargets reads the targets of the internet check from a
 // comma-separated list of host:port entries, such as
 // "github.com:443,9.9.9.9:443".
@@ -38,14 +51,20 @@ func ParseInternetTargets(value string) ([]string, error) {
 		if entry == "" {
 			continue
 		}
+		if len(entry) > maxTargetLength {
+			return nil, fmt.Errorf("%q: a target may have at most %d characters", entry[:20]+"...", maxTargetLength)
+		}
 		host, port, err := net.SplitHostPort(entry)
-		if err != nil || host == "" {
+		if err != nil || !targetHost.MatchString(host) {
 			return nil, fmt.Errorf("%q: write each target as host:port, such as github.com:443", entry)
 		}
 		if n, err := strconv.Atoi(port); err != nil || n < 1 || n > 65535 {
 			return nil, fmt.Errorf("%q: the port must be a number from 1 to 65535", entry)
 		}
 		targets = append(targets, entry)
+	}
+	if len(targets) > MaxInternetTargets {
+		return nil, fmt.Errorf("name at most %d targets", MaxInternetTargets)
 	}
 	if len(targets) == 0 {
 		return nil, errors.New("name at least one target as host:port, such as github.com:443")
@@ -58,12 +77,15 @@ func ParseInternetTargets(value string) ([]string, error) {
 // that answers and closes it at once, sending nothing. It is as light as a
 // check can be: one connection of a few packets every 30 seconds.
 type InternetCheck struct {
-	targets []string
+	// fixed is set when the targets were set on this device, in
+	// INTERNET_CHECK or on its own page, so a hub's do not replace them.
+	fixed bool
 	// dial connects to address; replaced in tests.
 	dial func(ctx context.Context, address string) (net.Conn, error)
 
-	mu     sync.Mutex
-	latest internetResult
+	mu      sync.Mutex
+	targets []string
+	latest  internetResult
 }
 
 // internetResult is what one check found.
@@ -78,14 +100,47 @@ type internetResult struct {
 }
 
 // NewInternetCheck returns a check of the internet connection that connects
-// to targets, host:port each, in turn.
-func NewInternetCheck(targets []string) *InternetCheck {
+// to targets, host:port each, in turn. With fixed, as for targets set on the
+// device, the targets a hub tells (see FollowHub) do not replace them.
+func NewInternetCheck(targets []string, fixed bool) *InternetCheck {
 	dialer := &net.Dialer{Timeout: internetTimeout}
 	return &InternetCheck{
 		targets: targets,
+		fixed:   fixed,
 		dial: func(ctx context.Context, address string) (net.Conn, error) {
 			return dialer.DialContext(ctx, "tcp", address)
 		},
+	}
+}
+
+// Targets returns the targets checked now.
+func (c *InternetCheck) Targets() []string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return slices.Clone(c.targets)
+}
+
+// SetTargets replaces the targets, as set on this device's page; the next
+// check connects to them. With fixed, a hub's no longer replace them.
+func (c *InternetCheck) SetTargets(targets []string, fixed bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.targets, c.fixed = slices.Clone(targets), fixed
+}
+
+// FollowHub takes the targets the hub that collects from this device tells,
+// as a comma-separated list, unless the device has targets of its own. A
+// list that cannot be read is ignored.
+func (c *InternetCheck) FollowHub(value string) {
+	targets, err := ParseInternetTargets(value)
+	if err != nil || len(targets) > MaxInternetTargets {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.fixed && !slices.Equal(c.targets, targets) {
+		c.targets = targets
+		slog.Info("checking the internet connection with the targets the hub tells", "targets", targets)
 	}
 }
 
@@ -113,7 +168,7 @@ func (c *InternetCheck) Run(ctx context.Context) {
 // check connects to the targets in turn until one answers.
 func (c *InternetCheck) check(ctx context.Context) internetResult {
 	found := internetResult{}
-	for _, target := range c.targets {
+	for _, target := range c.Targets() {
 		attempt, cancel := context.WithTimeout(ctx, internetTimeout)
 		start := time.Now()
 		conn, err := c.dial(attempt, target)
@@ -139,7 +194,7 @@ func (c *InternetCheck) extra(now time.Time) (Extra, bool) {
 		return Extra{}, false
 	}
 	c.mu.Lock()
-	found := c.latest
+	found, targets := c.latest, c.targets
 	c.mu.Unlock()
 	if found.at.IsZero() || now.Sub(found.at) > internetStale {
 		return Extra{}, false
@@ -187,14 +242,14 @@ func (c *InternetCheck) extra(now time.Time) (Extra, bool) {
 		ID: InternetExtraID, Title: "Internet",
 		Titles: map[string]string{"de": "Internet", "fr": "Internet", "es": "Internet"},
 		Description: "Whether this device reaches the internet. Every 30 seconds it opens a connection to " +
-			strings.Join(c.targets, ", then ") + " and closes it at once, sending nothing. Online is the share of checks that got through.",
+			strings.Join(targets, ", then ") + " and closes it at once, sending nothing. Online is the share of checks that got through.",
 		Descriptions: map[string]string{
 			"de": "Ob dieses Gerät das Internet erreicht. Alle 30 Sekunden öffnet es eine Verbindung zu " +
-				strings.Join(c.targets, ", dann ") + " und schließt sie sofort, ohne etwas zu senden. Online ist der Anteil der Prüfungen, die durchkamen.",
+				strings.Join(targets, ", dann ") + " und schließt sie sofort, ohne etwas zu senden. Online ist der Anteil der Prüfungen, die durchkamen.",
 			"fr": "Si cet appareil atteint Internet. Toutes les 30 secondes, il ouvre une connexion vers " + //nolint:misspell // French
-				strings.Join(c.targets, ", puis ") + " et la ferme aussitôt, sans rien envoyer. En ligne est la part des vérifications réussies.",
+				strings.Join(targets, ", puis ") + " et la ferme aussitôt, sans rien envoyer. En ligne est la part des vérifications réussies.",
 			"es": "Si este dispositivo llega a Internet. Cada 30 segundos abre una conexión con " +
-				strings.Join(c.targets, ", luego ") + " y la cierra enseguida, sin enviar nada. En línea es la parte de las comprobaciones que pasaron.",
+				strings.Join(targets, ", luego ") + " y la cierra enseguida, sin enviar nada. En línea es la parte de las comprobaciones que pasaron.",
 		},
 		Items: items,
 	}, true

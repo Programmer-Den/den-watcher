@@ -69,6 +69,9 @@ const (
 	problemPasswordLength = "passwordLength"
 	problemWrongPassword  = "wrongPassword"
 	problemRequest        = "request"
+	// problemTargets is a target of the internet check that is not
+	// host:port, or too many.
+	problemTargets = "targets"
 )
 
 // problemResponse is the body of a refused change. Problem names what is

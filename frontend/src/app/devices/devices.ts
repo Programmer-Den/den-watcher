@@ -148,6 +148,17 @@ export interface Suggestion {
  * The body of GET /api/status-page: the remote status page, a minimal page on a port of its own
  * for outside the local network, set up with STATUS_ADDR.
  */
+/** The targets of the internet check, as GET /api/internet-check tells them. */
+export interface InternetCheck {
+  /** The ones checked now, host:port each, in turn. */
+  targets: string[];
+  /** Whether they were chosen on the page rather than being the defaults. */
+  chosen: boolean;
+  defaults: string[];
+  /** The most targets that can be chosen. */
+  max: number;
+}
+
 export interface StatusPage {
   /** False when the hub has no status page; the rest is missing then. */
   enabled: boolean;
@@ -408,6 +419,19 @@ export class DeviceService {
       );
   }
 
+  /** Reads the targets of the internet check the hub tells its devices. */
+  internetCheck(): Observable<InternetCheck> {
+    return this.http.get<InternetCheck>('/api/internet-check');
+  }
+
+  /**
+   * Chooses the targets of the internet check, guarded by the password for changing devices; none
+   * goes back to the defaults.
+   */
+  setInternetCheck(targets: string[], password: string): Observable<void> {
+    return this.http.put<void>('/api/internet-check', { targets, password });
+  }
+
   /** Reads whether the hub has a remote status page, and where. */
   statusPage(): Observable<StatusPage> {
     return this.http.get<StatusPage>('/api/status-page');
@@ -461,6 +485,7 @@ function withJSONBody(error: HttpErrorResponse, text: string): HttpErrorResponse
 /** The problems the backend names that have a message of their own, besides passwordLength. */
 const KNOWN_PROBLEMS = [
   'wrongPassword',
+  'targets',
   'name',
   'nameTaken',
   'addressTaken',

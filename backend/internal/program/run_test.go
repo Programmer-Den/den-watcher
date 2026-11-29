@@ -216,7 +216,7 @@ func TestPrintPairingCodeAsksTheRunningDevice(t *testing.T) {
 }
 
 func TestCheckHealthAsksTheRunningDevice(t *testing.T) {
-	device := httptest.NewServer(server.NewDataOnly(nil, nil, nil, nil))
+	device := httptest.NewServer(server.NewDataOnly(nil, nil, nil, nil, nil))
 	defer device.Close()
 	t.Setenv("LISTEN_ADDR", device.Listener.Addr().String())
 
@@ -514,21 +514,22 @@ func TestInternetCheckSetting(t *testing.T) {
 	for _, tt := range []struct {
 		value string
 		want  []string
+		fixed bool
 	}{
-		{"", metrics.DefaultInternetTargets},
-		{"true", metrics.DefaultInternetTargets},
-		{"false", nil},
-		{"0", nil},
-		{"example.org:443, 192.0.2.1:53", []string{"example.org:443", "192.0.2.1:53"}},
+		{"", metrics.DefaultInternetTargets, false},
+		{"true", metrics.DefaultInternetTargets, false},
+		{"false", nil, false},
+		{"0", nil, false},
+		{"example.org:443, 192.0.2.1:53", []string{"example.org:443", "192.0.2.1:53"}, true},
 	} {
 		t.Setenv("INTERNET_CHECK", tt.value)
-		got, err := internetCheckSetting()
-		if err != nil || !slices.Equal(got, tt.want) {
-			t.Errorf("INTERNET_CHECK=%q: %v, %v; want %v", tt.value, got, err, tt.want)
+		got, fixed, err := internetCheckSetting()
+		if err != nil || !slices.Equal(got, tt.want) || fixed != tt.fixed {
+			t.Errorf("INTERNET_CHECK=%q: %v, %v, %v; want %v, %v", tt.value, got, fixed, err, tt.want, tt.fixed)
 		}
 	}
 	t.Setenv("INTERNET_CHECK", "example.org")
-	if _, err := internetCheckSetting(); err == nil || !strings.Contains(err.Error(), "INTERNET_CHECK") {
+	if _, _, err := internetCheckSetting(); err == nil || !strings.Contains(err.Error(), "INTERNET_CHECK") {
 		t.Errorf("INTERNET_CHECK without a port: %v, want an error naming INTERNET_CHECK", err)
 	}
 }

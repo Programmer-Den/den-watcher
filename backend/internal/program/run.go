@@ -26,6 +26,7 @@ import (
 	"github.com/Programmer-Den/den-watcher/backend/internal/hub"
 	"github.com/Programmer-Den/den-watcher/backend/internal/layout"
 	"github.com/Programmer-Den/den-watcher/backend/internal/metrics"
+	"github.com/Programmer-Den/den-watcher/backend/internal/netcheck"
 	"github.com/Programmer-Den/den-watcher/backend/internal/pairing"
 	"github.com/Programmer-Den/den-watcher/backend/internal/password"
 	"github.com/Programmer-Den/den-watcher/backend/internal/places"
@@ -143,7 +144,7 @@ func Run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	internetTargets, err := internetCheckSetting()
+	internetTargets, internetFixed, err := internetCheckSetting()
 	if err != nil {
 		return err
 	}
@@ -180,7 +181,7 @@ func Run(ctx context.Context) error {
 
 	collector.DatabasePath = databasePath
 	if internetTargets != nil {
-		collector.Internet = metrics.NewInternetCheck(internetTargets)
+		collector.Internet = metrics.NewInternetCheck(internetTargets, internetFixed)
 		go collector.Internet.Run(ctx)
 		slog.Info("checking the internet connection every 30 seconds", "targets", internetTargets)
 	}
@@ -198,7 +199,11 @@ func Run(ctx context.Context) error {
 	if dataOnly {
 		minutes, paired, wait := withBuffer(ctx, sampler, databasePath, bufferSpan, historyEntries, existed)
 		waitForRecorders = wait
-		handler = server.NewDataOnly(sampler, minutes, paired, hosts)
+		var internet server.InternetFollower
+		if collector.Internet != nil {
+			internet = collector.Internet
+		}
+		handler = server.NewDataOnly(sampler, minutes, paired, hosts, internet)
 		slog.Info("serving only the usage data, for a hub; the website is turned off", "bufferHours", int(bufferSpan/time.Hour))
 	} else {
 		store, err := history.Open(context.Background(), databasePath)
@@ -207,7 +212,7 @@ func Run(ctx context.Context) error {
 		}
 		defer func() { _ = store.Close() }()
 		store.SetFlushInterval(time.Duration(flushMinutes) * time.Minute)
-		site, wait, err := withHistory(ctx, sampler, store, remotes, phone, complete, retention, phoneRetention, historyEntries, port, checkUpdates)
+		site, wait, err := withHistory(ctx, sampler, store, remotes, phone, complete, retention, phoneRetention, historyEntries, port, checkUpdates, collector.Internet, internetTargets, internetFixed)
 		if err != nil {
 			return err
 		}
@@ -303,7 +308,7 @@ func Run(ctx context.Context) error {
 // function waits until they have stopped. Of each device's disks, sensors,
 // network cards and GPUs, the first historyEntries are kept. With
 // checkUpdates, a release asks GitHub for a newer one.
-func withHistory(ctx context.Context, sampler *metrics.Sampler, store *history.Store, fixed []hub.Device, phone ownPhone, complete bool, retention, phoneRetention time.Duration, historyEntries int, pagePort string, checkUpdates bool) (server.Site, func(), error) {
+func withHistory(ctx context.Context, sampler *metrics.Sampler, store *history.Store, fixed []hub.Device, phone ownPhone, complete bool, retention, phoneRetention time.Duration, historyEntries int, pagePort string, checkUpdates bool, internet *metrics.InternetCheck, internetBase []string, internetFixed bool) (server.Site, func(), error) {
 	devicesPassword, err := password.Open(ctx, store.DB())
 	if err != nil {
 		return server.Site{}, nil, err
@@ -334,6 +339,15 @@ func withHistory(ctx context.Context, sampler *metrics.Sampler, store *history.S
 	energyPrice, err := energy.Open(ctx, store.DB())
 	if err != nil {
 		return server.Site{}, nil, err
+	}
+
+	internetChoice, err := netcheck.Open(ctx, store.DB())
+	if err != nil {
+		return server.Site{}, nil, err
+	}
+	if internetBase == nil {
+		// The hub's own check is off, but its devices still check.
+		internetBase = metrics.DefaultInternetTargets
 	}
 
 	// The alerts and events are opened before the hub, which deletes them for
@@ -421,6 +435,15 @@ func withHistory(ctx context.Context, sampler *metrics.Sampler, store *history.S
 		PhoneScans:      store,
 		Positions:       store,
 		Routers:         others,
+	}
+	targets := &internetTargets{store: internetChoice, hub: others, check: internet, base: internetBase, baseFixed: internetFixed}
+	if err := targets.start(ctx); err != nil {
+		slog.Error("read the targets of the internet check chosen on the page; using the ones before", "error", err)
+		targets.apply(nil)
+	}
+	site.InternetTargets = targets
+	if internet != nil {
+		site.Internet = internet
 	}
 	if checker := update.NewChecker(version.Version); checker != nil && checkUpdates {
 		site.Update = checker.Status

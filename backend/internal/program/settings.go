@@ -167,22 +167,23 @@ func ownPhoneSetting() (ownPhone, error) {
 }
 
 // internetCheckSetting reads INTERNET_CHECK: empty or true checks the
-// internet connection with metrics.DefaultInternetTargets, false not at all
-// (nil), and a list of host:port entries with those targets.
-func internetCheckSetting() ([]string, error) {
+// internet connection with metrics.DefaultInternetTargets, which a hub may
+// replace, false not at all (nil), and a list of host:port entries with
+// those targets, which are fixed: a hub's do not replace them.
+func internetCheckSetting() (targets []string, fixed bool, err error) {
 	value := strings.TrimSpace(os.Getenv("INTERNET_CHECK"))
 	if value == "" {
-		return metrics.DefaultInternetTargets, nil
+		return metrics.DefaultInternetTargets, false, nil
 	}
 	if on, err := strconv.ParseBool(value); err == nil {
 		if on {
-			return metrics.DefaultInternetTargets, nil
+			return metrics.DefaultInternetTargets, false, nil
 		}
-		return nil, nil
+		return nil, false, nil
 	}
-	targets, err := metrics.ParseInternetTargets(value)
+	targets, err = metrics.ParseInternetTargets(value)
 	if err != nil {
-		return nil, fmt.Errorf("check INTERNET_CHECK, which is true, false or a list of host:port targets: %w", err)
+		return nil, false, fmt.Errorf("check INTERNET_CHECK, which is true, false or a list of host:port targets: %w", err)
 	}
-	return targets, nil
+	return targets, true, nil
 }

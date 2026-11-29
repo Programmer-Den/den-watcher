@@ -145,7 +145,7 @@ func TestAgentOnlyConnectsToTheLocalNetwork(t *testing.T) {
 	}
 }
 
-func TestAgentTellsTheHubsPagePortAndID(t *testing.T) {
+func TestAgentTellsTheHubsPagePortIDAndInternetTargets(t *testing.T) {
 	sent := make(chan http.Header, 1)
 	device := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		sent <- r.Header
@@ -155,6 +155,9 @@ func TestAgentTellsTheHubsPagePortAndID(t *testing.T) {
 	agent := NewAgent(strings.TrimPrefix(device.URL, "http://"))
 	agent.pagePort = "9393"
 	agent.hubID = "0123456789abcdef0123456789abcdef"
+	hub := &Hub{}
+	hub.SetInternetTargets([]string{"github.com:443", "9.9.9.9:443"})
+	agent.internetTargets = hub.InternetTargets
 
 	if _, err := agent.Collect(context.Background()); err != nil {
 		t.Fatalf("Collect() error = %v", err)
@@ -162,6 +165,9 @@ func TestAgentTellsTheHubsPagePortAndID(t *testing.T) {
 	got := <-sent
 	if got.Get(PagePortHeader) != "9393" || got.Get(HubIDHeader) != agent.hubID {
 		t.Errorf("%s = %q, %s = %q; want 9393 and %s", PagePortHeader, got.Get(PagePortHeader), HubIDHeader, got.Get(HubIDHeader), agent.hubID)
+	}
+	if got.Get(InternetTargetsHeader) != "github.com:443,9.9.9.9:443" {
+		t.Errorf("%s = %q, want the hub's targets", InternetTargetsHeader, got.Get(InternetTargetsHeader))
 	}
 }
 

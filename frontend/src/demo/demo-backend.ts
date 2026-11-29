@@ -13,6 +13,7 @@ import {
   Availability,
   DeviceList,
   LOCAL_DEVICE,
+  InternetCheck,
   StatusPage,
   Suggestion,
 } from '../app/devices/devices';
@@ -68,6 +69,14 @@ const LATENCY_MS = 60;
 
 /** The pairing code the demo's hub shows for itself, as a hub that collects from it would ask. */
 export const DEMO_PAIRING_CODE = '7KQM-X2RP';
+
+/** The targets of the demo hub's internet check: the defaults, which the demo cannot change. */
+export const DEMO_INTERNET_CHECK: InternetCheck = {
+  targets: ['github.com:443', '9.9.9.9:443'],
+  chosen: false,
+  defaults: ['github.com:443', '9.9.9.9:443'],
+  max: 5,
+};
 
 /** The demo hub's remote status page, as one set up with STATUS_ADDR. */
 export const DEMO_STATUS_PAGE: StatusPage = {
@@ -181,6 +190,9 @@ export class DemoBackend implements HttpBackend {
     }
     if (request.method === 'GET' && url.pathname === '/api/pairing') {
       return respond(request, { code: DEMO_PAIRING_CODE });
+    }
+    if (request.method === 'GET' && url.pathname === '/api/internet-check') {
+      return respond(request, DEMO_INTERNET_CHECK);
     }
     if (request.method === 'GET' && url.pathname === '/api/status-page') {
       return respond(request, DEMO_STATUS_PAGE);
