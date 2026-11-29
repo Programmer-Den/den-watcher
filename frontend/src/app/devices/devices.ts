@@ -232,8 +232,11 @@ export class DeviceService {
   /** Whether the list has been read from the backend at least once. */
   readonly loaded = signal(false);
   readonly selectedId = signal(LOCAL_DEVICE.id);
-  /** Whether the page compares all devices instead of showing the picked one. */
-  readonly comparing = signal(false);
+  /**
+   * Whether the page compares all devices instead of showing the picked one; a hub opens on the
+   * comparison, a device on its own shows itself.
+   */
+  readonly comparing = signal(true);
   /** Whether the page shows the home page of all devices instead of the picked one. */
   readonly home = signal(false);
   /** Whether the page shows the Wi-Fi map of all phones instead of the picked device. */
