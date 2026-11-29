@@ -57,6 +57,7 @@ data class DataChoice(
         name.startsWith("extra:${Bluetooth.GROUP}/") -> collectsBluetooth
         name.startsWith("extra:${Steps.GROUP}/") -> collectsSteps
         name.startsWith("extra:${Signal.WIFI}/") || name.startsWith("extra:${Signal.MOBILE}/") -> collectsTraffic
+        name.startsWith("extra:${Internet.GROUP}/") -> collectsTraffic
         else -> true
     }
 }
@@ -81,6 +82,7 @@ fun Reading.limitedTo(choice: DataChoice): Reading = copy(
     traffic = if (choice.collectsTraffic) traffic else emptyMap(),
     wifiLink = wifiLink.takeIf { choice.collectsTraffic },
     mobileSignal = mobileSignal.takeIf { choice.collectsTraffic },
+    internet = internet.takeIf { choice.collectsTraffic },
     bluetooth = bluetooth.takeIf { choice.collectsBluetooth },
     steps = steps.takeIf { choice.collectsSteps },
     processor = processor.takeIf { choice.system },

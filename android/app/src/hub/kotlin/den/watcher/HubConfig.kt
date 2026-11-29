@@ -23,13 +23,15 @@ object HubConfig {
      * them: its database in the app's own folder, the disk usage of the
      * folder's storage, and with ownPhone (name=pairing code) the phone part
      * of this device, which the hub pairs at every start. The daily check for
-     * a newer release stays on.
+     * a newer release stays on. The hub's own check of the internet is off:
+     * the phone part tells Android's own check instead, as every phone does.
      */
     fun settings(databasePath: String, diskPath: String, ownPhone: String?): String =
         listOfNotNull(
             "LISTEN_ADDR=:$PORT",
             "DATABASE_PATH=$databasePath",
             "DISK_PATHS=$diskPath",
+            "INTERNET_CHECK=false",
             ownPhone?.let { "HUB_OWN_PHONE=$it" },
         ).joinToString("\n")
 

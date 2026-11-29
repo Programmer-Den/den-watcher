@@ -8,11 +8,11 @@ class HubConfigTest {
     @Test
     fun settingsHaveTheDatabaseTheDiskAndTheOwnPhone() {
         assertEquals(
-            "LISTEN_ADDR=:9393\nDATABASE_PATH=/data/files/den-watcher.db\nDISK_PATHS=/data/files\nHUB_OWN_PHONE=Old Pixel=7KQMX2RP",
+            "LISTEN_ADDR=:9393\nDATABASE_PATH=/data/files/den-watcher.db\nDISK_PATHS=/data/files\nINTERNET_CHECK=false\nHUB_OWN_PHONE=Old Pixel=7KQMX2RP",
             HubConfig.settings("/data/files/den-watcher.db", "/data/files", "Old Pixel=7KQMX2RP"),
         )
         assertEquals(
-            "LISTEN_ADDR=:9393\nDATABASE_PATH=/db\nDISK_PATHS=/data",
+            "LISTEN_ADDR=:9393\nDATABASE_PATH=/db\nDISK_PATHS=/data\nINTERNET_CHECK=false",
             HubConfig.settings("/db", "/data", null),
         )
     }

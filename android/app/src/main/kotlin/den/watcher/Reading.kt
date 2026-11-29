@@ -47,6 +47,8 @@ data class Reading(
     val wifiLink: WifiLink? = null,
     /** The mobile network's signal. */
     val mobileSignal: MobileSignal? = null,
+    /** Whether the phone reaches the internet, as Android's own check finds it. */
+    val internet: Boolean? = null,
     /** The storage each app takes. */
     val appStorage: List<AppBytes>? = null,
     /** The Bluetooth devices connected to the phone. */
@@ -111,6 +113,7 @@ data class Reading(
         thermal?.let { add(Health.thermalExtra(it)) }
         wifiLink?.let { add(Signal.wifiExtra(it)) }
         mobileSignal?.let { add(Signal.mobileExtra(it)) }
+        internet?.let { add(Internet.extra(it)) }
         appTraffic?.let { addAll(AppData.extras(it)) }
         appStorage?.takeIf { it.isNotEmpty() }?.let { add(AppStorage.extra(it)) }
         bluetooth?.let { add(Bluetooth.extra(it)) }

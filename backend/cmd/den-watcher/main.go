@@ -57,6 +57,10 @@
 //	UPDATE_CHECK    false to stop asking GitHub once a day whether a newer
 //	                release exists, which the page then tells (default true;
 //	                only releases check, and never with DATA_ONLY)
+//	INTERNET_CHECK  false to stop checking every 30 seconds whether this
+//	                device reaches the internet, or comma-separated host:port
+//	                targets to connect to in turn instead (default true:
+//	                github.com:443, then 9.9.9.9:443)
 //	ADDONS_DIR      folder the installed add-ons write their reports to, which
 //	                are shown as extras (default none: no add-ons)
 //	ALLOWED_HOSTS   comma-separated names this device answers to besides its

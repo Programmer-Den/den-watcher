@@ -143,6 +143,10 @@ func Run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	internetTargets, err := internetCheckSetting()
+	if err != nil {
+		return err
+	}
 
 	// Listening comes before the rest of the setup: while another program
 	// holds the port, the Windows service tries again after 10 seconds, then
@@ -175,6 +179,11 @@ func Run(ctx context.Context) error {
 	}
 
 	collector.DatabasePath = databasePath
+	if internetTargets != nil {
+		collector.Internet = metrics.NewInternetCheck(internetTargets)
+		go collector.Internet.Run(ctx)
+		slog.Info("checking the internet connection every 30 seconds", "targets", internetTargets)
+	}
 
 	// One sampler reads the usage for every page, hub and the recorder.
 	sampler := metrics.NewSampler(collector)

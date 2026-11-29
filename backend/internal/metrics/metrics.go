@@ -114,6 +114,9 @@ type Collector struct {
 	// DatabasePath is the history database, whose size the Snapshot's Extras
 	// count to what den-watcher uses; empty leaves it out.
 	DatabasePath string
+	// Internet checks the internet connection for the Snapshot's Extras;
+	// nil leaves it out.
+	Internet *InternetCheck
 
 	// diskPaths are the paths whose disks are read; with none, the disks
 	// localDisks finds at each reading, so one plugged in or taken out
@@ -230,10 +233,13 @@ func (c *Collector) Collect(ctx context.Context) (Snapshot, error) {
 	}, nil
 }
 
-// readExtras returns the extras of the add-ons and, after them, what
-// den-watcher itself uses: this program and the add-ons that report it.
+// readExtras returns the extras of the add-ons, the internet connection and,
+// after them, what den-watcher itself uses: this program and the add-ons that report it.
 func (c *Collector) readExtras(ctx context.Context, now time.Time) []Extra {
 	extras := c.AddOns.Read(now)
+	if internet, ok := c.Internet.extra(now); ok && !slices.ContainsFunc(extras, func(e Extra) bool { return e.ID == InternetExtraID }) {
+		extras = append(extras, internet)
+	}
 	if slices.ContainsFunc(extras, func(e Extra) bool { return e.ID == OwnExtraID }) {
 		return extras
 	}

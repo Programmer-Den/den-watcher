@@ -54,6 +54,7 @@ flowchart LR
     recorders -- "HTTP GET /api/metrics<br/>every 5 s, 4 s timeout" --> linux
     recorders -- "HTTP GET /api/metrics<br/>every 5 s, 4 s timeout" --> windows
     hub -. "HTTPS GET once a day<br/>(releases only, UPDATE_CHECK)" .-> github
+    hub -. "TCP connect every 30 s, nothing sent<br/>(every device, INTERNET_CHECK)" .-> github
     browser -. "optional: a device's own page" .-> linux
 ```
 
@@ -83,7 +84,7 @@ What goes over the wire:
 | Browser anywhere | Hub | the [status page](#the-status-page) on `STATUS_ADDR`, over HTTPS: whether each device is online and how many alerts it has; only with `STATUS_ADDR` | once a minute while it is open |
 | Hub | GitHub | `GET https://api.github.com/repos/Programmer-Den/den-watcher/releases/latest` | once a day, at start and every 24 h after, or an hour after a failed check; only on releases, never with `DATA_ONLY` |
 
-The usage, availability, chart, event and disk forecast polls pause while the tab is hidden and read again at once when it is shown; the list of devices, which carries the alerts that last, is read every 30 seconds then, for the tab's title and the browser's notifications. All traffic on the local network is plain HTTP. Nothing else leaves the network: no telemetry, no account, no cloud service. The daily version check only reads the newest release's tag; nothing is downloaded or installed.
+The usage, availability, chart, event and disk forecast polls pause while the tab is hidden and read again at once when it is shown; the list of devices, which carries the alerts that last, is read every 30 seconds then, for the tab's title and the browser's notifications. All traffic on the local network is plain HTTP. Nothing else leaves the network: no telemetry, no account, no cloud service. The daily version check only reads the newest release's tag; nothing is downloaded or installed. The [internet check](data.md#internet) of each device opens a TCP connection every 30 seconds, to `github.com:443` or, when that fails, `9.9.9.9:443`, and closes it at once without sending anything; `INTERNET_CHECK=false` turns it off.
 
 Devices never talk to each other or to the browser on their own. Every connection starts from a browser, from the hub or, with `PROMETHEUS=true`, from Prometheus. Only the status page, with `STATUS_ADDR`, answers from outside the local network.
 
