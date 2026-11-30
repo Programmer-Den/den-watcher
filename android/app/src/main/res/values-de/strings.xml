@@ -42,6 +42,12 @@
     <string name="active_for_120">2 Std.</string>
     <string name="active_for_none">Ohne Limit</string>
     <string name="active_tracking_until">Schaltet sich um %1$s selbst aus.</string>
+    <string name="no_tracking">Nicht orten</string>
+    <string name="no_tracking_hint">Aus, bis du es einschaltest. Die App behält dann keine Positionen und keine WLAN-Scans und fragt Android nach keinen, auch nicht beim aktiven Orten; was sie vorher behalten hat, bleibt. Die Sperre des Hubs gilt dafür wie für die gesammelten Daten.</string>
+    <string name="active_tracking_off">Gerade aus, da Nicht orten an ist.</string>
+    <string name="active_while_charging">Beim Laden aktiv orten</string>
+    <string name="active_while_charging_hint">An, bis du es ausschaltest. Solange das Handy am Ladegerät hängt, ortet die App von selbst aktiv, auch wenn Aktiv orten aus ist, da der Akku dann keine Rolle spielt.</string>
+    <string name="active_charging_now">Gerade an, da das Handy lädt.</string>
     <string name="data_title">Was geschickt wird</string>
     <string name="data_hint">Nur die Daten, die du oben zum Sammeln gewählt hast, und nur an den Hub in deinem Netz. Android lässt keine App lesen, wie ausgelastet der Prozessor ist.</string>
     <string name="updates_title">Updates</string>

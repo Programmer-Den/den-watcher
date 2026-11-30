@@ -205,6 +205,15 @@
                 android:visibility="gone" />
 
             <Switch
+                android:id="@+id/no_tracking"
+                style="@style/CollectGroup"
+                android:text="@string/no_tracking" />
+
+            <TextView
+                style="@style/Hint"
+                android:text="@string/no_tracking_hint" />
+
+            <Switch
                 android:id="@+id/active_tracking"
                 style="@style/CollectGroup"
                 android:text="@string/active_tracking" />
@@ -259,6 +268,21 @@
                 android:id="@+id/active_tracking_state"
                 style="@style/Hint"
                 android:text="@string/active_tracking_paused"
+                android:visibility="gone" />
+
+            <Switch
+                android:id="@+id/active_while_charging"
+                style="@style/CollectGroup"
+                android:text="@string/active_while_charging" />
+
+            <TextView
+                style="@style/Hint"
+                android:text="@string/active_while_charging_hint" />
+
+            <TextView
+                android:id="@+id/active_charging_now"
+                style="@style/Hint"
+                android:text="@string/active_charging_now"
                 android:visibility="gone" />
         </LinearLayout>
 

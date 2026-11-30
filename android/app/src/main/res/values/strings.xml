@@ -43,6 +43,12 @@
     <string name="active_for_120">2 h</string>
     <string name="active_for_none">No limit</string>
     <string name="active_tracking_until">Switches itself off at %1$s.</string>
+    <string name="no_tracking">No tracking</string>
+    <string name="no_tracking_hint">Off unless you switch it on. The app then keeps no positions and no Wi-Fi scans and asks Android for none, also not while tracking actively; what it kept before stays. The hub\'s lock covers it, as it covers the data to collect.</string>
+    <string name="active_tracking_off">Off now, as No tracking is on.</string>
+    <string name="active_while_charging">Track actively while charging</string>
+    <string name="active_while_charging_hint">On unless you switch it off. While the phone is plugged in, the app tracks actively by itself, also with Track actively off, as the battery does not matter then.</string>
+    <string name="active_charging_now">On now, as the phone is charging.</string>
     <string name="data_title">What is sent</string>
     <string name="data_hint">Only the data you chose to collect above, and only to the hub on your network. Android lets no app read how busy the processor is.</string>
     <string name="updates_title">Updates</string>

@@ -1,5 +1,7 @@
 package den.watcher
 
+import android.content.Intent
+import android.os.BatteryManager
 import android.os.PowerManager
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -93,6 +95,44 @@ class ActiveTest {
     }
 
     @Test
+    fun runsWhileChargingUnlessSwitchedOff() {
+        val settings = Settings(app)
+        assertTrue(settings.activeWhileCharging)
+        assertFalse(Active.on(app))
+        plug(BatteryManager.BATTERY_PLUGGED_AC)
+        assertTrue(Active.charging(app))
+        assertTrue(Active.on(app))
+        assertFalse(settings.activeTracking)
+        settings.activeWhileCharging = false
+        assertFalse(Active.charging(app))
+        assertFalse(Active.on(app))
+        settings.activeWhileCharging = true
+        plug(0)
+        assertFalse(Active.on(app))
+    }
+
+    @Test
+    fun chargingKeepsRunningAfterTheLimit() {
+        val settings = Settings(app).apply { activeTrackingMinutes = 15 }
+        Active.switch(settings, true, NOW)
+        plug(BatteryManager.BATTERY_PLUGGED_USB)
+        assertTrue(Active.on(app, NOW + 20 * 60_000L))
+        assertFalse(settings.activeTracking)
+    }
+
+    @Test
+    fun noTrackingStopsItAlsoWhileCharging() {
+        val settings = Settings(app)
+        assertFalse(settings.noTracking)
+        settings.activeTracking = true
+        plug(BatteryManager.BATTERY_PLUGGED_AC)
+        settings.noTracking = true
+        assertFalse(Active.on(app))
+        settings.noTracking = false
+        assertTrue(Active.on(app))
+    }
+
+    @Test
     fun isNeverLockedByTheHub() {
         val settings = Settings(app).apply {
             paired = true
@@ -102,6 +142,13 @@ class ActiveTest {
         assertTrue(settings.locked())
         settings.activeTracking = true
         assertTrue(settings.activeTracking)
+    }
+
+    /** Plugs the phone in (BatteryManager's BATTERY_PLUGGED_*) or out (0), as Android's battery broadcast tells it. */
+    private fun plug(plugged: Int) {
+        // Sticky broadcasts are only deprecated for apps; Android itself sends this one so.
+        @Suppress("DEPRECATION")
+        app.sendStickyBroadcast(Intent(Intent.ACTION_BATTERY_CHANGED).putExtra(BatteryManager.EXTRA_PLUGGED, plugged))
     }
 
     private companion object {
