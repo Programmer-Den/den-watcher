@@ -38,17 +38,16 @@ figcaption {
   text-anchor: middle;
 }
 
-/* A name on the map, with a casing and a dark rim so it reads on any tile. */
+/* A name on the map: dark letters with a white halo, so it reads on any tile. */
 .place text.name {
   font-size: 13px;
   text-anchor: start;
   paint-order: stroke;
   stroke: var(--place-casing);
-  stroke-width: 4px;
+  /* A thin halo, drawn as a stroke under the letters: a wider one fills the gaps between them and
+     turns the name into a blob, and a filter rim blurs it when the map is drawn larger. */
+  stroke-width: 3px;
   stroke-linejoin: round;
-  /* A dark rim around the casing, so the name stands out on light and dark tiles alike. */
-  filter: drop-shadow(0.75px 0 0 rgb(0 0 0 / 75%)) drop-shadow(-0.75px 0 0 rgb(0 0 0 / 75%))
-    drop-shadow(0 0.75px 0 rgb(0 0 0 / 75%)) drop-shadow(0 -0.75px 0 rgb(0 0 0 / 75%));
 }
 
 .place.picked circle:not(.hit) {
