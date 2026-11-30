@@ -8,10 +8,10 @@ import android.content.Context
  * the Wi-Fi networks nearby every EVERY_MILLIS, also while the phone stands
  * still (see Still), instead of a position from the mobile and Wi-Fi networks
  * and a scan every 5 minutes. It costs noticeably more battery, so Save
- * battery and Android's battery saver pause it. The user can limit it to one
- * of MINUTES, after which it switches itself off at the next reading, within
- * a minute; with no limit it runs until switched off. Never locked by the
- * hub, as Save battery is not either.
+ * battery and Android's battery saver pause it. The user can limit it to
+ * 15 minutes up to 2 hours, after which it switches itself off at the next
+ * reading, within a minute; with no limit, the default, it runs until
+ * switched off. Never locked by the hub, as Save battery is not either.
  */
 object Active {
     /**
@@ -20,9 +20,6 @@ object Active {
      * scans in 2 minutes Android allows an app in front.
      */
     const val EVERY_MILLIS = 60_000L
-
-    /** The limits the user can pick, in minutes; 0, the default, is no limit. */
-    val MINUTES = listOf(15, 30, 60, 120, 0)
 
     /** Whether the app tracks actively now: switched on, not over its limit, and not saving battery. */
     fun on(context: Context, now: Long = System.currentTimeMillis()): Boolean {
