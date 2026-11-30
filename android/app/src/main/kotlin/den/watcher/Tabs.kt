@@ -4,17 +4,15 @@ import android.app.Activity
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Typeface
-import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
 
 /**
  * The bar at the bottom of each tab's screen (layout tab_bar): Today
- * (MainActivity), Route (MapActivity), only while the route is collected,
- * and Settings (SettingsActivity). Each tab is a screen of its own; Today
- * stays below the others, so Back from a tab goes to Today and Back from
- * Today leaves the app.
+ * (MainActivity), Route (MapActivity) and Settings (SettingsActivity).
+ * Each tab is a screen of its own; Today stays below the others, so Back
+ * from a tab goes to Today and Back from Today leaves the app.
  */
 object Tabs {
     private val tabs: List<Pair<Int, Class<out Activity>>> = listOf(
@@ -38,9 +36,6 @@ object Tabs {
             tab.isSelected = open
             tab.setOnClickListener { if (!open) open(activity, screen) }
         }
-        // The map shows the route the phone keeps, which it keeps only while it is collected.
-        bar.findViewById<View>(R.id.tab_route).visibility =
-            if (Settings(activity).dataChoice.collectsRoute) View.VISIBLE else View.GONE
     }
 
     /**

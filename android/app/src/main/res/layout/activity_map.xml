@@ -215,6 +215,115 @@
                     android:text="@string/map_kept" />
             </LinearLayout>
 
+            <!-- How the phone tracks where it is: Off, Normal or Active, set by TrackingCard. -->
+            <LinearLayout
+                android:id="@+id/tracking_group"
+                style="@style/Card">
+
+                <TextView
+                    style="@style/Heading"
+                    android:text="@string/tracking_title" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:orientation="horizontal">
+
+                    <Button
+                        android:id="@+id/tracking_off"
+                        style="@style/Button.Limit"
+                        android:text="@string/tracking_off" />
+
+                    <Button
+                        android:id="@+id/tracking_normal"
+                        style="@style/Button.Limit"
+                        android:layout_marginStart="6dp"
+                        android:text="@string/tracking_normal" />
+
+                    <Button
+                        android:id="@+id/tracking_active"
+                        style="@style/Button.Limit"
+                        android:layout_marginStart="6dp"
+                        android:text="@string/tracking_active" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/tracking_hint"
+                    style="@style/Hint"
+                    android:layout_marginTop="10dp" />
+
+                <TextView
+                    android:id="@+id/tracking_locked"
+                    style="@style/Hint"
+                    android:text="@string/tracking_locked"
+                    android:visibility="gone" />
+
+                <!-- How long Active runs, picked as the ranges: filled while picked, set by TrackingCard; only while Active is picked. -->
+                <LinearLayout
+                    android:id="@+id/active_limits"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:orientation="horizontal">
+
+                    <Button
+                        android:id="@+id/active_for_15"
+                        style="@style/Button.Limit"
+                        android:text="@string/active_for_15" />
+
+                    <Button
+                        android:id="@+id/active_for_30"
+                        style="@style/Button.Limit"
+                        android:layout_marginStart="6dp"
+                        android:text="@string/active_for_30" />
+
+                    <Button
+                        android:id="@+id/active_for_60"
+                        style="@style/Button.Limit"
+                        android:layout_marginStart="6dp"
+                        android:text="@string/active_for_60" />
+
+                    <Button
+                        android:id="@+id/active_for_120"
+                        style="@style/Button.Limit"
+                        android:layout_marginStart="6dp"
+                        android:text="@string/active_for_120" />
+
+                    <Button
+                        android:id="@+id/active_for_none"
+                        style="@style/Button.Limit"
+                        android:layout_marginStart="6dp"
+                        android:text="@string/active_for_none" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/active_tracking_until"
+                    style="@style/Hint"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/active_tracking_state"
+                    style="@style/Hint"
+                    android:text="@string/active_tracking_paused"
+                    android:visibility="gone" />
+
+                <Switch
+                    android:id="@+id/active_while_charging"
+                    style="@style/CollectGroup"
+                    android:text="@string/active_while_charging" />
+
+                <TextView
+                    style="@style/Hint"
+                    android:text="@string/active_while_charging_hint" />
+
+                <TextView
+                    android:id="@+id/active_charging_now"
+                    style="@style/Hint"
+                    android:text="@string/active_charging_now"
+                    android:visibility="gone" />
+            </LinearLayout>
+
             <LinearLayout
                 android:id="@+id/places_group"
                 style="@style/Card">

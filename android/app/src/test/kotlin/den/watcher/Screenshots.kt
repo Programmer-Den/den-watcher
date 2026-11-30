@@ -72,7 +72,7 @@ class Screenshots {
     }
 
     @Test
-    fun activeTracking() = shot("16-active-tracking", screen = SettingsActivity::class.java) {
+    fun activeTracking() = shot("16-active-tracking", screen = MapActivity::class.java, fill = ::keepRoute) {
         hubAddress = "192.168.1.20:9393"
         recording = true
         lastPush = LAST_PUSH
@@ -80,7 +80,7 @@ class Screenshots {
     }
 
     @Test
-    fun activeTrackingPaused() = shot("17-active-tracking-paused", screen = SettingsActivity::class.java) {
+    fun activeTrackingPaused() = shot("17-active-tracking-paused", screen = MapActivity::class.java, fill = ::keepRoute) {
         hubAddress = "192.168.1.20:9393"
         recording = true
         lastPush = LAST_PUSH
@@ -89,7 +89,7 @@ class Screenshots {
     }
 
     @Test
-    fun activeTrackingLimited() = shot("18-active-tracking-limited", screen = SettingsActivity::class.java) {
+    fun activeTrackingLimited() = shot("18-active-tracking-limited", screen = MapActivity::class.java, fill = ::keepRoute) {
         hubAddress = "192.168.1.20:9393"
         recording = true
         lastPush = LAST_PUSH
@@ -99,7 +99,7 @@ class Screenshots {
     }
 
     @Test
-    fun noTracking() = shot("19-no-tracking", screen = SettingsActivity::class.java) {
+    fun noTracking() = shot("19-no-tracking", screen = MapActivity::class.java, fill = ::keepRoute) {
         hubAddress = "192.168.1.20:9393"
         recording = true
         lastPush = LAST_PUSH

@@ -33,8 +33,15 @@
     <string name="save_battery">Économiser la batterie</string>
     <string name="save_battery_hint">Met en pause les scans Wi-Fi et les demandes de position de l\'app, et écran éteint, elle lit toutes les 5 minutes au lieu de chaque minute. Le verrou du hub ne le bloque jamais : vous pouvez toujours l\'activer. Le hub a alors moins de points, moins de réseaux Wi-Fi et un trajet plus grossier pour cette période.</string>
     <string name="save_battery_auto">Activé de lui-même, car l\'économiseur de batterie d\'Android est activé.</string>
-    <string name="active_tracking">Suivi actif</string>
-    <string name="active_tracking_hint">Désactivé tant que vous ne l\'activez pas. L\'app demande alors une position GPS et scanne les réseaux Wi-Fi à proximité environ chaque minute, même quand le téléphone ne bouge pas, pour un trajet plus précis. Cela consomme nettement plus de batterie. Économiser la batterie et l\'économiseur de batterie d\'Android le mettent en pause. Nécessite la position autorisée en permanence. Choisissez ci-dessous combien de temps il dure : il se désactive ensuite tout seul, ou avec Sans limite il dure jusqu\'à ce que vous le désactiviez.</string>
+    <!-- How the phone tracks where it is, on the Route tab. -->
+    <string name="tracking_title">Suivi de position</string>
+    <string name="tracking_off">Désactivé</string>
+    <string name="tracking_normal">Normal</string>
+    <string name="tracking_active">Actif</string>
+    <string name="tracking_off_hint">Ne garde aucune position ni aucun scan Wi-Fi et n\'en demande aucun à Android ; ce qui a déjà été gardé reste.</string>
+    <string name="tracking_normal_hint">Toutes les 5 minutes, une position à partir des réseaux mobiles et Wi-Fi et un scan des Wi-Fi à proximité, toutes les 20 minutes quand le téléphone ne bouge pas. Consomme peu de batterie.</string>
+    <string name="tracking_active_hint">Environ chaque minute, une position GPS et un scan Wi-Fi, même quand le téléphone ne bouge pas, pour un trajet plus précis. Consomme nettement plus de batterie et demande la localisation autorisée tout le temps. Choisissez combien de temps il dure ; il revient ensuite à Normal.</string>
+    <string name="tracking_locked">Le hub verrouille Désactivé comme les données collectées : on ne peut ni le choisir ni le quitter tant que le hub n\'autorise pas de changement.</string>
     <string name="active_tracking_paused">En pause, car l\'app économise la batterie.</string>
     <string name="active_for_15">15 min</string>
     <string name="active_for_30">30 min</string>
@@ -42,9 +49,6 @@
     <string name="active_for_120">2 h</string>
     <string name="active_for_none">Sans limite</string>
     <string name="active_tracking_until">Se désactive tout seul à %1$s.</string>
-    <string name="no_tracking">Aucun suivi</string>
-    <string name="no_tracking_hint">Désactivé tant que vous ne l\'activez pas. L\'app ne garde alors aucune position ni aucun scan Wi-Fi et n\'en demande aucun à Android, même en suivi actif ; ce qu\'elle a gardé avant reste. Le verrou du hub s\'y applique comme aux données collectées.</string>
-    <string name="active_tracking_off">Désactivé, car Aucun suivi est activé.</string>
     <string name="active_while_charging">Suivi actif pendant la charge</string>
     <string name="active_while_charging_hint">Activé tant que vous ne le désactivez pas. Tant que le téléphone est branché, l\'app fait le suivi actif d\'elle-même, même avec Suivi actif désactivé, car la batterie ne compte pas alors.</string>
     <string name="active_charging_now">Activé, car le téléphone charge.</string>
@@ -106,7 +110,7 @@
     <string name="map_title">Trajet</string>
     <string name="map_day">24 heures</string>
     <string name="map_week">7 jours</string>
-    <string name="map_none">Aucun trajet gardé sur ce téléphone pour cette période. Laissez Trajet activé sous Quelles données voulez-vous collecter ? et autorisez la localisation tout le temps.</string>
+    <string name="map_none">Aucun trajet gardé sur ce téléphone pour cette période. Dans Réglages, laissez Trajet activé sous Quelles données voulez-vous collecter ? et autorisez la localisation tout le temps.</string>
     <string name="map_distance">%1$s km parcourus</string>
     <string name="map_description">Le trajet sur une carte</string>
     <string name="map_zoom_in">Zoom avant</string>

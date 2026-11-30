@@ -6,7 +6,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS
-import android.text.format.DateFormat
 import android.view.View
 import android.widget.Button
 import android.widget.Switch
@@ -14,8 +13,8 @@ import android.widget.TextView
 import android.widget.Toast
 
 /**
- * The Settings tab: the pairing code and the hub's address, battery and
- * tracking, the permissions the data needs, which data to collect, what is
+ * The Settings tab: the pairing code and the hub's address, saving
+ * battery, the permissions the data needs, which data to collect, what is
  * sent and updates. Once the hub took a push, the hub's address and which
  * data to collect are locked until the hub allows a change.
  */
@@ -44,48 +43,6 @@ class SettingsActivity : Screen() {
             }
         }
 
-        // Off until switched on, and never locked by the hub either.
-        findViewById<Switch>(R.id.active_tracking).setOnCheckedChangeListener { _, on ->
-            if (on != settings.activeTracking) {
-                Active.switch(settings, on, System.currentTimeMillis())
-                if (settings.recording) {
-                    // Asks for a position and a scan at once, at the new pace.
-                    RecordAlarm.start(this)
-                }
-                show()
-            }
-        }
-        // Locked by the hub as the data to collect is.
-        findViewById<Switch>(R.id.no_tracking).setOnCheckedChangeListener { _, on ->
-            if (on != settings.noTracking) {
-                if (!settings.locked()) {
-                    settings.noTracking = on
-                    if (settings.recording) {
-                        // Stops or starts asking for positions and scans at once.
-                        RecordAlarm.start(this)
-                    }
-                }
-                show()
-            }
-        }
-        // On until switched off, and never locked by the hub.
-        findViewById<Switch>(R.id.active_while_charging).setOnCheckedChangeListener { _, on ->
-            if (on != settings.activeWhileCharging) {
-                settings.activeWhileCharging = on
-                if (settings.recording) {
-                    RecordAlarm.start(this)
-                }
-                show()
-            }
-        }
-        // How long it runs: picked while off for the next time, or from now while on.
-        for ((id, minutes) in activeLimits) {
-            findViewById<Button>(id).setOnClickListener {
-                Active.limit(settings, minutes, System.currentTimeMillis())
-                show()
-            }
-        }
-
         findViewById<Button>(R.id.apps).setOnClickListener { openUsageAccess() }
 
         findViewById<Button>(R.id.bluetooth).setOnClickListener { allowBluetooth() }
@@ -106,15 +63,6 @@ class SettingsActivity : Screen() {
             }
         }
     }
-
-    /** The buttons for how long active tracking runs, with their minutes (0 for no limit). */
-    private val activeLimits: List<Pair<Int, Int>> = listOf(
-        R.id.active_for_15 to 15,
-        R.id.active_for_30 to 30,
-        R.id.active_for_60 to 60,
-        R.id.active_for_120 to 120,
-        R.id.active_for_none to 0,
-    )
 
     /** Each switch under Which data do you want to collect, with how it changes the choice. */
     private val dataSwitches: List<Pair<Int, DataChoice.(Boolean) -> DataChoice>> = listOf(
@@ -274,69 +222,17 @@ class SettingsActivity : Screen() {
         findViewById<Button>(R.id.apps).setText(if (allowed) R.string.apps_settings else R.string.apps_allow)
     }
 
-    /**
-     * No tracking, which locks with the data to collect, and active tracking:
-     * on or off, how long it runs, and when it switches itself off, that it
-     * is paused or off for No tracking, and whether it runs while charging.
-     */
-    private fun showActiveTracking() {
-        val noTracking = settings.noTracking
-        findViewById<Switch>(R.id.no_tracking).apply {
-            isChecked = noTracking
-            isEnabled = !settings.locked()
-            alpha = if (isEnabled) 1f else DISABLED_ALPHA
-        }
-        // Switched off here once over its limit, also while no reading is taken.
-        Active.endIfOver(settings, System.currentTimeMillis())
-        val on = settings.activeTracking
-        val charging = Active.charging(this)
-        val activeControls = listOf(R.id.active_tracking, R.id.active_while_charging) + activeLimits.map { it.first }
-        for (id in activeControls) {
-            findViewById<View>(id).apply {
-                isEnabled = !noTracking
-                alpha = if (isEnabled) 1f else DISABLED_ALPHA
-            }
-        }
-        findViewById<Switch>(R.id.active_tracking).isChecked = on
-        for ((id, minutes) in activeLimits) {
-            showPicked(findViewById(id), minutes == settings.activeTrackingMinutes)
-        }
-        val until = settings.activeTrackingUntil
-        findViewById<TextView>(R.id.active_tracking_until).apply {
-            visibility = if (on && !noTracking && until > 0) View.VISIBLE else View.GONE
-            if (on && until > 0) {
-                text = getString(R.string.active_tracking_until, DateFormat.getTimeFormat(this@SettingsActivity).format(java.util.Date(until)))
-            }
-        }
-        findViewById<TextView>(R.id.active_tracking_state).apply {
-            val state = when {
-                !on && !charging -> null
-                noTracking -> R.string.active_tracking_off
-                Saving.on(this@SettingsActivity) -> R.string.active_tracking_paused
-                else -> null
-            }
-            visibility = if (state == null) View.GONE else View.VISIBLE
-            state?.let { setText(it) }
-        }
-        findViewById<Switch>(R.id.active_while_charging).isChecked = settings.activeWhileCharging
-        findViewById<TextView>(R.id.active_charging_now).visibility =
-            if (charging && !on && !noTracking && !Saving.on(this)) View.VISIBLE else View.GONE
-    }
-
     override fun show() {
         findViewById<View>(R.id.battery_group).visibility = if (settings.recording) View.VISIBLE else View.GONE
         findViewById<Switch>(R.id.save_battery).isChecked = settings.saveBattery
         findViewById<TextView>(R.id.save_battery_state).visibility =
             if (!settings.saveBattery && Saving.on(this)) View.VISIBLE else View.GONE
-        showActiveTracking()
         showAddress()
         showNearby()
         showApps()
         showBluetooth()
         showSteps()
         showDataChoice()
-        // The route tab comes and goes with the route's switch.
-        Tabs.show(this)
     }
 
     private companion object {

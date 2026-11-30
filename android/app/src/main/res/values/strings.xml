@@ -34,8 +34,15 @@
     <string name="save_battery">Save battery</string>
     <string name="save_battery_hint">Pauses the app\'s own Wi-Fi scans and position requests, and while the screen is off it reads every 5 minutes instead of every minute. The hub\'s lock never blocks this, so you can always switch it on. The hub then has fewer points, fewer Wi-Fi networks and a coarser route for the time.</string>
     <string name="save_battery_auto">On by itself now, as Android\'s battery saver is on.</string>
-    <string name="active_tracking">Track actively</string>
-    <string name="active_tracking_hint">Off unless you switch it on. The app then asks for a GPS position and scans the Wi-Fi networks nearby about every minute, also while the phone stands still, for a finer route. This uses noticeably more battery. Save battery and Android\'s battery saver pause it. Needs the location allowed all the time. Pick below how long it runs: it then switches itself off, or with No limit it runs until you switch it off.</string>
+    <!-- How the phone tracks where it is, on the Route tab. -->
+    <string name="tracking_title">Location tracking</string>
+    <string name="tracking_off">Off</string>
+    <string name="tracking_normal">Normal</string>
+    <string name="tracking_active">Active</string>
+    <string name="tracking_off_hint">Keeps no positions and no Wi-Fi scans and asks Android for none; what it kept before stays.</string>
+    <string name="tracking_normal_hint">Every 5 minutes a position from the mobile and Wi-Fi networks and a scan of the Wi-Fi nearby, every 20 minutes while the phone stands still. Costs little battery.</string>
+    <string name="tracking_active_hint">A GPS position and a Wi-Fi scan about every minute, also while the phone stands still, for a finer route. Uses noticeably more battery and needs the location allowed all the time. Pick how long it runs; it then goes back to Normal.</string>
+    <string name="tracking_locked">The hub locks Off, as it locks the data to collect: it can be neither picked nor left until the hub allows a change.</string>
     <string name="active_tracking_paused">Paused now, as the app saves battery.</string>
     <string name="active_for_15">15 min</string>
     <string name="active_for_30">30 min</string>
@@ -43,9 +50,6 @@
     <string name="active_for_120">2 h</string>
     <string name="active_for_none">No limit</string>
     <string name="active_tracking_until">Switches itself off at %1$s.</string>
-    <string name="no_tracking">No tracking</string>
-    <string name="no_tracking_hint">Off unless you switch it on. The app then keeps no positions and no Wi-Fi scans and asks Android for none, also not while tracking actively; what it kept before stays. The hub\'s lock covers it, as it covers the data to collect.</string>
-    <string name="active_tracking_off">Off now, as No tracking is on.</string>
     <string name="active_while_charging">Track actively while charging</string>
     <string name="active_while_charging_hint">On unless you switch it off. While the phone is plugged in, the app tracks actively by itself, also with Track actively off, as the battery does not matter then.</string>
     <string name="active_charging_now">On now, as the phone is charging.</string>
@@ -107,7 +111,7 @@
     <string name="map_title">Location route</string>
     <string name="map_day">24 hours</string>
     <string name="map_week">7 days</string>
-    <string name="map_none">No route kept on this phone for this time. Keep Location route on under Which data do you want to collect, and allow the location all the time.</string>
+    <string name="map_none">No route kept on this phone for this time. In Settings, keep Location route on under Which data do you want to collect, and allow the location all the time.</string>
     <string name="map_distance">%1$s km travelled</string>
     <string name="map_description">The route on a map</string>
     <string name="map_zoom_in">Zoom in</string>
