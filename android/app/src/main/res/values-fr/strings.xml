@@ -42,6 +42,12 @@
     <string name="active_for_120">2 h</string>
     <string name="active_for_none">Sans limite</string>
     <string name="active_tracking_until">Se désactive tout seul à %1$s.</string>
+    <string name="no_tracking">Aucun suivi</string>
+    <string name="no_tracking_hint">Désactivé tant que vous ne l\'activez pas. L\'app ne garde alors aucune position ni aucun scan Wi-Fi et n\'en demande aucun à Android, même en suivi actif ; ce qu\'elle a gardé avant reste. Le verrou du hub s\'y applique comme aux données collectées.</string>
+    <string name="active_tracking_off">Désactivé, car Aucun suivi est activé.</string>
+    <string name="active_while_charging">Suivi actif pendant la charge</string>
+    <string name="active_while_charging_hint">Activé tant que vous ne le désactivez pas. Tant que le téléphone est branché, l\'app fait le suivi actif d\'elle-même, même avec Suivi actif désactivé, car la batterie ne compte pas alors.</string>
+    <string name="active_charging_now">Activé, car le téléphone charge.</string>
     <string name="data_title">Ce qui est envoyé</string>
     <string name="data_hint">Uniquement les données que vous avez choisi de collecter ci-dessus, et uniquement au hub de votre réseau. Android ne laisse aucune app lire la charge du processeur.</string>
     <string name="updates_title">Mises à jour</string>

@@ -42,6 +42,12 @@
     <string name="active_for_120">2 h</string>
     <string name="active_for_none">Sin límite</string>
     <string name="active_tracking_until">Se desactiva solo a las %1$s.</string>
+    <string name="no_tracking">Sin seguimiento</string>
+    <string name="no_tracking_hint">Desactivado hasta que lo actives. La app no guarda entonces posiciones ni escaneos Wi-Fi y no se los pide a Android, tampoco con el seguimiento activo; lo que guardó antes se queda. El bloqueo del hub se aplica igual que a los datos que se recogen.</string>
+    <string name="active_tracking_off">Desactivado ahora, porque Sin seguimiento está activado.</string>
+    <string name="active_while_charging">Seguimiento activo al cargar</string>
+    <string name="active_while_charging_hint">Activado hasta que lo desactives. Mientras el teléfono está enchufado, la app hace el seguimiento activo por sí sola, también con Seguimiento activo desactivado, ya que la batería no importa entonces.</string>
+    <string name="active_charging_now">Activado ahora, porque el teléfono se está cargando.</string>
     <string name="data_title">Qué se envía</string>
     <string name="data_hint">Solo los datos que has elegido recopilar arriba, y solo al hub de tu red. Android no deja que ninguna app lea lo ocupado que está el procesador.</string>
     <string name="updates_title">Actualizaciones</string>

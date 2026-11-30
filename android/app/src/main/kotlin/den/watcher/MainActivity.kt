@@ -109,6 +109,29 @@ class MainActivity : Activity() {
                 showStatus()
             }
         }
+        // Locked by the hub as the data to collect is.
+        findViewById<Switch>(R.id.no_tracking).setOnCheckedChangeListener { _, on ->
+            if (on != settings.noTracking) {
+                if (!settings.locked()) {
+                    settings.noTracking = on
+                    if (settings.recording) {
+                        // Stops or starts asking for positions and scans at once.
+                        RecordAlarm.start(this)
+                    }
+                }
+                showStatus()
+            }
+        }
+        // On until switched off, and never locked by the hub.
+        findViewById<Switch>(R.id.active_while_charging).setOnCheckedChangeListener { _, on ->
+            if (on != settings.activeWhileCharging) {
+                settings.activeWhileCharging = on
+                if (settings.recording) {
+                    RecordAlarm.start(this)
+                }
+                showStatus()
+            }
+        }
         // How long it runs: picked while off for the next time, or from now while on.
         for ((id, minutes) in activeLimits) {
             findViewById<Button>(id).setOnClickListener {
@@ -423,24 +446,53 @@ class MainActivity : Activity() {
         showDataChoice()
     }
 
-    /** Active tracking: on or off, how long it runs, and when it switches itself off or that it is paused. */
+    /**
+     * No tracking, which locks with the data to collect, and active tracking:
+     * on or off, how long it runs, and when it switches itself off, that it
+     * is paused or off for No tracking, and whether it runs while charging.
+     */
     private fun showActiveTracking() {
+        val noTracking = settings.noTracking
+        findViewById<Switch>(R.id.no_tracking).apply {
+            isChecked = noTracking
+            isEnabled = !settings.locked()
+            alpha = if (isEnabled) 1f else DISABLED_ALPHA
+        }
         // Switched off here once over its limit, also while no reading is taken.
         Active.endIfOver(settings, System.currentTimeMillis())
         val on = settings.activeTracking
+        val charging = Active.charging(this)
+        val activeControls = listOf(R.id.active_tracking, R.id.active_while_charging) + activeLimits.map { it.first }
+        for (id in activeControls) {
+            findViewById<View>(id).apply {
+                isEnabled = !noTracking
+                alpha = if (isEnabled) 1f else DISABLED_ALPHA
+            }
+        }
         findViewById<Switch>(R.id.active_tracking).isChecked = on
         for ((id, minutes) in activeLimits) {
             showPicked(findViewById(id), minutes == settings.activeTrackingMinutes)
         }
         val until = settings.activeTrackingUntil
         findViewById<TextView>(R.id.active_tracking_until).apply {
-            visibility = if (on && until > 0) View.VISIBLE else View.GONE
+            visibility = if (on && !noTracking && until > 0) View.VISIBLE else View.GONE
             if (on && until > 0) {
                 text = getString(R.string.active_tracking_until, DateFormat.getTimeFormat(this@MainActivity).format(java.util.Date(until)))
             }
         }
-        findViewById<TextView>(R.id.active_tracking_state).visibility =
-            if (on && Saving.on(this)) View.VISIBLE else View.GONE
+        findViewById<TextView>(R.id.active_tracking_state).apply {
+            val state = when {
+                !on && !charging -> null
+                noTracking -> R.string.active_tracking_off
+                Saving.on(this@MainActivity) -> R.string.active_tracking_paused
+                else -> null
+            }
+            visibility = if (state == null) View.GONE else View.VISIBLE
+            state?.let { setText(it) }
+        }
+        findViewById<Switch>(R.id.active_while_charging).isChecked = settings.activeWhileCharging
+        findViewById<TextView>(R.id.active_charging_now).visibility =
+            if (charging && !on && !noTracking && !Saving.on(this)) View.VISIBLE else View.GONE
     }
 
     /** A choice filled while picked and outlined otherwise, as the map's ranges. */

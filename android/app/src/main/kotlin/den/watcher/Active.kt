@@ -1,6 +1,9 @@
 package den.watcher
 
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
 
 /**
  * Active tracking, which the user switches on in the app's Battery card and
@@ -11,7 +14,10 @@ import android.content.Context
  * battery and Android's battery saver pause it. The user can limit it to
  * 15 minutes up to 2 hours, after which it switches itself off at the next
  * reading, within a minute; with no limit, the default, it runs until
- * switched off. Never locked by the hub, as Save battery is not either.
+ * switched off. While the phone is plugged in it also runs by itself,
+ * unless the user switched that off. No tracking stops it, as it stops all
+ * positions and scans. Never locked by the hub, as Save battery is not
+ * either.
  */
 object Active {
     /**
@@ -21,10 +27,24 @@ object Active {
      */
     const val EVERY_MILLIS = 60_000L
 
-    /** Whether the app tracks actively now: switched on, not over its limit, and not saving battery. */
+    /**
+     * Whether the app tracks actively now: switched on and not over its
+     * limit, or plugged in while that is allowed; and neither tracking
+     * switched off nor saving battery.
+     */
     fun on(context: Context, now: Long = System.currentTimeMillis()): Boolean {
         val settings = Settings(context)
-        return !endIfOver(settings, now) && settings.activeTracking && !Saving.on(context)
+        val switchedOn = !endIfOver(settings, now) && settings.activeTracking
+        return (switchedOn || charging(context)) && !settings.noTracking && !Saving.on(context)
+    }
+
+    /** Whether active tracking runs by itself now, as the phone is plugged in and that is allowed. */
+    fun charging(context: Context): Boolean = Settings(context).activeWhileCharging && pluggedIn(context)
+
+    /** Whether the phone is plugged in, from Android's last battery broadcast, as Sampler reads it. */
+    private fun pluggedIn(context: Context): Boolean {
+        val battery = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        return (battery?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0
     }
 
     /** Switches active tracking on or off, from now for the minutes the user picked. */

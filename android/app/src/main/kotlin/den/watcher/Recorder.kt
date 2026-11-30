@@ -54,7 +54,8 @@ object Recorder {
             // A scan is kept once, when Android scanned again since, also
             // after the clock went back. While they are not collected, none
             // is kept and the ones kept before are not sent any more.
-            if (choice.collectsNearby) {
+            // While tracking is switched off, no scan is kept or asked for, and the ones kept stay.
+            if (choice.collectsNearby && !settings.noTracking) {
                 val scan = Nearby.read(app, reading.time)
                 scan?.takeIf { Nearby.isNew(it.time, settings.lastScan, reading.time) }?.let {
                     store.addScan(it)
@@ -71,6 +72,9 @@ object Recorder {
                     settings.lastScanRequest = now
                     asked(app, settings)
                 }
+            } else if (choice.collectsNearby) {
+                // So a scan Android made on its own meanwhile is not kept once tracking is on again.
+                settings.lastScan = reading.time
             } else {
                 store.deleteScansUpTo(Long.MAX_VALUE)
                 store.deleteMapScans()
@@ -97,13 +101,18 @@ object Recorder {
      * while the phone stands still, Active.EVERY_MILLIS from GPS while tracking
      * actively), which the next reading finds; while saving battery it asks for none. While the route
      * is not collected, none is kept and the ones kept before are not sent
-     * any more, nor shown on the app's map.
+     * any more, nor shown on the app's map. While tracking is switched off, it
+     * keeps and asks for none, and the points kept stay.
      */
     private fun recordRoute(context: Context, settings: Settings, store: Store, choice: DataChoice, every: Long, active: Boolean) {
         if (!choice.collectsRoute) {
             store.deleteRouteUpTo(Long.MAX_VALUE)
             store.deleteMapRoute()
             settings.lastRoutePoint = null
+            return
+        }
+        // While tracking is switched off, no point is kept or asked for, and the ones kept stay.
+        if (settings.noTracking) {
             return
         }
         val now = System.currentTimeMillis()

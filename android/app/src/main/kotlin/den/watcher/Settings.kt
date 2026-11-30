@@ -196,6 +196,25 @@ class Settings(context: Context) {
         get() = prefs.getLong(ACTIVE_TRACKING_UNTIL, 0)
         set(value) = prefs.edit().putLong(ACTIVE_TRACKING_UNTIL, value).apply()
 
+    /**
+     * Whether active tracking runs by itself while the phone is plugged in,
+     * as the battery does not matter then; on until switched off, and never
+     * locked by the hub.
+     */
+    var activeWhileCharging: Boolean
+        get() = prefs.getBoolean(ACTIVE_WHILE_CHARGING, true)
+        set(value) = prefs.edit().putBoolean(ACTIVE_WHILE_CHARGING, value).apply()
+
+    /**
+     * Whether the user switched off tracking: the app then keeps no GPS or
+     * other positions and no scans of the Wi-Fi networks nearby, and asks
+     * Android for none, while what it kept before stays. Off until switched
+     * on, and locked by the hub as the data to collect is.
+     */
+    var noTracking: Boolean
+        get() = prefs.getBoolean(NO_TRACKING, false)
+        set(value) = prefs.edit().putBoolean(NO_TRACKING, value).apply()
+
     /** When the newest scan of the networks nearby that was kept was made, in Unix seconds. */
     var lastScan: Long
         get() = prefs.getLong(LAST_SCAN, 0)
@@ -314,6 +333,8 @@ class Settings(context: Context) {
         const val ACTIVE_TRACKING = "activeTracking"
         const val ACTIVE_TRACKING_MINUTES = "activeTrackingMinutes"
         const val ACTIVE_TRACKING_UNTIL = "activeTrackingUntil"
+        const val ACTIVE_WHILE_CHARGING = "activeWhileCharging"
+        const val NO_TRACKING = "noTracking"
         const val COLLECT_BATTERY = "collectBattery"
         const val COLLECT_MEMORY = "collectMemory"
         const val COLLECT_STORAGE = "collectStorage"

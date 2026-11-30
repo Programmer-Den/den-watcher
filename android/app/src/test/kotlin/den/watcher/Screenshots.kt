@@ -99,6 +99,15 @@ class Screenshots {
     }
 
     @Test
+    fun noTracking() = shot("19-no-tracking") {
+        hubAddress = "192.168.1.20:9393"
+        recording = true
+        lastPush = LAST_PUSH
+        activeTracking = true
+        noTracking = true
+    }
+
+    @Test
     fun dataChoice() = shot("10-data-choice") {
         hubAddress = "192.168.1.20:9393"
         recording = true
