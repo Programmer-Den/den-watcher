@@ -209,6 +209,7 @@
     <string name="devices_cpu" translatable="false">CPU %1$d %%</string>
     <string name="devices_celsius" translatable="false">%1$d °C</string>
     <!-- The tabs of the bar at the bottom. -->
+    <string name="tab_hub" translatable="false">Hub</string>
     <string name="tab_today">Today</string>
     <string name="tab_devices">Devices</string>
     <string name="tab_route">Route</string>

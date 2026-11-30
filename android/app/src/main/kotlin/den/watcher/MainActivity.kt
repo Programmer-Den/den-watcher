@@ -11,9 +11,8 @@ import android.widget.TextView
  * The Today tab, the app's first screen: how recording goes, with a dot as
  * on the hub's page, what the phone did today (TodayCard), a notice on a
  * network the phone was not on before, and until the hub took a push, the
- * pairing code and the hub's address, which Settings shows after. The hub
- * app adds its hub here (Flavor). Once the hub took a push, stopping is
- * locked until the hub allows a change.
+ * pairing code and the hub's address, which Settings shows after. Once
+ * the hub took a push, stopping is locked until the hub allows a change.
  */
 class MainActivity : Screen() {
     private lateinit var toggle: Button
@@ -27,7 +26,7 @@ class MainActivity : Screen() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
-        // The hub app's hub, before the rest reads the settings it may set.
+        // The hub app's hub, started before the rest reads the settings it may set.
         Flavor.onCreate(this)
         setUpHubCards()
 
@@ -83,7 +82,6 @@ class MainActivity : Screen() {
         findViewById<View>(R.id.address_card).visibility = pairing
         showAddress()
         today.show()
-        Flavor.onShow(this)
     }
 
     override fun onDestroy() {

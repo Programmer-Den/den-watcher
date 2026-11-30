@@ -9,6 +9,22 @@
     android:paddingTop="10dp"
     android:paddingBottom="14dp">
 
+    <!-- Only in the hub app (Flavor.hubScreen). -->
+    <LinearLayout
+        android:id="@+id/tab_hub"
+        style="@style/Tab"
+        android:visibility="gone">
+
+        <ImageView
+            style="@style/TabIcon"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_tab_hub" />
+
+        <TextView
+            style="@style/TabLabel"
+            android:text="@string/tab_hub" />
+    </LinearLayout>
+
     <LinearLayout
         android:id="@+id/tab_today"
         style="@style/Tab">

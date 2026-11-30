@@ -10,14 +10,16 @@ import android.widget.TextView
 import android.widget.Toast
 
 /**
- * The bar at the bottom of each tab's screen (layout tab_bar): Today
- * (MainActivity), Route (MapActivity), Devices (DevicesActivity), greyed
- * out away from the home network, and Settings (SettingsActivity). Each
- * tab is a screen of its own; Today stays below the others, so Back
- * from a tab goes to Today and Back from Today leaves the app.
+ * The bar at the bottom of each tab's screen (layout tab_bar): in the hub
+ * app its Hub first (Flavor.hubScreen), then Today (MainActivity), Route
+ * (MapActivity), Devices (DevicesActivity), greyed out away from the home
+ * network, and Settings (SettingsActivity). Each tab is a screen of its
+ * own; Today stays below the others, so Back from a tab goes to Today and
+ * Back from Today leaves the app.
  */
 object Tabs {
-    private val tabs: List<Pair<Int, Class<out Activity>>> = listOf(
+    private val tabs: List<Pair<Int, Class<out Activity>>> = listOfNotNull(
+        Flavor.hubScreen?.let { R.id.tab_hub to it },
         R.id.tab_today to MainActivity::class.java,
         R.id.tab_route to MapActivity::class.java,
         R.id.tab_devices to DevicesActivity::class.java,
@@ -29,6 +31,7 @@ object Tabs {
         val bar = activity.findViewById<ViewGroup>(R.id.tab_bar) ?: return
         for ((id, screen) in tabs) {
             val tab = bar.findViewById<ViewGroup>(id)
+            tab.visibility = android.view.View.VISIBLE
             val open = screen == activity.javaClass
             val icon = tab.getChildAt(0) as ImageView
             val label = tab.getChildAt(1) as TextView
