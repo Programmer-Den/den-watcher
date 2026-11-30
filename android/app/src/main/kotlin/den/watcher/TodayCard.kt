@@ -179,7 +179,7 @@ class TodayCard(private val activity: Activity) {
                 set(Calendar.MILLISECOND, 0)
             }.timeInMillis
             val usage = choice.collectsApps && Usage.allowed(context)
-            val screen = if (usage) Day.screenOf(AppUses.read(context, midnight, now).uses) else null
+            val screen = if (usage) Day.screenOf(Usage.read(context, midnight, now).uses) else null
             val traffic = if (usage) AppData.read(context, now) else null
             val points = if (choice.collectsRoute) {
                 runCatching { Store(context).use { it.mapPoints(midnight) } }.getOrNull()
