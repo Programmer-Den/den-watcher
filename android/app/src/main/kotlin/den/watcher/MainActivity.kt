@@ -9,10 +9,11 @@ import android.widget.TextView
 
 /**
  * The Today tab, the app's first screen: how recording goes, with a dot as
- * on the hub's page, a notice on a network the phone was not on before, and
- * until the hub took a push, the pairing code and the hub's address, which
- * Settings shows after. The hub app adds its hub here (Flavor). Once the hub
- * took a push, stopping is locked until the hub allows a change.
+ * on the hub's page, what the phone did today (TodayCard), a notice on a
+ * network the phone was not on before, and until the hub took a push, the
+ * pairing code and the hub's address, which Settings shows after. The hub
+ * app adds its hub here (Flavor). Once the hub took a push, stopping is
+ * locked until the hub allows a change.
  */
 class MainActivity : Screen() {
     private lateinit var toggle: Button
@@ -21,6 +22,7 @@ class MainActivity : Screen() {
     private lateinit var problemLine: TextView
     private lateinit var dot: View
     private lateinit var openHub: Button
+    private lateinit var today: TodayCard
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -38,6 +40,8 @@ class MainActivity : Screen() {
         dot = findViewById(R.id.dot)
         openHub = findViewById(R.id.open_hub)
         openHub.setOnClickListener { HubAddress.pageUrl(settings.hubAddress)?.let(::openInBrowser) }
+
+        today = TodayCard(this)
 
         findViewById<Button>(R.id.network_usual).setOnClickListener {
             settings.otherNetwork?.let { settings.usualNetworks += it }
@@ -75,8 +79,17 @@ class MainActivity : Screen() {
         findViewById<View>(R.id.code_card).visibility = pairing
         findViewById<View>(R.id.address_card).visibility = pairing
         showAddress()
+        today.show()
         Flavor.onShow(this)
     }
+
+    override fun onDestroy() {
+        today.close()
+        super.onDestroy()
+    }
+
+    /** Whether the Today card shows what it read on its thread, for the screenshots. */
+    val todayLoaded: Boolean get() = today.loaded
 
     /**
      * Green while the hub takes the usage, amber while the app waits for the

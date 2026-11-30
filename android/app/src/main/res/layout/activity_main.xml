@@ -122,6 +122,73 @@
                     android:text="@string/open_hub" />
             </LinearLayout>
 
+            <!-- What the phone did today, from what it reads itself, set by TodayCard while recording. -->
+            <LinearLayout
+                android:id="@+id/today_group"
+                style="@style/Card">
+
+                <TextView
+                    style="@style/Heading"
+                    android:text="@string/today_title" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:orientation="horizontal">
+
+                    <include
+                        android:id="@+id/today_battery"
+                        layout="@layout/today_tile" />
+
+                    <include
+                        android:id="@+id/today_screen"
+                        layout="@layout/today_tile"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="16dp"
+                        android:layout_weight="1" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:orientation="horizontal">
+
+                    <include
+                        android:id="@+id/today_steps"
+                        layout="@layout/today_tile" />
+
+                    <include
+                        android:id="@+id/today_route"
+                        layout="@layout/today_tile"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="16dp"
+                        android:layout_weight="1" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:orientation="horizontal">
+
+                    <include
+                        android:id="@+id/today_mobile"
+                        layout="@layout/today_tile" />
+
+                    <include
+                        android:id="@+id/today_wifi"
+                        layout="@layout/today_tile"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="16dp"
+                        android:layout_weight="1" />
+                </LinearLayout>
+            </LinearLayout>
+
             <include
                 android:id="@+id/code_card"
                 layout="@layout/card_code" />

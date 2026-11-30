@@ -156,6 +156,27 @@
         <item quantity="one">%d fois</item>
         <item quantity="other">%d fois</item>
     </plurals>
+    <!-- What the phone did today, on the Today tab. -->
+    <string name="today_title">Aujourd\'hui</string>
+    <string name="today_battery">Batterie</string>
+    <string name="today_charging">En charge</string>
+    <string name="today_screen">Temps d\'écran</string>
+    <plurals name="today_unlocks">
+        <item quantity="one">%d déverrouillage</item>
+        <item quantity="other">%d déverrouillages</item>
+    </plurals>
+    <string name="today_steps">Pas</string>
+    <string name="today_route">Parcouru</string>
+    <plurals name="today_places">
+        <item quantity="one">%d lieu</item>
+        <item quantity="other">%d lieux</item>
+    </plurals>
+    <string name="today_mobile">Données mobiles</string>
+    <string name="today_wifi">Wi-Fi</string>
+    <string name="today_not_collected">Non collecté</string>
+    <string name="today_needs_usage">Accès aux données d\'utilisation requis</string>
+    <string name="today_needs_activity">Activité physique requise</string>
+    <string name="today_no_counter">Pas de podomètre</string>
     <!-- The tabs of the bar at the bottom. -->
     <string name="tab_today">Aujourd\'hui</string>
     <string name="tab_route">Trajet</string>

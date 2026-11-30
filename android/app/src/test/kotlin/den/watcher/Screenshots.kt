@@ -34,10 +34,15 @@ class Screenshots {
     fun firstStart() = shot("1-first-start") {}
 
     @Test
-    fun recording() = shot("2-recording") {
+    fun recording() = shot(
+        "2-recording",
+        permissions = arrayOf(Manifest.permission.ACTIVITY_RECOGNITION),
+        fill = ::keepRoute,
+    ) {
         hubAddress = "192.168.1.20:9393"
         recording = true
         lastPush = LAST_PUSH
+        stepCount = StepCount(java.time.LocalDate.now().toEpochDay(), 6_412, 90_000)
     }
 
     @Test
@@ -263,6 +268,10 @@ class Screenshots {
             if (activity is MapActivity) {
                 // The map reads its points on its own thread.
                 waitFor { activity.findViewById<View>(R.id.route_group).visibility == View.VISIBLE }
+            }
+            if (activity is MainActivity && Settings(app).recording) {
+                // The Today card reads its figures on its own thread.
+                waitFor { activity.todayLoaded }
             }
             tap(activity)
             if (activity is MapActivity && activity.findViewById<View>(R.id.point_group).visibility == View.VISIBLE) {

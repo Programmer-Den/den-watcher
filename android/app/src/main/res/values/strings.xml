@@ -163,6 +163,31 @@
     <string name="sign_previous" translatable="false">‹</string>
     <string name="sign_next" translatable="false">›</string>
     <string name="sign_close" translatable="false">×</string>
+    <!-- What the phone did today, on the Today tab. -->
+    <string name="today_title">Today</string>
+    <string name="today_battery">Battery</string>
+    <string name="today_charging">Charging</string>
+    <string name="today_screen">Screen time</string>
+    <plurals name="today_unlocks">
+        <item quantity="one">%d unlock</item>
+        <item quantity="other">%d unlocks</item>
+    </plurals>
+    <string name="today_steps">Steps</string>
+    <string name="today_route">Travelled</string>
+    <plurals name="today_places">
+        <item quantity="one">%d place</item>
+        <item quantity="other">%d places</item>
+    </plurals>
+    <string name="today_mobile">Mobile data</string>
+    <string name="today_wifi">Wi-Fi</string>
+    <string name="today_not_collected">Not collected</string>
+    <string name="today_needs_usage">Needs usage access</string>
+    <string name="today_needs_activity">Needs Physical activity</string>
+    <string name="today_no_counter">No step counter</string>
+    <string name="today_none" translatable="false">—</string>
+    <string name="today_percent" translatable="false">%1$d %%</string>
+    <string name="today_celsius" translatable="false">%1$s °C</string>
+    <string name="today_km" translatable="false">%1$s km</string>
     <!-- The tabs of the bar at the bottom. -->
     <string name="tab_today">Today</string>
     <string name="tab_route">Route</string>
