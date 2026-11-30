@@ -7,17 +7,20 @@ import android.graphics.Typeface
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
+import android.widget.Toast
 
 /**
  * The bar at the bottom of each tab's screen (layout tab_bar): Today
- * (MainActivity), Route (MapActivity) and Settings (SettingsActivity).
- * Each tab is a screen of its own; Today stays below the others, so Back
+ * (MainActivity), Route (MapActivity), Devices (DevicesActivity), greyed
+ * out away from the home network, and Settings (SettingsActivity). Each
+ * tab is a screen of its own; Today stays below the others, so Back
  * from a tab goes to Today and Back from Today leaves the app.
  */
 object Tabs {
     private val tabs: List<Pair<Int, Class<out Activity>>> = listOf(
         R.id.tab_today to MainActivity::class.java,
         R.id.tab_route to MapActivity::class.java,
+        R.id.tab_devices to DevicesActivity::class.java,
         R.id.tab_settings to SettingsActivity::class.java,
     )
 
@@ -34,7 +37,16 @@ object Tabs {
             label.setTextColor(activity.getColor(if (open) R.color.on_surface else R.color.on_surface_variant))
             label.typeface = if (open) Typeface.create("sans-serif-medium", Typeface.NORMAL) else Typeface.DEFAULT
             tab.isSelected = open
-            tab.setOnClickListener { if (!open) open(activity, screen) }
+            // The hub's devices only where the hub answers: at home.
+            val away = screen == DevicesActivity::class.java && !open && !Fleet.reachable(activity)
+            tab.alpha = if (away) DISABLED_ALPHA else 1f
+            tab.setOnClickListener {
+                when {
+                    open -> {}
+                    away -> Toast.makeText(activity, R.string.devices_away, Toast.LENGTH_SHORT).show()
+                    else -> open(activity, screen)
+                }
+            }
         }
     }
 
@@ -53,4 +65,7 @@ object Tabs {
             activity.overridePendingTransition(0, 0)
         }
     }
+
+    /** How a tab looks that cannot be opened now, as Material greys out disabled controls. */
+    private const val DISABLED_ALPHA = 0.38f
 }

@@ -177,8 +177,27 @@
     <string name="today_needs_usage">Accès aux données d\'utilisation requis</string>
     <string name="today_needs_activity">Activité physique requise</string>
     <string name="today_no_counter">Pas de podomètre</string>
+    <!-- The hub's devices, on the Devices tab. -->
+    <plurals name="devices_answering">
+        <item quantity="one">%1$d sur %2$d répond</item>
+        <item quantity="other">%1$d sur %2$d répondent</item>
+    </plurals>
+    <string name="devices_no_hub">Scannez d\'abord le code du hub dans Réglages.</string>
+    <string name="devices_away">Les appareils ne s\'affichent que sur votre réseau domestique, où le hub répond.</string>
+    <string name="devices_failed">Le hub ne répond pas. Nouvel essai dans quelques secondes.</string>
+    <string name="devices_asking">Interrogation du hub…</string>
+    <string name="devices_none">Le hub n\'a encore aucun appareil.</string>
+    <string name="devices_no_answer">Pas de réponse</string>
+    <string name="devices_not_in_use">Pas utilisé</string>
+    <string name="devices_memory">Mémoire %1$d %%</string>
+    <string name="devices_battery">Batterie %1$d %%</string>
+    <plurals name="devices_alerts">
+        <item quantity="one">%d alerte</item>
+        <item quantity="other">%d alertes</item>
+    </plurals>
     <!-- The tabs of the bar at the bottom. -->
     <string name="tab_today">Aujourd\'hui</string>
+    <string name="tab_devices">Appareils</string>
     <string name="tab_route">Trajet</string>
     <string name="tab_settings">Réglages</string>
 </resources>

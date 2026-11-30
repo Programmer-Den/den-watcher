@@ -75,9 +75,13 @@
             </intent-filter>
         </activity>
 
-        <!-- The Route and Settings tabs, opened from the bar at the bottom (Tabs). -->
+        <!-- The Route, Devices and Settings tabs, opened from the bar at the bottom (Tabs). -->
         <activity
             android:name=".MapActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".DevicesActivity"
             android:exported="false" />
 
         <activity

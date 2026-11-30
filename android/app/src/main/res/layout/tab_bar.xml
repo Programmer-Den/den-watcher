@@ -38,6 +38,20 @@
     </LinearLayout>
 
     <LinearLayout
+        android:id="@+id/tab_devices"
+        style="@style/Tab">
+
+        <ImageView
+            style="@style/TabIcon"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_tab_devices" />
+
+        <TextView
+            style="@style/TabLabel"
+            android:text="@string/tab_devices" />
+    </LinearLayout>
+
+    <LinearLayout
         android:id="@+id/tab_settings"
         style="@style/Tab">
 

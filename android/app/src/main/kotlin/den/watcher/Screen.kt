@@ -28,6 +28,8 @@ abstract class Screen : Activity() {
 
     private val refresh = object : Runnable {
         override fun run() {
+            // The Devices tab greys out as the phone leaves the home network.
+            Tabs.show(this@Screen)
             show()
             handler.postDelayed(this, REFRESH_MILLIS)
         }

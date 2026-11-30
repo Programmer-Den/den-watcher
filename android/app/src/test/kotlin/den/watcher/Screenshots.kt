@@ -135,6 +135,20 @@ class Screenshots {
     }
 
     @Test
+    fun devices() = shot("21-devices", screen = DevicesActivity::class.java, home = true) {
+        hubAddress = "192.168.1.20:9393"
+        recording = true
+        lastPush = LAST_PUSH
+    }
+
+    @Test
+    fun devicesAway() = shot("22-devices-away", screen = DevicesActivity::class.java) {
+        hubAddress = "192.168.1.20:9393"
+        recording = true
+        lastPush = LAST_PUSH
+    }
+
+    @Test
     fun german() = shot("5-german", "de") {
         hubAddress = "192.168.1.20:9393"
         recording = true
@@ -244,9 +258,13 @@ class Screenshots {
         screen: Class<out Activity> = MainActivity::class.java,
         fill: (Store) -> Unit = {},
         tap: (Activity) -> Unit = {},
+        home: Boolean = false,
         set: Settings.() -> Unit,
     ) {
         folder.mkdirs()
+        // On the home network the hub answers with a few devices; elsewhere it is not asked.
+        Fleet.atHome = { home }
+        Fleet.reader = { FLEET }
         for (mode in listOf("light", "dark")) {
             val qualifiers = listOfNotNull(language, if (mode == "dark") "night" else "notnight")
             RuntimeEnvironment.setQualifiers("+" + qualifiers.joinToString("-"))
@@ -268,6 +286,10 @@ class Screenshots {
             if (activity is MapActivity) {
                 // The map reads its points on its own thread.
                 waitFor { activity.findViewById<View>(R.id.route_group).visibility == View.VISIBLE }
+            }
+            if (activity is DevicesActivity && home) {
+                // The devices are read on the tab's own thread.
+                waitFor { activity.asked }
             }
             if (activity is MainActivity && Settings(app).recording) {
                 // The Today card reads its figures on its own thread.
@@ -317,6 +339,16 @@ class Screenshots {
     }
 
     private companion object {
+        /** The hub's devices on the Devices tab. */
+        val FLEET = listOf(
+            FleetDevice("hub", "Host Hub", "server", true, 0, 12.0, 41.0, 48.0, null),
+            FleetDevice("pc", "Desktop PC", "pc", true, 0, 4.0, 38.0, 52.0, null),
+            FleetDevice("router", "Router", "server", true, 0, 8.0, 27.0, 61.0, null),
+            FleetDevice("tablet", "Tablet", "phone", false, 0, null, null, null, null),
+            FleetDevice("phone", "Phone", "phone", true, 0, null, 64.0, 31.0, 71.0),
+            FleetDevice("garage", "Garage Pi", "server", false, 1, null, null, null, null),
+        )
+
         /** A fixed time for the last push, so the screenshots stay the same. */
         const val LAST_PUSH = 1_793_000_000L
 

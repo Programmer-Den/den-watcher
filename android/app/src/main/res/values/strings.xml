@@ -188,8 +188,29 @@
     <string name="today_percent" translatable="false">%1$d %%</string>
     <string name="today_celsius" translatable="false">%1$s °C</string>
     <string name="today_km" translatable="false">%1$s km</string>
+    <!-- The hub's devices, on the Devices tab. -->
+    <plurals name="devices_answering">
+        <item quantity="one">%1$d of %2$d answering</item>
+        <item quantity="other">%1$d of %2$d answering</item>
+    </plurals>
+    <string name="devices_no_hub">Scan the hub\'s code under Settings first.</string>
+    <string name="devices_away">The devices show only on your home network, where the hub answers.</string>
+    <string name="devices_failed">The hub does not answer. It tries again in a few seconds.</string>
+    <string name="devices_asking">Asking the hub…</string>
+    <string name="devices_none">The hub has no devices yet.</string>
+    <string name="devices_no_answer">No answer</string>
+    <string name="devices_not_in_use">Not in use</string>
+    <string name="devices_memory">Memory %1$d %%</string>
+    <string name="devices_battery">Battery %1$d %%</string>
+    <plurals name="devices_alerts">
+        <item quantity="one">%d alert</item>
+        <item quantity="other">%d alerts</item>
+    </plurals>
+    <string name="devices_cpu" translatable="false">CPU %1$d %%</string>
+    <string name="devices_celsius" translatable="false">%1$d °C</string>
     <!-- The tabs of the bar at the bottom. -->
     <string name="tab_today">Today</string>
+    <string name="tab_devices">Devices</string>
     <string name="tab_route">Route</string>
     <string name="tab_settings">Settings</string>
 </resources>
