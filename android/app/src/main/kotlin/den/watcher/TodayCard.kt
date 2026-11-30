@@ -122,6 +122,7 @@ class TodayCard(private val activity: Activity) {
             R.string.today_steps,
             day.steps?.let { NumberFormat.getIntegerInstance().format(it) },
             when {
+                day.steps != null -> ""
                 !choice.collectsSteps -> activity.getString(R.string.today_not_collected)
                 !Steps.available(activity) -> activity.getString(R.string.today_no_counter)
                 !Steps.allowed(activity) -> activity.getString(R.string.today_needs_activity)
