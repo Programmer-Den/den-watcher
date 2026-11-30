@@ -46,6 +46,53 @@ class ActiveTest {
     }
 
     @Test
+    fun runsWithoutLimitByDefault() {
+        val settings = Settings(app)
+        assertEquals(0, settings.activeTrackingMinutes)
+        Active.switch(settings, true, NOW)
+        assertEquals(0L, settings.activeTrackingUntil)
+        assertTrue(Active.on(app, NOW + 365L * 24 * 60 * 60_000))
+        assertTrue(settings.activeTracking)
+    }
+
+    @Test
+    fun switchesItselfOffAfterItsLimit() {
+        val settings = Settings(app).apply { activeTrackingMinutes = 30 }
+        Active.switch(settings, true, NOW)
+        assertEquals(NOW + 30 * 60_000L, settings.activeTrackingUntil)
+        assertTrue(Active.on(app, NOW + 30 * 60_000L - 1))
+        assertFalse(Active.on(app, NOW + 30 * 60_000L))
+        assertFalse(settings.activeTracking)
+        assertEquals(0L, settings.activeTrackingUntil)
+        // The limit stays picked for the next time.
+        assertEquals(30, settings.activeTrackingMinutes)
+    }
+
+    @Test
+    fun pickingALimitWhileOnRunsItFromNow() {
+        val settings = Settings(app)
+        Active.switch(settings, true, NOW)
+        Active.limit(settings, 15, NOW + 60_000)
+        assertEquals(NOW + 16 * 60_000L, settings.activeTrackingUntil)
+        Active.limit(settings, 0, NOW + 120_000)
+        assertEquals(0L, settings.activeTrackingUntil)
+        assertFalse(Active.endIfOver(settings, NOW + 60 * 60_000L))
+        assertTrue(settings.activeTracking)
+    }
+
+    @Test
+    fun pickingALimitWhileOffOnlyRemembersIt() {
+        val settings = Settings(app)
+        Active.limit(settings, 60, NOW)
+        assertFalse(settings.activeTracking)
+        assertEquals(0L, settings.activeTrackingUntil)
+        Active.switch(settings, true, NOW + 5_000)
+        assertEquals(NOW + 5_000 + 60 * 60_000L, settings.activeTrackingUntil)
+        Active.switch(settings, false, NOW + 10_000)
+        assertEquals(0L, settings.activeTrackingUntil)
+    }
+
+    @Test
     fun isNeverLockedByTheHub() {
         val settings = Settings(app).apply {
             paired = true
@@ -55,5 +102,9 @@ class ActiveTest {
         assertTrue(settings.locked())
         settings.activeTracking = true
         assertTrue(settings.activeTracking)
+    }
+
+    private companion object {
+        const val NOW = 1_700_000_000_000L
     }
 }

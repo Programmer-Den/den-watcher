@@ -101,11 +101,18 @@ class MainActivity : Activity() {
         // Off until switched on, and never locked by the hub either.
         findViewById<Switch>(R.id.active_tracking).setOnCheckedChangeListener { _, on ->
             if (on != settings.activeTracking) {
-                settings.activeTracking = on
+                Active.switch(settings, on, System.currentTimeMillis())
                 if (settings.recording) {
                     // Asks for a position and a scan at once, at the new pace.
                     RecordAlarm.start(this)
                 }
+                showStatus()
+            }
+        }
+        // How long it runs: picked while off for the next time, or from now while on.
+        for ((id, minutes) in activeLimits) {
+            findViewById<Button>(id).setOnClickListener {
+                Active.limit(settings, minutes, System.currentTimeMillis())
                 showStatus()
             }
         }
@@ -130,6 +137,15 @@ class MainActivity : Activity() {
             }
         }
     }
+
+    /** The buttons for how long active tracking runs, with their minutes (0 for no limit). */
+    private val activeLimits: List<Pair<Int, Int>> = listOf(
+        R.id.active_for_15 to 15,
+        R.id.active_for_30 to 30,
+        R.id.active_for_60 to 60,
+        R.id.active_for_120 to 120,
+        R.id.active_for_none to 0,
+    )
 
     /** Each switch under Which data do you want to collect, with how it changes the choice. */
     private val dataSwitches: List<Pair<Int, DataChoice.(Boolean) -> DataChoice>> = listOf(
@@ -392,9 +408,7 @@ class MainActivity : Activity() {
         findViewById<Switch>(R.id.save_battery).isChecked = settings.saveBattery
         findViewById<TextView>(R.id.save_battery_state).visibility =
             if (!settings.saveBattery && Saving.on(this)) View.VISIBLE else View.GONE
-        findViewById<Switch>(R.id.active_tracking).isChecked = settings.activeTracking
-        findViewById<TextView>(R.id.active_tracking_state).visibility =
-            if (settings.activeTracking && Saving.on(this)) View.VISIBLE else View.GONE
+        showActiveTracking()
         showAddress(recording)
         val other = settings.otherNetwork
         findViewById<View>(R.id.network_group).visibility = if (other == null) View.GONE else View.VISIBLE
@@ -407,6 +421,32 @@ class MainActivity : Activity() {
         showBluetooth()
         showSteps()
         showDataChoice()
+    }
+
+    /** Active tracking: on or off, how long it runs, and when it switches itself off or that it is paused. */
+    private fun showActiveTracking() {
+        // Switched off here once over its limit, also while no reading is taken.
+        Active.endIfOver(settings, System.currentTimeMillis())
+        val on = settings.activeTracking
+        findViewById<Switch>(R.id.active_tracking).isChecked = on
+        for ((id, minutes) in activeLimits) {
+            showPicked(findViewById(id), minutes == settings.activeTrackingMinutes)
+        }
+        val until = settings.activeTrackingUntil
+        findViewById<TextView>(R.id.active_tracking_until).apply {
+            visibility = if (on && until > 0) View.VISIBLE else View.GONE
+            if (on && until > 0) {
+                text = getString(R.string.active_tracking_until, DateFormat.getTimeFormat(this@MainActivity).format(java.util.Date(until)))
+            }
+        }
+        findViewById<TextView>(R.id.active_tracking_state).visibility =
+            if (on && Saving.on(this)) View.VISIBLE else View.GONE
+    }
+
+    /** A choice filled while picked and outlined otherwise, as the map's ranges. */
+    private fun showPicked(button: Button, picked: Boolean) {
+        button.setBackgroundResource(if (picked) R.drawable.button_filled else R.drawable.button_outlined)
+        button.setTextColor(getColorStateList(if (picked) R.color.button_filled_text else R.color.button_outlined_text))
     }
 
     /** The hub's address, and whether it and stopping are locked or the hub allows a change. */

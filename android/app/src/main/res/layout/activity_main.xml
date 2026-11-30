@@ -213,6 +213,48 @@
                 style="@style/Hint"
                 android:text="@string/active_tracking_hint" />
 
+            <!-- How long active tracking runs, picked as on the map's ranges: filled while picked, set by MainActivity. -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/active_for_15"
+                    style="@style/Button.Limit"
+                    android:text="@string/active_for_15" />
+
+                <Button
+                    android:id="@+id/active_for_30"
+                    style="@style/Button.Limit"
+                    android:layout_marginStart="6dp"
+                    android:text="@string/active_for_30" />
+
+                <Button
+                    android:id="@+id/active_for_60"
+                    style="@style/Button.Limit"
+                    android:layout_marginStart="6dp"
+                    android:text="@string/active_for_60" />
+
+                <Button
+                    android:id="@+id/active_for_120"
+                    style="@style/Button.Limit"
+                    android:layout_marginStart="6dp"
+                    android:text="@string/active_for_120" />
+
+                <Button
+                    android:id="@+id/active_for_none"
+                    style="@style/Button.Limit"
+                    android:layout_marginStart="6dp"
+                    android:text="@string/active_for_none" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/active_tracking_until"
+                style="@style/Hint"
+                android:visibility="gone" />
+
             <TextView
                 android:id="@+id/active_tracking_state"
                 style="@style/Hint"
