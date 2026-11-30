@@ -103,9 +103,7 @@
     <string name="steps_on">Se cuentan, también con el teléfono fuera de casa.</string>
 
     <!-- The phone's own route on a map (MapActivity). -->
-    <string name="map_open">Mostrar la ruta en un mapa</string>
     <string name="map_title">Ruta</string>
-    <string name="map_back">Atrás</string>
     <string name="map_day">24 horas</string>
     <string name="map_week">7 días</string>
     <string name="map_none">Este teléfono no guardó ninguna ruta en este periodo. Deja Ruta activada en ¿Qué datos quieres recopilar? y permite la ubicación todo el tiempo.</string>
@@ -154,4 +152,8 @@
         <item quantity="one">una vez</item>
         <item quantity="other">%d veces</item>
     </plurals>
+    <!-- The tabs of the bar at the bottom. -->
+    <string name="tab_today">Hoy</string>
+    <string name="tab_route">Ruta</string>
+    <string name="tab_settings">Ajustes</string>
 </resources>

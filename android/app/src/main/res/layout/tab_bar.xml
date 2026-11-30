@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The bar at the bottom of each tab's screen, set by Tabs. The hub app adds its own tab in front. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/tab_bar"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@color/tab_bar"
+    android:orientation="horizontal"
+    android:paddingTop="10dp"
+    android:paddingBottom="14dp">
+
+    <LinearLayout
+        android:id="@+id/tab_today"
+        style="@style/Tab">
+
+        <ImageView
+            style="@style/TabIcon"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_tab_today" />
+
+        <TextView
+            style="@style/TabLabel"
+            android:text="@string/tab_today" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/tab_route"
+        style="@style/Tab">
+
+        <ImageView
+            style="@style/TabIcon"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_tab_route" />
+
+        <TextView
+            style="@style/TabLabel"
+            android:text="@string/tab_route" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/tab_settings"
+        style="@style/Tab">
+
+        <ImageView
+            style="@style/TabIcon"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_tab_settings" />
+
+        <TextView
+            style="@style/TabLabel"
+            android:text="@string/tab_settings" />
+    </LinearLayout>
+</LinearLayout>

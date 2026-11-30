@@ -1,0 +1,61 @@
+package den.watcher
+
+import android.app.Activity
+import android.content.Intent
+import android.content.res.ColorStateList
+import android.graphics.Typeface
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ImageView
+import android.widget.TextView
+
+/**
+ * The bar at the bottom of each tab's screen (layout tab_bar): Today
+ * (MainActivity), Route (MapActivity), only while the route is collected,
+ * and Settings (SettingsActivity). Each tab is a screen of its own; Today
+ * stays below the others, so Back from a tab goes to Today and Back from
+ * Today leaves the app.
+ */
+object Tabs {
+    private val tabs: List<Pair<Int, Class<out Activity>>> = listOf(
+        R.id.tab_today to MainActivity::class.java,
+        R.id.tab_route to MapActivity::class.java,
+        R.id.tab_settings to SettingsActivity::class.java,
+    )
+
+    /** Marks the activity's own tab as open and lets the others open their screens. */
+    fun show(activity: Activity) {
+        val bar = activity.findViewById<ViewGroup>(R.id.tab_bar) ?: return
+        for ((id, screen) in tabs) {
+            val tab = bar.findViewById<ViewGroup>(id)
+            val open = screen == activity.javaClass
+            val icon = tab.getChildAt(0) as ImageView
+            val label = tab.getChildAt(1) as TextView
+            icon.setBackgroundResource(if (open) R.drawable.tab_pill else 0)
+            icon.imageTintList = ColorStateList.valueOf(activity.getColor(if (open) R.color.on_tab_picked else R.color.on_surface_variant))
+            label.setTextColor(activity.getColor(if (open) R.color.on_surface else R.color.on_surface_variant))
+            label.typeface = if (open) Typeface.create("sans-serif-medium", Typeface.NORMAL) else Typeface.DEFAULT
+            tab.isSelected = open
+            tab.setOnClickListener { if (!open) open(activity, screen) }
+        }
+        // The map shows the route the phone keeps, which it keeps only while it is collected.
+        bar.findViewById<View>(R.id.tab_route).visibility =
+            if (Settings(activity).dataChoice.collectsRoute) View.VISIBLE else View.GONE
+    }
+
+    /**
+     * Opens another tab's screen without an animation: Today is brought to
+     * the front as it was, and any other tab closes when it is left, so only
+     * Today and at most one other screen are open.
+     */
+    private fun open(activity: Activity, screen: Class<out Activity>) {
+        activity.startActivity(
+            Intent(activity, screen).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_NO_ANIMATION),
+        )
+        if (activity !is MainActivity) {
+            activity.finish()
+            @Suppress("DEPRECATION")
+            activity.overridePendingTransition(0, 0)
+        }
+    }
+}

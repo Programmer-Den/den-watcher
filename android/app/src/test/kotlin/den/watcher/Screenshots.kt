@@ -65,14 +65,14 @@ class Screenshots {
     }
 
     @Test
-    fun nearby() = shot("9-nearby", permissions = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)) {
+    fun nearby() = shot("9-nearby", screen = SettingsActivity::class.java, permissions = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)) {
         hubAddress = "192.168.1.20:9393"
         recording = true
         lastPush = LAST_PUSH
     }
 
     @Test
-    fun activeTracking() = shot("16-active-tracking") {
+    fun activeTracking() = shot("16-active-tracking", screen = SettingsActivity::class.java) {
         hubAddress = "192.168.1.20:9393"
         recording = true
         lastPush = LAST_PUSH
@@ -80,7 +80,7 @@ class Screenshots {
     }
 
     @Test
-    fun activeTrackingPaused() = shot("17-active-tracking-paused") {
+    fun activeTrackingPaused() = shot("17-active-tracking-paused", screen = SettingsActivity::class.java) {
         hubAddress = "192.168.1.20:9393"
         recording = true
         lastPush = LAST_PUSH
@@ -89,7 +89,7 @@ class Screenshots {
     }
 
     @Test
-    fun activeTrackingLimited() = shot("18-active-tracking-limited") {
+    fun activeTrackingLimited() = shot("18-active-tracking-limited", screen = SettingsActivity::class.java) {
         hubAddress = "192.168.1.20:9393"
         recording = true
         lastPush = LAST_PUSH
@@ -99,7 +99,7 @@ class Screenshots {
     }
 
     @Test
-    fun noTracking() = shot("19-no-tracking") {
+    fun noTracking() = shot("19-no-tracking", screen = SettingsActivity::class.java) {
         hubAddress = "192.168.1.20:9393"
         recording = true
         lastPush = LAST_PUSH
@@ -108,7 +108,7 @@ class Screenshots {
     }
 
     @Test
-    fun dataChoice() = shot("10-data-choice") {
+    fun dataChoice() = shot("10-data-choice", screen = SettingsActivity::class.java) {
         hubAddress = "192.168.1.20:9393"
         recording = true
         lastPush = LAST_PUSH
@@ -116,7 +116,14 @@ class Screenshots {
     }
 
     @Test
-    fun appUsage() = shot("11-app-usage", usageAccess = true) {
+    fun appUsage() = shot("11-app-usage", usageAccess = true, screen = SettingsActivity::class.java) {
+        hubAddress = "192.168.1.20:9393"
+        recording = true
+        lastPush = LAST_PUSH
+    }
+
+    @Test
+    fun settings() = shot("20-settings", screen = SettingsActivity::class.java) {
         hubAddress = "192.168.1.20:9393"
         recording = true
         lastPush = LAST_PUSH
@@ -130,7 +137,7 @@ class Screenshots {
     }
 
     @Test
-    fun locked() = shot("6-locked") {
+    fun locked() = shot("6-locked", screen = SettingsActivity::class.java) {
         hubAddress = "192.168.1.20:9393"
         recording = true
         lastPush = LAST_PUSH
@@ -138,7 +145,7 @@ class Screenshots {
     }
 
     @Test
-    fun released() = shot("7-released") {
+    fun released() = shot("7-released", screen = SettingsActivity::class.java) {
         hubAddress = "192.168.1.20:9393"
         recording = true
         lastPush = LAST_PUSH
@@ -221,8 +228,8 @@ class Screenshots {
     /**
      * Saves the screen with settings as set and the permissions granted, and
      * usage access when usageAccess is set, as <name>-light.png and
-     * <name>-dark.png: the main screen, or another with what fill keeps in
-     * the Store, after tap.
+     * <name>-dark.png: Today, or another tab with what fill keeps in the
+     * Store, after tap, with the bar at the bottom.
      */
     private fun shot(
         name: String,
@@ -269,9 +276,16 @@ class Screenshots {
                 View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
             )
-            val height = maxOf(content.measuredHeight, metrics.heightPixels)
+            // The bar at the bottom, below the whole screen or at the bottom of a short one.
+            val bar = activity.findViewById<View>(R.id.tab_bar)
+            bar.measure(
+                View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+            )
+            bar.layout(0, 0, width, bar.measuredHeight)
+            val height = maxOf(content.measuredHeight + bar.measuredHeight, metrics.heightPixels)
             content.layout(0, 0, width, content.measuredHeight)
-            if (screen != MainActivity::class.java) {
+            if (screen == MapActivity::class.java) {
                 // A first draw asks for the map's tiles, which come in on the main thread.
                 content.draw(Canvas(Bitmap.createBitmap(width, content.measuredHeight, Bitmap.Config.ARGB_8888)))
                 repeat(TILE_WAIT_SECONDS) {
@@ -283,6 +297,10 @@ class Screenshots {
             val canvas = Canvas(bitmap)
             canvas.drawColor(activity.getColor(R.color.surface))
             content.draw(canvas)
+            canvas.save()
+            canvas.translate(0f, (height - bar.measuredHeight).toFloat())
+            bar.draw(canvas)
+            canvas.restore()
             File(folder, "$name-$mode.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
             // Closes a map's thread and database before the next one fills it.
             controller.pause().stop().destroy()

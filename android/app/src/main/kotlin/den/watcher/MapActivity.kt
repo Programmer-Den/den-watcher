@@ -18,8 +18,9 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * The phone's own location route on a map, as the hub's page shows it, from
- * what the phone kept for it: over the last day or week, how far it went,
+ * The Route tab: the phone's own location route on a map, as the hub's
+ * page shows it, from what the phone kept for it: over the last day or
+ * week, how far it went,
  * the places it stayed at, and for a tapped point the Wi-Fi networks the
  * phone scanned there. It works anywhere, also without the hub; only the
  * map's tiles come from OpenStreetMap. The points and scans are read off the
@@ -87,7 +88,6 @@ class MapActivity : Activity() {
             enable(zoomWhole, map.zoomed)
         }
         map.onZoom?.invoke()
-        findViewById<View>(R.id.back).setOnClickListener { finish() }
         findViewById<Button>(R.id.range_day).setOnClickListener { setDays(1) }
         findViewById<Button>(R.id.range_week).setOnClickListener { setDays(7) }
         findViewById<Button>(R.id.previous).setOnClickListener { step(-1) }
@@ -110,6 +110,7 @@ class MapActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        Tabs.show(this)
         resumed = true
         load()
     }

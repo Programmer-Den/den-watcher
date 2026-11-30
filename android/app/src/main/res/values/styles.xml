@@ -123,4 +123,42 @@
         <item name="android:textColor">@color/on_surface</item>
         <item name="android:textSize">15sp</item>
     </style>
+
+    <!-- A tab of the bottom bar: its icon over its name, a share of the bar each. -->
+    <style name="Tab">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:background">@drawable/button_text</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:gravity">center_horizontal</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:orientation">vertical</item>
+    </style>
+
+    <!-- In the pill of tab_pill while its tab is open, set by Tabs. -->
+    <style name="TabIcon">
+        <item name="android:layout_width">64dp</item>
+        <item name="android:layout_height">32dp</item>
+        <item name="android:scaleType">center</item>
+        <item name="android:tint">@color/on_surface_variant</item>
+    </style>
+
+    <style name="TabLabel">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">4dp</item>
+        <item name="android:textColor">@color/on_surface_variant</item>
+        <item name="android:textSize">12sp</item>
+    </style>
+
+    <!-- The name of a tab's screen at its top. -->
+    <style name="ScreenTitle">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textColor">@color/on_surface</item>
+        <item name="android:textSize">24sp</item>
+    </style>
 </resources>

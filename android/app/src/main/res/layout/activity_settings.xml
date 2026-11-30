@@ -1,0 +1,341 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings: the hub, battery and tracking, the permissions, which data to collect and updates. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fitsSystemWindows="true"
+    android:orientation="vertical">
+
+    <ScrollView
+        android:id="@+id/scroll"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <LinearLayout
+            android:id="@+id/content"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingStart="16dp"
+            android:paddingTop="20dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="24dp">
+
+            <TextView
+                style="@style/ScreenTitle"
+                android:layout_marginStart="4dp"
+                android:text="@string/tab_settings" />
+
+            <include
+                android:id="@+id/code_card"
+                layout="@layout/card_code" />
+
+            <include
+                android:id="@+id/address_card"
+                layout="@layout/card_address" />
+
+            <LinearLayout
+                android:id="@+id/battery_group"
+                style="@style/Card">
+
+                <TextView
+                    style="@style/Heading"
+                    android:text="@string/battery_title" />
+
+                <TextView
+                    style="@style/Hint"
+                    android:text="@string/battery_hint" />
+
+                <Button
+                    android:id="@+id/battery"
+                    style="@style/Button.Outlined"
+                    android:text="@string/battery" />
+
+                <Switch
+                    android:id="@+id/save_battery"
+                    style="@style/CollectGroup"
+                    android:text="@string/save_battery" />
+
+                <TextView
+                    style="@style/Hint"
+                    android:text="@string/save_battery_hint" />
+
+                <TextView
+                    android:id="@+id/save_battery_state"
+                    style="@style/Hint"
+                    android:text="@string/save_battery_auto"
+                    android:visibility="gone" />
+
+                <Switch
+                    android:id="@+id/no_tracking"
+                    style="@style/CollectGroup"
+                    android:text="@string/no_tracking" />
+
+                <TextView
+                    style="@style/Hint"
+                    android:text="@string/no_tracking_hint" />
+
+                <Switch
+                    android:id="@+id/active_tracking"
+                    style="@style/CollectGroup"
+                    android:text="@string/active_tracking" />
+
+                <TextView
+                    style="@style/Hint"
+                    android:text="@string/active_tracking_hint" />
+
+                <!-- How long active tracking runs, picked as on the map's ranges: filled while picked, set by MainActivity. -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:orientation="horizontal">
+
+                    <Button
+                        android:id="@+id/active_for_15"
+                        style="@style/Button.Limit"
+                        android:text="@string/active_for_15" />
+
+                    <Button
+                        android:id="@+id/active_for_30"
+                        style="@style/Button.Limit"
+                        android:layout_marginStart="6dp"
+                        android:text="@string/active_for_30" />
+
+                    <Button
+                        android:id="@+id/active_for_60"
+                        style="@style/Button.Limit"
+                        android:layout_marginStart="6dp"
+                        android:text="@string/active_for_60" />
+
+                    <Button
+                        android:id="@+id/active_for_120"
+                        style="@style/Button.Limit"
+                        android:layout_marginStart="6dp"
+                        android:text="@string/active_for_120" />
+
+                    <Button
+                        android:id="@+id/active_for_none"
+                        style="@style/Button.Limit"
+                        android:layout_marginStart="6dp"
+                        android:text="@string/active_for_none" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/active_tracking_until"
+                    style="@style/Hint"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/active_tracking_state"
+                    style="@style/Hint"
+                    android:text="@string/active_tracking_paused"
+                    android:visibility="gone" />
+
+                <Switch
+                    android:id="@+id/active_while_charging"
+                    style="@style/CollectGroup"
+                    android:text="@string/active_while_charging" />
+
+                <TextView
+                    style="@style/Hint"
+                    android:text="@string/active_while_charging_hint" />
+
+                <TextView
+                    android:id="@+id/active_charging_now"
+                    style="@style/Hint"
+                    android:text="@string/active_charging_now"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <LinearLayout style="@style/Card">
+
+                <TextView
+                    style="@style/Heading"
+                    android:text="@string/nearby_title" />
+
+                <TextView
+                    android:id="@+id/nearby_state"
+                    style="@style/Hint" />
+
+                <TextView
+                    style="@style/Hint"
+                    android:text="@string/nearby_hint" />
+
+                <Button
+                    android:id="@+id/nearby"
+                    style="@style/Button.Outlined" />
+            </LinearLayout>
+
+            <LinearLayout style="@style/Card">
+
+                <TextView
+                    style="@style/Heading"
+                    android:text="@string/apps_title" />
+
+                <TextView
+                    android:id="@+id/apps_state"
+                    style="@style/Hint" />
+
+                <TextView
+                    style="@style/Hint"
+                    android:text="@string/apps_hint" />
+
+                <Button
+                    android:id="@+id/apps"
+                    style="@style/Button.Outlined" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/steps_group"
+                style="@style/Card">
+
+                <TextView
+                    style="@style/Heading"
+                    android:text="@string/steps_title" />
+
+                <TextView
+                    android:id="@+id/steps_state"
+                    style="@style/Hint" />
+
+                <TextView
+                    style="@style/Hint"
+                    android:text="@string/steps_hint" />
+
+                <Button
+                    android:id="@+id/steps"
+                    style="@style/Button.Outlined" />
+            </LinearLayout>
+
+            <LinearLayout style="@style/Card">
+
+                <TextView
+                    style="@style/Heading"
+                    android:text="@string/bluetooth_title" />
+
+                <TextView
+                    android:id="@+id/bluetooth_state"
+                    style="@style/Hint" />
+
+                <TextView
+                    style="@style/Hint"
+                    android:text="@string/bluetooth_hint" />
+
+                <Button
+                    android:id="@+id/bluetooth"
+                    style="@style/Button.Outlined" />
+            </LinearLayout>
+
+            <LinearLayout style="@style/Card">
+
+                <TextView
+                    style="@style/Heading"
+                    android:text="@string/collect_title" />
+
+                <TextView
+                    android:id="@+id/collect_hint"
+                    style="@style/Hint"
+                    android:text="@string/collect_hint" />
+
+                <Switch
+                    android:id="@+id/collect_system"
+                    style="@style/CollectGroup"
+                    android:text="@string/collect_system" />
+
+                <Switch
+                    android:id="@+id/collect_battery"
+                    style="@style/CollectItem"
+                    android:text="@string/collect_battery" />
+
+                <Switch
+                    android:id="@+id/collect_memory"
+                    style="@style/CollectItem"
+                    android:text="@string/collect_memory" />
+
+                <Switch
+                    android:id="@+id/collect_storage"
+                    style="@style/CollectItem"
+                    android:text="@string/collect_storage" />
+
+                <Switch
+                    android:id="@+id/collect_thermal"
+                    style="@style/CollectItem"
+                    android:text="@string/collect_thermal" />
+
+                <Switch
+                    android:id="@+id/collect_network"
+                    style="@style/CollectGroup"
+                    android:text="@string/collect_network" />
+
+                <Switch
+                    android:id="@+id/collect_traffic"
+                    style="@style/CollectItem"
+                    android:text="@string/collect_traffic" />
+
+                <Switch
+                    android:id="@+id/collect_nearby"
+                    style="@style/CollectItem"
+                    android:text="@string/collect_nearby" />
+
+                <Switch
+                    android:id="@+id/collect_connected"
+                    style="@style/CollectItem"
+                    android:text="@string/collect_connected" />
+
+                <Switch
+                    android:id="@+id/collect_apps"
+                    style="@style/CollectGroup"
+                    android:text="@string/collect_apps" />
+
+                <Switch
+                    android:id="@+id/collect_bluetooth"
+                    style="@style/CollectGroup"
+                    android:text="@string/collect_bluetooth" />
+
+                <Switch
+                    android:id="@+id/collect_steps"
+                    style="@style/CollectGroup"
+                    android:text="@string/collect_steps" />
+
+                <Switch
+                    android:id="@+id/collect_route"
+                    style="@style/CollectGroup"
+                    android:text="@string/collect_route" />
+            </LinearLayout>
+
+            <LinearLayout style="@style/Card">
+
+                <TextView
+                    style="@style/Heading"
+                    android:text="@string/data_title" />
+
+                <TextView
+                    style="@style/Hint"
+                    android:text="@string/data_hint" />
+            </LinearLayout>
+
+            <LinearLayout style="@style/Card">
+
+                <TextView
+                    style="@style/Heading"
+                    android:text="@string/updates_title" />
+
+                <TextView
+                    android:id="@+id/version"
+                    style="@style/Hint" />
+
+                <TextView
+                    style="@style/Hint"
+                    android:text="@string/updates_hint" />
+
+                <Button
+                    android:id="@+id/updates"
+                    style="@style/Button.Outlined"
+                    android:text="@string/updates_open" />
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+
+    <include layout="@layout/tab_bar" />
+</LinearLayout>

@@ -103,9 +103,7 @@
     <string name="steps_on">Comptés, même quand le téléphone est ailleurs.</string>
 
     <!-- The phone's own route on a map (MapActivity). -->
-    <string name="map_open">Afficher le trajet sur une carte</string>
     <string name="map_title">Trajet</string>
-    <string name="map_back">Retour</string>
     <string name="map_day">24 heures</string>
     <string name="map_week">7 jours</string>
     <string name="map_none">Aucun trajet gardé sur ce téléphone pour cette période. Laissez Trajet activé sous Quelles données voulez-vous collecter ? et autorisez la localisation tout le temps.</string>
@@ -154,4 +152,8 @@
         <item quantity="one">%d fois</item>
         <item quantity="other">%d fois</item>
     </plurals>
+    <!-- The tabs of the bar at the bottom. -->
+    <string name="tab_today">Aujourd\'hui</string>
+    <string name="tab_route">Trajet</string>
+    <string name="tab_settings">Réglages</string>
 </resources>

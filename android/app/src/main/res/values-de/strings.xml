@@ -103,9 +103,7 @@
     <string name="steps_on">Werden gezählt, auch wenn das Handy unterwegs ist.</string>
 
     <!-- The phone's own route on a map (MapActivity). -->
-    <string name="map_open">Verlauf auf der Karte zeigen</string>
     <string name="map_title">Standortverlauf</string>
-    <string name="map_back">Zurück</string>
     <string name="map_day">24 Stunden</string>
     <string name="map_week">7 Tage</string>
     <string name="map_none">Für diese Zeit hat dieses Handy keinen Verlauf. Lass Standortverlauf unter Welche Daten möchtest du sammeln? an und erlaube den Standort immer.</string>
@@ -154,4 +152,8 @@
         <item quantity="one">einmal</item>
         <item quantity="other">%d-mal</item>
     </plurals>
+    <!-- The tabs of the bar at the bottom. -->
+    <string name="tab_today">Heute</string>
+    <string name="tab_route">Verlauf</string>
+    <string name="tab_settings">Einstellungen</string>
 </resources>
