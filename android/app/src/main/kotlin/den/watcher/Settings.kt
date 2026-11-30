@@ -180,6 +180,22 @@ class Settings(context: Context) {
         get() = prefs.getBoolean(ACTIVE_TRACKING, false)
         set(value) = prefs.edit().putBoolean(ACTIVE_TRACKING, value).apply()
 
+    /**
+     * For how many minutes active tracking runs once switched on, as the
+     * user picked it; 0, the default, for no limit.
+     */
+    var activeTrackingMinutes: Int
+        get() = prefs.getInt(ACTIVE_TRACKING_MINUTES, 0)
+        set(value) = prefs.edit().putInt(ACTIVE_TRACKING_MINUTES, value).apply()
+
+    /**
+     * When active tracking switches itself off, in Unix milliseconds; 0 while
+     * it runs until the user switches it off.
+     */
+    var activeTrackingUntil: Long
+        get() = prefs.getLong(ACTIVE_TRACKING_UNTIL, 0)
+        set(value) = prefs.edit().putLong(ACTIVE_TRACKING_UNTIL, value).apply()
+
     /** When the newest scan of the networks nearby that was kept was made, in Unix seconds. */
     var lastScan: Long
         get() = prefs.getLong(LAST_SCAN, 0)
@@ -296,6 +312,8 @@ class Settings(context: Context) {
         const val COLLECT_SYSTEM = "collectSystem"
         const val SAVE_BATTERY = "saveBattery"
         const val ACTIVE_TRACKING = "activeTracking"
+        const val ACTIVE_TRACKING_MINUTES = "activeTrackingMinutes"
+        const val ACTIVE_TRACKING_UNTIL = "activeTrackingUntil"
         const val COLLECT_BATTERY = "collectBattery"
         const val COLLECT_MEMORY = "collectMemory"
         const val COLLECT_STORAGE = "collectStorage"

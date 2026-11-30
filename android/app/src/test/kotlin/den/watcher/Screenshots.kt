@@ -89,6 +89,16 @@ class Screenshots {
     }
 
     @Test
+    fun activeTrackingLimited() = shot("18-active-tracking-limited") {
+        hubAddress = "192.168.1.20:9393"
+        recording = true
+        lastPush = LAST_PUSH
+        activeTracking = true
+        activeTrackingMinutes = 30
+        activeTrackingUntil = System.currentTimeMillis() + 30 * 60_000L
+    }
+
+    @Test
     fun dataChoice() = shot("10-data-choice") {
         hubAddress = "192.168.1.20:9393"
         recording = true
