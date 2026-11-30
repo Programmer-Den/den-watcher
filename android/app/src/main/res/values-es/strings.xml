@@ -33,8 +33,15 @@
     <string name="save_battery">Ahorrar batería</string>
     <string name="save_battery_hint">Pausa los escaneos de Wi-Fi y las peticiones de posición propios de la app y, con la pantalla apagada, lee cada 5 minutos en lugar de cada minuto. El bloqueo del hub nunca lo impide, así que siempre puedes activarlo. El hub tiene entonces menos puntos, menos redes Wi-Fi y una ruta más aproximada de ese tiempo.</string>
     <string name="save_battery_auto">Activado solo ahora, porque el ahorro de batería de Android está activado.</string>
-    <string name="active_tracking">Seguimiento activo</string>
-    <string name="active_tracking_hint">Desactivado hasta que lo actives. La app pide entonces una posición GPS y busca las redes Wi-Fi cercanas aproximadamente cada minuto, también cuando el teléfono está quieto, para una ruta más precisa. Gasta bastante más batería. Ahorrar batería y el ahorro de batería de Android lo pausan. Necesita la ubicación permitida todo el tiempo. Elige abajo cuánto tiempo dura: después se desactiva solo, o con Sin límite dura hasta que lo desactives.</string>
+    <!-- How the phone tracks where it is, on the Route tab. -->
+    <string name="tracking_title">Seguimiento de ubicación</string>
+    <string name="tracking_off">Apagado</string>
+    <string name="tracking_normal">Normal</string>
+    <string name="tracking_active">Activo</string>
+    <string name="tracking_off_hint">No guarda posiciones ni escaneos Wi-Fi y no pide ninguno a Android; lo que ya guardó se queda.</string>
+    <string name="tracking_normal_hint">Cada 5 minutos una posición a partir de las redes móviles y Wi-Fi y un escaneo de las Wi-Fi cercanas, cada 20 minutos mientras el teléfono está quieto. Gasta poca batería.</string>
+    <string name="tracking_active_hint">Más o menos cada minuto una posición GPS y un escaneo Wi-Fi, también con el teléfono quieto, para una ruta más precisa. Gasta bastante más batería y necesita la ubicación permitida todo el tiempo. Elige cuánto dura; después vuelve a Normal.</string>
+    <string name="tracking_locked">El hub bloquea Apagado como los datos que se recopilan: no se puede elegir ni dejar hasta que el hub permita un cambio.</string>
     <string name="active_tracking_paused">En pausa ahora, porque la app ahorra batería.</string>
     <string name="active_for_15">15 min</string>
     <string name="active_for_30">30 min</string>
@@ -42,9 +49,6 @@
     <string name="active_for_120">2 h</string>
     <string name="active_for_none">Sin límite</string>
     <string name="active_tracking_until">Se desactiva solo a las %1$s.</string>
-    <string name="no_tracking">Sin seguimiento</string>
-    <string name="no_tracking_hint">Desactivado hasta que lo actives. La app no guarda entonces posiciones ni escaneos Wi-Fi y no se los pide a Android, tampoco con el seguimiento activo; lo que guardó antes se queda. El bloqueo del hub se aplica igual que a los datos que se recogen.</string>
-    <string name="active_tracking_off">Desactivado ahora, porque Sin seguimiento está activado.</string>
     <string name="active_while_charging">Seguimiento activo al cargar</string>
     <string name="active_while_charging_hint">Activado hasta que lo desactives. Mientras el teléfono está enchufado, la app hace el seguimiento activo por sí sola, también con Seguimiento activo desactivado, ya que la batería no importa entonces.</string>
     <string name="active_charging_now">Activado ahora, porque el teléfono se está cargando.</string>
@@ -103,12 +107,10 @@
     <string name="steps_on">Se cuentan, también con el teléfono fuera de casa.</string>
 
     <!-- The phone's own route on a map (MapActivity). -->
-    <string name="map_open">Mostrar la ruta en un mapa</string>
     <string name="map_title">Ruta</string>
-    <string name="map_back">Atrás</string>
     <string name="map_day">24 horas</string>
     <string name="map_week">7 días</string>
-    <string name="map_none">Este teléfono no guardó ninguna ruta en este periodo. Deja Ruta activada en ¿Qué datos quieres recopilar? y permite la ubicación todo el tiempo.</string>
+    <string name="map_none">Este teléfono no guardó ninguna ruta en este periodo. En Ajustes, deja Ruta activada en ¿Qué datos quieres recopilar? y permite la ubicación todo el tiempo.</string>
     <string name="map_distance">%1$s km recorridos</string>
     <string name="map_description">La ruta en un mapa</string>
     <string name="map_zoom_in">Acercar</string>
@@ -154,4 +156,48 @@
         <item quantity="one">una vez</item>
         <item quantity="other">%d veces</item>
     </plurals>
+    <!-- What the phone did today, on the Today tab. -->
+    <string name="today_title">Hoy</string>
+    <string name="today_battery">Batería</string>
+    <string name="today_charging">Cargando</string>
+    <string name="today_screen">Tiempo de pantalla</string>
+    <plurals name="today_unlocks">
+        <item quantity="one">%d desbloqueo</item>
+        <item quantity="other">%d desbloqueos</item>
+    </plurals>
+    <string name="today_steps">Pasos</string>
+    <string name="today_route">Recorrido</string>
+    <plurals name="today_places">
+        <item quantity="one">%d lugar</item>
+        <item quantity="other">%d lugares</item>
+    </plurals>
+    <string name="today_mobile">Datos móviles</string>
+    <string name="today_wifi">Wi-Fi</string>
+    <string name="today_not_collected">No se recopila</string>
+    <string name="today_needs_usage">Necesita acceso a datos de uso</string>
+    <string name="today_needs_activity">Necesita Actividad física</string>
+    <string name="today_no_counter">Sin podómetro</string>
+    <!-- The hub's devices, on the Devices tab. -->
+    <plurals name="devices_answering">
+        <item quantity="one">%1$d de %2$d responde</item>
+        <item quantity="other">%1$d de %2$d responden</item>
+    </plurals>
+    <string name="devices_no_hub">Primero escanea el código del hub en Ajustes.</string>
+    <string name="devices_away">Los dispositivos solo se muestran en tu red de casa, donde responde el hub.</string>
+    <string name="devices_failed">El hub no responde. Lo intenta de nuevo en unos segundos.</string>
+    <string name="devices_asking">Preguntando al hub…</string>
+    <string name="devices_none">El hub aún no tiene dispositivos.</string>
+    <string name="devices_no_answer">Sin respuesta</string>
+    <string name="devices_not_in_use">Sin uso</string>
+    <string name="devices_memory">Memoria %1$d %%</string>
+    <string name="devices_battery">Batería %1$d %%</string>
+    <plurals name="devices_alerts">
+        <item quantity="one">%d alerta</item>
+        <item quantity="other">%d alertas</item>
+    </plurals>
+    <!-- The tabs of the bar at the bottom. -->
+    <string name="tab_today">Hoy</string>
+    <string name="tab_devices">Dispositivos</string>
+    <string name="tab_route">Ruta</string>
+    <string name="tab_settings">Ajustes</string>
 </resources>

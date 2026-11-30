@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The hub's address and the scan of its code: on Today until the hub took a push, and in Settings. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/address_card"
+    style="@style/Card">
+
+    <TextView
+        style="@style/Heading"
+        android:text="@string/address_title" />
+
+    <TextView
+        android:id="@+id/address"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:drawablePadding="8dp"
+        android:drawableTint="@color/primary"
+        android:gravity="center_vertical"
+        android:textColor="@color/on_surface"
+        android:textIsSelectable="true"
+        android:textSize="20sp" />
+
+    <TextView
+        android:id="@+id/address_hint"
+        style="@style/Hint" />
+
+    <Button
+        android:id="@+id/scan"
+        style="@style/Button.Outlined"
+        android:text="@string/scan" />
+</LinearLayout>

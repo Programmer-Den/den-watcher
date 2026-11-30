@@ -18,17 +18,19 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * The phone's own location route on a map, as the hub's page shows it, from
- * what the phone kept for it: over the last day or week, how far it went,
- * the places it stayed at, and for a tapped point the Wi-Fi networks the
- * phone scanned there. It works anywhere, also without the hub; only the
- * map's tiles come from OpenStreetMap. The points and scans are read off the
+ * The Route tab: how the phone tracks where it is (TrackingCard), and its
+ * own location route on a map, as the hub's page shows it, from what the
+ * phone kept for it: over the last day or week, how far it went, the
+ * places it stayed at, and for a tapped point the Wi-Fi networks the phone
+ * scanned there. It works anywhere, also without the hub; only the map's
+ * tiles come from OpenStreetMap. The points and scans are read off the
  * main thread, on one thread of its own with one connection to the
  * database, and every minute while the map is shown it looks whether the
  * recorder kept new points.
  */
 class MapActivity : Activity() {
     private lateinit var map: RouteMapView
+    private lateinit var tracking: TrackingCard
     private var days = 1
     private var points: List<RoutePoint> = emptyList()
 
@@ -70,6 +72,7 @@ class MapActivity : Activity() {
         days = savedInstanceState?.getInt(DAYS, 1) ?: 1
         selectedTime = savedInstanceState?.getLong(SELECTED, -1)?.takeIf { it >= 0 }
         map = findViewById(R.id.map)
+        tracking = TrackingCard(this)
         map.onSelect = { i ->
             val time = points.getOrNull(i)?.time
             selectedTime = if (time == selectedTime) null else time
@@ -87,7 +90,6 @@ class MapActivity : Activity() {
             enable(zoomWhole, map.zoomed)
         }
         map.onZoom?.invoke()
-        findViewById<View>(R.id.back).setOnClickListener { finish() }
         findViewById<Button>(R.id.range_day).setOnClickListener { setDays(1) }
         findViewById<Button>(R.id.range_week).setOnClickListener { setDays(7) }
         findViewById<Button>(R.id.previous).setOnClickListener { step(-1) }
@@ -110,6 +112,7 @@ class MapActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        Tabs.show(this)
         resumed = true
         load()
     }
@@ -152,6 +155,8 @@ class MapActivity : Activity() {
      */
     private fun load() {
         main.removeCallbacks(reload)
+        // When active tracking ends or charging starts, at the same pace as the points.
+        tracking.show()
         val number = ++loads
         val since = System.currentTimeMillis() - days * DAY_MILLIS
         val shown = points

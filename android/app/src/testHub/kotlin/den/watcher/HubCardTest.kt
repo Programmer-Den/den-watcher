@@ -26,10 +26,22 @@ class HubCardTest {
     }
 
     @Test
+    fun theHubTabComesFirstInTheBar() {
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        try {
+            val bar = controller.get().findViewById<LinearLayout>(R.id.tab_bar)
+            assertEquals(R.id.tab_hub, bar.getChildAt(0).id)
+            assertEquals(View.VISIBLE, bar.getChildAt(0).visibility)
+        } finally {
+            controller.pause().stop().destroy()
+        }
+    }
+
+    @Test
     fun tellsWhetherRootAddsDataOnceKnown() {
         for ((granted, text) in listOf(null to null, true to "With root:", false to "Without root:")) {
             Root.granted = granted
-            val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+            val controller = Robolectric.buildActivity(HubActivity::class.java).setup()
             try {
                 val root = controller.get().findViewById<TextView>(R.id.hub_root)
                 if (text == null) {
@@ -45,16 +57,16 @@ class HubCardTest {
     }
 
     @Test
-    fun theCardComesFirstAndTheRecordingSendsToTheHubNextToIt() {
+    fun theHubTabShowsTheCardAndTheRecordingSendsToTheHubNextToIt() {
         val app = RuntimeEnvironment.getApplication()
         HubState(app).running = true
         LanAddress.lookup = { "192.168.1.20" }
-        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val controller = Robolectric.buildActivity(HubActivity::class.java).setup()
         try {
             val activity = controller.get()
             shadowOf(android.os.Looper.getMainLooper()).idle()
             val content = activity.findViewById<LinearLayout>(R.id.content)
-            assertEquals(R.id.hub_card, content.getChildAt(2).id)
+            assertEquals(R.id.hub_card, content.getChildAt(1).id)
             assertEquals(HubConfig.LOCAL_ADDRESS, Settings(activity).hubAddress)
             assertEquals(
                 "The hub is running at 192.168.1.20:9393.",
@@ -71,7 +83,7 @@ class HubCardTest {
     @Test
     fun switchingTheHubOffStopsIt() {
         val app = RuntimeEnvironment.getApplication()
-        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val controller = Robolectric.buildActivity(HubActivity::class.java).setup()
         try {
             val activity = controller.get()
             activity.findViewById<Switch>(R.id.hub_run).isChecked = false
@@ -89,7 +101,7 @@ class HubCardTest {
     fun aFailureIsShown() {
         val app = RuntimeEnvironment.getApplication()
         HubState(app).failure = "listen tcp :9393: bind: address already in use"
-        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val controller = Robolectric.buildActivity(HubActivity::class.java).setup()
         try {
             val activity = controller.get()
             shadowOf(android.os.Looper.getMainLooper()).idle()
@@ -104,7 +116,7 @@ class HubCardTest {
     fun anotherScannedHubIsKept() {
         val app = RuntimeEnvironment.getApplication()
         Settings(app).hubAddress = "192.168.1.30:9393"
-        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val controller = Robolectric.buildActivity(HubActivity::class.java).setup()
         try {
             val activity = controller.get()
             shadowOf(android.os.Looper.getMainLooper()).idle()
@@ -128,7 +140,7 @@ class HubCardTest {
             hubKey = "00ff"
             usualNetworks = setOf("192.168.1.0/24 via 192.168.1.1")
         }
-        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val controller = Robolectric.buildActivity(HubActivity::class.java).setup()
         try {
             val activity = controller.get()
             shadowOf(android.os.Looper.getMainLooper()).idle()
@@ -154,7 +166,7 @@ class HubCardTest {
             hubAddress = "192.168.1.30:9393"
             paired = true
         }
-        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val controller = Robolectric.buildActivity(HubActivity::class.java).setup()
         try {
             val activity = controller.get()
             shadowOf(android.os.Looper.getMainLooper()).idle()

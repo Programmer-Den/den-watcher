@@ -21,4 +21,8 @@
     <color name="on_warning">#6D4100</color>
     <!-- The map's background where no tile loaded. -->
     <color name="map_background">#F3DDD2</color>
+    <!-- The bottom bar and the pill behind its open tab. -->
+    <color name="tab_bar">#FCEAE1</color>
+    <color name="tab_picked">#FFDBC8</color>
+    <color name="on_tab_picked">#2B160A</color>
 </resources>

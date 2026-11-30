@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Behind the icon of the tab that is open, as Android's own navigation bars. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="@color/tab_picked" />
+    <corners android:radius="16dp" />
+</shape>

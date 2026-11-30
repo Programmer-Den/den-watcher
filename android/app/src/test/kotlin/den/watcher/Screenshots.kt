@@ -34,10 +34,15 @@ class Screenshots {
     fun firstStart() = shot("1-first-start") {}
 
     @Test
-    fun recording() = shot("2-recording") {
+    fun recording() = shot(
+        "2-recording",
+        permissions = arrayOf(Manifest.permission.ACTIVITY_RECOGNITION),
+        fill = ::keepRoute,
+    ) {
         hubAddress = "192.168.1.20:9393"
         recording = true
         lastPush = LAST_PUSH
+        stepCount = StepCount(java.time.LocalDate.now().toEpochDay(), 6_412, 90_000)
     }
 
     @Test
@@ -65,14 +70,14 @@ class Screenshots {
     }
 
     @Test
-    fun nearby() = shot("9-nearby", permissions = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)) {
+    fun nearby() = shot("9-nearby", screen = SettingsActivity::class.java, permissions = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)) {
         hubAddress = "192.168.1.20:9393"
         recording = true
         lastPush = LAST_PUSH
     }
 
     @Test
-    fun activeTracking() = shot("16-active-tracking") {
+    fun activeTracking() = shot("16-active-tracking", screen = MapActivity::class.java, fill = ::keepRoute) {
         hubAddress = "192.168.1.20:9393"
         recording = true
         lastPush = LAST_PUSH
@@ -80,7 +85,7 @@ class Screenshots {
     }
 
     @Test
-    fun activeTrackingPaused() = shot("17-active-tracking-paused") {
+    fun activeTrackingPaused() = shot("17-active-tracking-paused", screen = MapActivity::class.java, fill = ::keepRoute) {
         hubAddress = "192.168.1.20:9393"
         recording = true
         lastPush = LAST_PUSH
@@ -89,7 +94,7 @@ class Screenshots {
     }
 
     @Test
-    fun activeTrackingLimited() = shot("18-active-tracking-limited") {
+    fun activeTrackingLimited() = shot("18-active-tracking-limited", screen = MapActivity::class.java, fill = ::keepRoute) {
         hubAddress = "192.168.1.20:9393"
         recording = true
         lastPush = LAST_PUSH
@@ -99,7 +104,7 @@ class Screenshots {
     }
 
     @Test
-    fun noTracking() = shot("19-no-tracking") {
+    fun noTracking() = shot("19-no-tracking", screen = MapActivity::class.java, fill = ::keepRoute) {
         hubAddress = "192.168.1.20:9393"
         recording = true
         lastPush = LAST_PUSH
@@ -108,7 +113,7 @@ class Screenshots {
     }
 
     @Test
-    fun dataChoice() = shot("10-data-choice") {
+    fun dataChoice() = shot("10-data-choice", screen = SettingsActivity::class.java) {
         hubAddress = "192.168.1.20:9393"
         recording = true
         lastPush = LAST_PUSH
@@ -116,7 +121,28 @@ class Screenshots {
     }
 
     @Test
-    fun appUsage() = shot("11-app-usage", usageAccess = true) {
+    fun appUsage() = shot("11-app-usage", usageAccess = true, screen = SettingsActivity::class.java) {
+        hubAddress = "192.168.1.20:9393"
+        recording = true
+        lastPush = LAST_PUSH
+    }
+
+    @Test
+    fun settings() = shot("20-settings", screen = SettingsActivity::class.java) {
+        hubAddress = "192.168.1.20:9393"
+        recording = true
+        lastPush = LAST_PUSH
+    }
+
+    @Test
+    fun devices() = shot("21-devices", screen = DevicesActivity::class.java, home = true) {
+        hubAddress = "192.168.1.20:9393"
+        recording = true
+        lastPush = LAST_PUSH
+    }
+
+    @Test
+    fun devicesAway() = shot("22-devices-away", screen = DevicesActivity::class.java) {
         hubAddress = "192.168.1.20:9393"
         recording = true
         lastPush = LAST_PUSH
@@ -130,7 +156,7 @@ class Screenshots {
     }
 
     @Test
-    fun locked() = shot("6-locked") {
+    fun locked() = shot("6-locked", screen = SettingsActivity::class.java) {
         hubAddress = "192.168.1.20:9393"
         recording = true
         lastPush = LAST_PUSH
@@ -138,7 +164,7 @@ class Screenshots {
     }
 
     @Test
-    fun released() = shot("7-released") {
+    fun released() = shot("7-released", screen = SettingsActivity::class.java) {
         hubAddress = "192.168.1.20:9393"
         recording = true
         lastPush = LAST_PUSH
@@ -221,8 +247,8 @@ class Screenshots {
     /**
      * Saves the screen with settings as set and the permissions granted, and
      * usage access when usageAccess is set, as <name>-light.png and
-     * <name>-dark.png: the main screen, or another with what fill keeps in
-     * the Store, after tap.
+     * <name>-dark.png: Today, or another tab with what fill keeps in the
+     * Store, after tap, with the bar at the bottom.
      */
     private fun shot(
         name: String,
@@ -232,9 +258,13 @@ class Screenshots {
         screen: Class<out Activity> = MainActivity::class.java,
         fill: (Store) -> Unit = {},
         tap: (Activity) -> Unit = {},
+        home: Boolean = false,
         set: Settings.() -> Unit,
     ) {
         folder.mkdirs()
+        // On the home network the hub answers with a few devices; elsewhere it is not asked.
+        Fleet.atHome = { home }
+        Fleet.reader = { FLEET }
         for (mode in listOf("light", "dark")) {
             val qualifiers = listOfNotNull(language, if (mode == "dark") "night" else "notnight")
             RuntimeEnvironment.setQualifiers("+" + qualifiers.joinToString("-"))
@@ -257,6 +287,14 @@ class Screenshots {
                 // The map reads its points on its own thread.
                 waitFor { activity.findViewById<View>(R.id.route_group).visibility == View.VISIBLE }
             }
+            if (activity is DevicesActivity && home) {
+                // The devices are read on the tab's own thread.
+                waitFor { activity.asked }
+            }
+            if (activity is MainActivity && Settings(app).recording) {
+                // The Today card reads its figures on its own thread.
+                waitFor { activity.todayLoaded }
+            }
             tap(activity)
             if (activity is MapActivity && activity.findViewById<View>(R.id.point_group).visibility == View.VISIBLE) {
                 // And the picked point's networks.
@@ -269,9 +307,16 @@ class Screenshots {
                 View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
             )
-            val height = maxOf(content.measuredHeight, metrics.heightPixels)
+            // The bar at the bottom, below the whole screen or at the bottom of a short one.
+            val bar = activity.findViewById<View>(R.id.tab_bar)
+            bar.measure(
+                View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+            )
+            bar.layout(0, 0, width, bar.measuredHeight)
+            val height = maxOf(content.measuredHeight + bar.measuredHeight, metrics.heightPixels)
             content.layout(0, 0, width, content.measuredHeight)
-            if (screen != MainActivity::class.java) {
+            if (screen == MapActivity::class.java) {
                 // A first draw asks for the map's tiles, which come in on the main thread.
                 content.draw(Canvas(Bitmap.createBitmap(width, content.measuredHeight, Bitmap.Config.ARGB_8888)))
                 repeat(TILE_WAIT_SECONDS) {
@@ -283,6 +328,10 @@ class Screenshots {
             val canvas = Canvas(bitmap)
             canvas.drawColor(activity.getColor(R.color.surface))
             content.draw(canvas)
+            canvas.save()
+            canvas.translate(0f, (height - bar.measuredHeight).toFloat())
+            bar.draw(canvas)
+            canvas.restore()
             File(folder, "$name-$mode.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
             // Closes a map's thread and database before the next one fills it.
             controller.pause().stop().destroy()
@@ -290,6 +339,16 @@ class Screenshots {
     }
 
     private companion object {
+        /** The hub's devices on the Devices tab. */
+        val FLEET = listOf(
+            FleetDevice("hub", "Host Hub", "server", true, 0, 12.0, 41.0, 48.0, null),
+            FleetDevice("pc", "Desktop PC", "pc", true, 0, 4.0, 38.0, 52.0, null),
+            FleetDevice("router", "Router", "server", true, 0, 8.0, 27.0, 61.0, null),
+            FleetDevice("tablet", "Tablet", "phone", false, 0, null, null, null, null),
+            FleetDevice("phone", "Phone", "phone", true, 0, null, 64.0, 31.0, 71.0),
+            FleetDevice("garage", "Garage Pi", "server", false, 1, null, null, null, null),
+        )
+
         /** A fixed time for the last push, so the screenshots stay the same. */
         const val LAST_PUSH = 1_793_000_000L
 

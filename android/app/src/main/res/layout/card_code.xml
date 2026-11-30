@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The pairing code to enter on the hub: on Today until the hub took a push, and in Settings. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/code_card"
+    style="@style/Card">
+
+    <TextView
+        style="@style/Heading"
+        android:text="@string/code_title" />
+
+    <TextView
+        android:id="@+id/code"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:fontFamily="monospace"
+        android:letterSpacing="0.1"
+        android:textColor="@color/primary"
+        android:textIsSelectable="true"
+        android:textSize="34sp"
+        android:textStyle="bold" />
+
+    <TextView
+        style="@style/Hint"
+        android:text="@string/code_hint" />
+</LinearLayout>

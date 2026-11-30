@@ -1,475 +1,203 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- Today: how recording goes, and until the hub took a push, how to pair with it. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:fitsSystemWindows="true">
+    android:fitsSystemWindows="true"
+    android:orientation="vertical">
 
-    <LinearLayout
-        android:id="@+id/content"
+    <ScrollView
+        android:id="@+id/scroll"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:paddingStart="16dp"
-        android:paddingTop="20dp"
-        android:paddingEnd="16dp"
-        android:paddingBottom="24dp">
+        android:layout_height="0dp"
+        android:layout_weight="1">
 
         <LinearLayout
+            android:id="@+id/content"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingStart="4dp"
-            android:paddingEnd="4dp">
-
-            <ImageView
-                android:layout_width="36dp"
-                android:layout_height="36dp"
-                android:importantForAccessibility="no"
-                android:src="@drawable/mascot" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="12dp"
-                android:fontFamily="sans-serif-medium"
-                android:text="@string/app_name"
-                android:textColor="@color/on_surface"
-                android:textSize="24sp" />
-        </LinearLayout>
-
-        <TextView
-            style="@style/Hint"
-            android:layout_marginBottom="4dp"
-            android:paddingStart="4dp"
-            android:paddingEnd="4dp"
-            android:text="@string/intro" />
-
-        <LinearLayout
-            android:id="@+id/network_group"
-            style="@style/Card"
-            android:background="@drawable/card_warning">
-
-            <TextView
-                style="@style/Heading"
-                android:text="@string/network_title"
-                android:textColor="@color/on_warning" />
-
-            <TextView
-                android:id="@+id/network"
-                style="@style/Hint"
-                android:textColor="@color/on_warning" />
-
-            <Button
-                android:id="@+id/network_usual"
-                style="@style/Button.Outlined"
-                android:text="@string/network_usual"
-                android:textColor="@color/on_warning" />
-        </LinearLayout>
-
-        <LinearLayout style="@style/Card">
-
-            <TextView
-                style="@style/Heading"
-                android:text="@string/status_title" />
+            android:orientation="vertical"
+            android:paddingStart="16dp"
+            android:paddingTop="20dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="24dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
                 android:gravity="center_vertical"
-                android:orientation="horizontal">
+                android:orientation="horizontal"
+                android:paddingStart="4dp"
+                android:paddingEnd="4dp">
 
-                <View
-                    android:id="@+id/dot"
-                    android:layout_width="12dp"
-                    android:layout_height="12dp"
-                    android:background="@drawable/dot" />
+                <ImageView
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/mascot" />
 
                 <TextView
-                    android:id="@+id/state"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="10dp"
+                    android:layout_marginStart="12dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:text="@string/app_name"
                     android:textColor="@color/on_surface"
-                    android:textSize="20sp" />
+                    android:textSize="24sp" />
             </LinearLayout>
 
             <TextView
-                android:id="@+id/status"
-                style="@style/Hint" />
-
-            <TextView
-                android:id="@+id/problem"
                 style="@style/Hint"
-                android:layout_marginTop="8dp" />
+                android:layout_marginBottom="4dp"
+                android:paddingStart="4dp"
+                android:paddingEnd="4dp"
+                android:text="@string/intro" />
 
-            <Button
-                android:id="@+id/toggle"
-                style="@style/Button.Filled" />
-
-            <Button
-                android:id="@+id/open_hub"
-                style="@style/Button.Text"
-                android:text="@string/open_hub" />
-
-            <Button
-                android:id="@+id/open_map"
-                style="@style/Button.Text"
-                android:layout_marginTop="0dp"
-                android:drawableEnd="@drawable/ic_map"
-                android:text="@string/map_open" />
-        </LinearLayout>
-
-        <LinearLayout style="@style/Card">
-
-            <TextView
-                style="@style/Heading"
-                android:text="@string/code_title" />
-
-            <TextView
-                android:id="@+id/code"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:fontFamily="monospace"
-                android:letterSpacing="0.1"
-                android:textColor="@color/primary"
-                android:textIsSelectable="true"
-                android:textSize="34sp"
-                android:textStyle="bold" />
-
-            <TextView
-                style="@style/Hint"
-                android:text="@string/code_hint" />
-        </LinearLayout>
-
-        <LinearLayout style="@style/Card">
-
-            <TextView
-                style="@style/Heading"
-                android:text="@string/address_title" />
-
-            <TextView
-                android:id="@+id/address"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:drawablePadding="8dp"
-                android:drawableTint="@color/primary"
-                android:gravity="center_vertical"
-                android:textColor="@color/on_surface"
-                android:textIsSelectable="true"
-                android:textSize="20sp" />
-
-            <TextView
-                android:id="@+id/address_hint"
-                style="@style/Hint" />
-
-            <Button
-                android:id="@+id/scan"
-                style="@style/Button.Outlined"
-                android:text="@string/scan" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/battery_group"
-            style="@style/Card">
-
-            <TextView
-                style="@style/Heading"
-                android:text="@string/battery_title" />
-
-            <TextView
-                style="@style/Hint"
-                android:text="@string/battery_hint" />
-
-            <Button
-                android:id="@+id/battery"
-                style="@style/Button.Outlined"
-                android:text="@string/battery" />
-
-            <Switch
-                android:id="@+id/save_battery"
-                style="@style/CollectGroup"
-                android:text="@string/save_battery" />
-
-            <TextView
-                style="@style/Hint"
-                android:text="@string/save_battery_hint" />
-
-            <TextView
-                android:id="@+id/save_battery_state"
-                style="@style/Hint"
-                android:text="@string/save_battery_auto"
-                android:visibility="gone" />
-
-            <Switch
-                android:id="@+id/no_tracking"
-                style="@style/CollectGroup"
-                android:text="@string/no_tracking" />
-
-            <TextView
-                style="@style/Hint"
-                android:text="@string/no_tracking_hint" />
-
-            <Switch
-                android:id="@+id/active_tracking"
-                style="@style/CollectGroup"
-                android:text="@string/active_tracking" />
-
-            <TextView
-                style="@style/Hint"
-                android:text="@string/active_tracking_hint" />
-
-            <!-- How long active tracking runs, picked as on the map's ranges: filled while picked, set by MainActivity. -->
             <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:orientation="horizontal">
+                android:id="@+id/network_group"
+                style="@style/Card"
+                android:background="@drawable/card_warning">
+
+                <TextView
+                    style="@style/Heading"
+                    android:text="@string/network_title"
+                    android:textColor="@color/on_warning" />
+
+                <TextView
+                    android:id="@+id/network"
+                    style="@style/Hint"
+                    android:textColor="@color/on_warning" />
 
                 <Button
-                    android:id="@+id/active_for_15"
-                    style="@style/Button.Limit"
-                    android:text="@string/active_for_15" />
-
-                <Button
-                    android:id="@+id/active_for_30"
-                    style="@style/Button.Limit"
-                    android:layout_marginStart="6dp"
-                    android:text="@string/active_for_30" />
-
-                <Button
-                    android:id="@+id/active_for_60"
-                    style="@style/Button.Limit"
-                    android:layout_marginStart="6dp"
-                    android:text="@string/active_for_60" />
-
-                <Button
-                    android:id="@+id/active_for_120"
-                    style="@style/Button.Limit"
-                    android:layout_marginStart="6dp"
-                    android:text="@string/active_for_120" />
-
-                <Button
-                    android:id="@+id/active_for_none"
-                    style="@style/Button.Limit"
-                    android:layout_marginStart="6dp"
-                    android:text="@string/active_for_none" />
+                    android:id="@+id/network_usual"
+                    style="@style/Button.Outlined"
+                    android:text="@string/network_usual"
+                    android:textColor="@color/on_warning" />
             </LinearLayout>
 
-            <TextView
-                android:id="@+id/active_tracking_until"
-                style="@style/Hint"
-                android:visibility="gone" />
+            <LinearLayout style="@style/Card">
 
-            <TextView
-                android:id="@+id/active_tracking_state"
-                style="@style/Hint"
-                android:text="@string/active_tracking_paused"
-                android:visibility="gone" />
+                <TextView
+                    style="@style/Heading"
+                    android:text="@string/status_title" />
 
-            <Switch
-                android:id="@+id/active_while_charging"
-                style="@style/CollectGroup"
-                android:text="@string/active_while_charging" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
 
-            <TextView
-                style="@style/Hint"
-                android:text="@string/active_while_charging_hint" />
+                    <View
+                        android:id="@+id/dot"
+                        android:layout_width="12dp"
+                        android:layout_height="12dp"
+                        android:background="@drawable/dot" />
 
-            <TextView
-                android:id="@+id/active_charging_now"
-                style="@style/Hint"
-                android:text="@string/active_charging_now"
-                android:visibility="gone" />
+                    <TextView
+                        android:id="@+id/state"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="10dp"
+                        android:textColor="@color/on_surface"
+                        android:textSize="20sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/status"
+                    style="@style/Hint" />
+
+                <TextView
+                    android:id="@+id/problem"
+                    style="@style/Hint"
+                    android:layout_marginTop="8dp" />
+
+                <Button
+                    android:id="@+id/toggle"
+                    style="@style/Button.Filled" />
+
+                <Button
+                    android:id="@+id/open_hub"
+                    style="@style/Button.Text"
+                    android:text="@string/open_hub" />
+            </LinearLayout>
+
+            <!-- What the phone did today, from what it reads itself, set by TodayCard while recording. -->
+            <LinearLayout
+                android:id="@+id/today_group"
+                style="@style/Card">
+
+                <TextView
+                    style="@style/Heading"
+                    android:text="@string/today_title" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:orientation="horizontal">
+
+                    <include
+                        android:id="@+id/today_battery"
+                        layout="@layout/today_tile" />
+
+                    <include
+                        android:id="@+id/today_screen"
+                        layout="@layout/today_tile"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="16dp"
+                        android:layout_weight="1" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:orientation="horizontal">
+
+                    <include
+                        android:id="@+id/today_steps"
+                        layout="@layout/today_tile" />
+
+                    <include
+                        android:id="@+id/today_route"
+                        layout="@layout/today_tile"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="16dp"
+                        android:layout_weight="1" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:orientation="horizontal">
+
+                    <include
+                        android:id="@+id/today_mobile"
+                        layout="@layout/today_tile" />
+
+                    <include
+                        android:id="@+id/today_wifi"
+                        layout="@layout/today_tile"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="16dp"
+                        android:layout_weight="1" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <include
+                android:id="@+id/code_card"
+                layout="@layout/card_code" />
+
+            <include
+                android:id="@+id/address_card"
+                layout="@layout/card_address" />
         </LinearLayout>
+    </ScrollView>
 
-        <LinearLayout style="@style/Card">
-
-            <TextView
-                style="@style/Heading"
-                android:text="@string/nearby_title" />
-
-            <TextView
-                android:id="@+id/nearby_state"
-                style="@style/Hint" />
-
-            <TextView
-                style="@style/Hint"
-                android:text="@string/nearby_hint" />
-
-            <Button
-                android:id="@+id/nearby"
-                style="@style/Button.Outlined" />
-        </LinearLayout>
-
-        <LinearLayout style="@style/Card">
-
-            <TextView
-                style="@style/Heading"
-                android:text="@string/apps_title" />
-
-            <TextView
-                android:id="@+id/apps_state"
-                style="@style/Hint" />
-
-            <TextView
-                style="@style/Hint"
-                android:text="@string/apps_hint" />
-
-            <Button
-                android:id="@+id/apps"
-                style="@style/Button.Outlined" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/steps_group"
-            style="@style/Card">
-
-            <TextView
-                style="@style/Heading"
-                android:text="@string/steps_title" />
-
-            <TextView
-                android:id="@+id/steps_state"
-                style="@style/Hint" />
-
-            <TextView
-                style="@style/Hint"
-                android:text="@string/steps_hint" />
-
-            <Button
-                android:id="@+id/steps"
-                style="@style/Button.Outlined" />
-        </LinearLayout>
-
-        <LinearLayout style="@style/Card">
-
-            <TextView
-                style="@style/Heading"
-                android:text="@string/bluetooth_title" />
-
-            <TextView
-                android:id="@+id/bluetooth_state"
-                style="@style/Hint" />
-
-            <TextView
-                style="@style/Hint"
-                android:text="@string/bluetooth_hint" />
-
-            <Button
-                android:id="@+id/bluetooth"
-                style="@style/Button.Outlined" />
-        </LinearLayout>
-
-        <LinearLayout style="@style/Card">
-
-            <TextView
-                style="@style/Heading"
-                android:text="@string/collect_title" />
-
-            <TextView
-                android:id="@+id/collect_hint"
-                style="@style/Hint"
-                android:text="@string/collect_hint" />
-
-            <Switch
-                android:id="@+id/collect_system"
-                style="@style/CollectGroup"
-                android:text="@string/collect_system" />
-
-            <Switch
-                android:id="@+id/collect_battery"
-                style="@style/CollectItem"
-                android:text="@string/collect_battery" />
-
-            <Switch
-                android:id="@+id/collect_memory"
-                style="@style/CollectItem"
-                android:text="@string/collect_memory" />
-
-            <Switch
-                android:id="@+id/collect_storage"
-                style="@style/CollectItem"
-                android:text="@string/collect_storage" />
-
-            <Switch
-                android:id="@+id/collect_thermal"
-                style="@style/CollectItem"
-                android:text="@string/collect_thermal" />
-
-            <Switch
-                android:id="@+id/collect_network"
-                style="@style/CollectGroup"
-                android:text="@string/collect_network" />
-
-            <Switch
-                android:id="@+id/collect_traffic"
-                style="@style/CollectItem"
-                android:text="@string/collect_traffic" />
-
-            <Switch
-                android:id="@+id/collect_nearby"
-                style="@style/CollectItem"
-                android:text="@string/collect_nearby" />
-
-            <Switch
-                android:id="@+id/collect_connected"
-                style="@style/CollectItem"
-                android:text="@string/collect_connected" />
-
-            <Switch
-                android:id="@+id/collect_apps"
-                style="@style/CollectGroup"
-                android:text="@string/collect_apps" />
-
-            <Switch
-                android:id="@+id/collect_bluetooth"
-                style="@style/CollectGroup"
-                android:text="@string/collect_bluetooth" />
-
-            <Switch
-                android:id="@+id/collect_steps"
-                style="@style/CollectGroup"
-                android:text="@string/collect_steps" />
-
-            <Switch
-                android:id="@+id/collect_route"
-                style="@style/CollectGroup"
-                android:text="@string/collect_route" />
-        </LinearLayout>
-
-        <LinearLayout style="@style/Card">
-
-            <TextView
-                style="@style/Heading"
-                android:text="@string/data_title" />
-
-            <TextView
-                style="@style/Hint"
-                android:text="@string/data_hint" />
-        </LinearLayout>
-
-        <LinearLayout style="@style/Card">
-
-            <TextView
-                style="@style/Heading"
-                android:text="@string/updates_title" />
-
-            <TextView
-                android:id="@+id/version"
-                style="@style/Hint" />
-
-            <TextView
-                style="@style/Hint"
-                android:text="@string/updates_hint" />
-
-            <Button
-                android:id="@+id/updates"
-                style="@style/Button.Outlined"
-                android:text="@string/updates_open" />
-        </LinearLayout>
-    </LinearLayout>
-</ScrollView>
+    <include layout="@layout/tab_bar" />
+</LinearLayout>

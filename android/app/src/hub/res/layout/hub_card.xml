@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The hub app's hub, at the top of the main screen (see Flavor). -->
+<!-- The hub app's hub, on its Hub tab (HubActivity). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/hub_card"
     style="@style/Card">
@@ -54,7 +54,7 @@
         style="@style/Hint"
         android:text="@string/hub_own_phone" />
 
-    <!-- Only while this device's recording sends to another hub, which was scanned (see Flavor). -->
+    <!-- Only while this device's recording sends to another hub, which was scanned (see HubActivity). -->
     <TextView
         android:id="@+id/hub_other_hub"
         style="@style/Hint"

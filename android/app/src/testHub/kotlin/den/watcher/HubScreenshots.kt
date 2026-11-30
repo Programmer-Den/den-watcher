@@ -15,7 +15,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 /**
- * Draws the hub app's main screen with its hub card, light and dark, into
+ * Draws the hub app's Hub tab with its hub card, light and dark, into
  * PNGs for a pull request, as Screenshots does for the phone app. Gradle runs
  * it only with -Pscreenshots=<folder>.
  */
@@ -54,7 +54,7 @@ class HubScreenshots {
     fun otherHub() = shot("hub-7-other-hub", otherHub = "192.168.1.30:9393") { running = true }
 
     /**
-     * Saves the main screen with the hub as set, as <name>-light.png and
+     * Saves the Hub tab with the hub as set, as <name>-light.png and
      * <name>-dark.png; with otherHub, this device's recording sends there.
      */
     private fun shot(
@@ -81,7 +81,7 @@ class HubScreenshots {
                         lastPush = LAST_PUSH
                     }
                 }
-                val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+                val controller = Robolectric.buildActivity(HubActivity::class.java).setup()
                 val activity = controller.get()
                 shadowOf(Looper.getMainLooper()).idle()
                 val content = activity.findViewById<View>(R.id.content)

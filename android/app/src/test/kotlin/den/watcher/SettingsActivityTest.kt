@@ -11,10 +11,10 @@ import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
-class MainActivityTest {
+class SettingsActivityTest {
     @Test
     fun namesTheAppsVersionInTheUpdatesCard() {
-        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val controller = Robolectric.buildActivity(SettingsActivity::class.java).setup()
         try {
             val activity = controller.get()
             val version = appVersion(activity)
