@@ -85,13 +85,15 @@ func (t *tray) ready() {
 	t.icon.addSeparator()
 	t.toggle = t.icon.addItem(t.text.pause)
 	t.stop = t.icon.addItem(t.text.stopAndExit)
-	t.refresh()
 	go t.watch()
 	go t.handleClicks()
 }
 
 // watch checks the service every few seconds, and after each menu action.
 func (t *tray) watch() {
+	// The first check runs here too, off the window's thread, which must
+	// stay free to answer Windows while the icon is added.
+	t.refresh()
 	ticker := time.NewTicker(checkEvery)
 	defer ticker.Stop()
 	for {

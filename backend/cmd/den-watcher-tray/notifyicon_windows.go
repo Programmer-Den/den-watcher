@@ -209,18 +209,24 @@ func (n *notifyIcon) windowProc(window, msg, wParam, lParam uintptr) uintptr {
 		n.picked(uint16(wParam))
 		return 0
 	case msg == n.taskbarCreated && msg != 0:
-		n.mu.Lock()
-		n.shown = false
-		n.updateLocked()
-		n.mu.Unlock()
+		// Shell_NotifyIcon can make Windows hand this thread other messages
+		// for the window while it waits, which may need mu, so it is called
+		// from another goroutine, or here without holding mu.
+		go func() {
+			n.mu.Lock()
+			defer n.mu.Unlock()
+			n.shown = false
+			n.updateLocked()
+		}()
 		return 0
 	case msg == wmEndSession && wParam != 0, msg == wmDestroy:
 		n.mu.Lock()
-		if n.shown {
-			_, _, _ = procShellNotifyIcon.Call(nimDelete, uintptr(unsafe.Pointer(&n.data)))
-			n.shown = false
-		}
+		shown, data := n.shown, n.data
+		n.shown = false
 		n.mu.Unlock()
+		if shown {
+			_, _, _ = procShellNotifyIcon.Call(nimDelete, uintptr(unsafe.Pointer(&data)))
+		}
 		if msg == wmDestroy {
 			_, _, _ = procPostQuitMessage.Call(0)
 		}
