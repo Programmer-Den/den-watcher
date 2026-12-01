@@ -19,11 +19,10 @@ A device started with `DATA_ONLY=true` serves no website, but its program still 
 | [modernc.org/sqlite](https://gitlab.com/cznic/sqlite) | BSD-3-Clause; SQLite itself is public domain | The history database, without cgo |
 | [modernc.org/libc](https://gitlab.com/cznic/libc), [mathutil](https://gitlab.com/cznic/mathutil), [memory](https://gitlab.com/cznic/memory) | BSD-3-Clause | Needed by modernc.org/sqlite |
 | [golang.org/x/sys](https://github.com/golang/sys) | BSD-3-Clause | System calls, the Windows service, registry and event log |
-| [fyne.io/systray](https://github.com/fyne-io/systray) | Apache-2.0 | The Windows tray icon |
 | [go-sysconf](https://github.com/tklauser/go-sysconf) (BSD-3-Clause), [numcpus](https://github.com/tklauser/numcpus) (Apache-2.0), [go-ole](https://github.com/go-ole/go-ole) (MIT), [wmi](https://github.com/yusufpapurcu/wmi) (MIT) | | Needed by gopsutil |
 | [go-humanize](https://github.com/dustin/go-humanize) (MIT), [google/uuid](https://github.com/google/uuid) (BSD-3-Clause), [bigfft](https://github.com/remyoudompheng/bigfft) (BSD-3-Clause), [go-isatty](https://github.com/mattn/go-isatty) (MIT), [go-strftime](https://github.com/ncruces/go-strftime) (MIT) | | Needed by modernc.org/sqlite |
 | [gosnmp](https://github.com/gosnmp/gosnmp) | BSD-2-Clause | Reading routers over SNMPv2c and SNMPv3 |
-| [godbus/dbus](https://github.com/godbus/dbus) | BSD-2-Clause | The Bluetooth add-on on Linux, which asks BlueZ over D-Bus; also needed by systray |
+| [godbus/dbus](https://github.com/godbus/dbus) | BSD-2-Clause | The Bluetooth and Wi-Fi add-ons on Linux, which ask BlueZ and NetworkManager over D-Bus |
 | [Angular](https://github.com/angular/angular) | MIT | The website |
 | [Angular Material and CDK](https://github.com/angular/components) | MIT | The website's components and theme |
 | [RxJS](https://github.com/reactivex/rxjs) | Apache-2.0 | Needed by Angular |

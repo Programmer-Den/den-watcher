@@ -50,7 +50,7 @@ func TestWritesTheLicensesOfEveryModuleTheProgramsUse(t *testing.T) {
 		"\nmodernc.org/sqlite v",
 		"\n--- LICENSE-SQLITE ---\n",
 		// Only in the Windows programs.
-		"\nfyne.io/systray v",
+		"\ngithub.com/go-ole/go-ole v",
 	} {
 		if !strings.Contains(text, heading) {
 			t.Errorf("the licenses have no %q", strings.TrimSpace(heading))

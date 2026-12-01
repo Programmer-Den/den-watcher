@@ -171,13 +171,13 @@ function Assert-NoChildAddOns {
 
 function Start-Tray {
     Start-Process $trayExe
-    Wait-Until { [Win32.Tray]::FindWindow('SystrayClass', '') -ne [IntPtr]::Zero } 'the tray icon started'
+    Wait-Until { [Win32.Tray]::FindWindow('DenWatcherTray', '') -ne [IntPtr]::Zero } 'the tray icon started'
 }
 
 # Clicks a menu entry of the tray icon. The entries are numbered in the order
 # the tray program adds them: 9 is Pause, Resume or Start, 10 is Stop and exit.
 function Invoke-TrayMenu([int] $Entry) {
-    $window = [Win32.Tray]::FindWindow('SystrayClass', '')
+    $window = [Win32.Tray]::FindWindow('DenWatcherTray', '')
     $null = [Win32.Tray]::PostMessage($window, 0x0111, [IntPtr]$Entry, [IntPtr]::Zero)
 }
 
