@@ -57,7 +57,7 @@ cd ../backend && go run ./cmd/tray-icons
 GOOS=windows go build -ldflags=-H=windowsgui ./cmd/den-watcher-tray
 ```
 
-`tray-icons` writes `den-watcher.ico` (the installer's icon) and `running.ico`, `stopped.ico` and `paused.ico`, the bear with a green, red or grey status dot, into `backend/cmd/den-watcher-tray/icons/`. They are not committed. It understands the circles, ellipses and paths (`M`, `L`, `H`, `V`, `A`) the mascot uses and stops with an error on anything else. The menu's words are in `backend/cmd/den-watcher-tray/tray.go`, in the same four languages as the website.
+`tray-icons` writes `den-watcher.ico` (the installer's icon) and `running.ico`, `stopped.ico` and `paused.ico`, the bear with a green, red or grey status dot, into `backend/cmd/den-watcher-tray/icons/`. They are not committed. It understands the circles, ellipses and paths (`M`, `L`, `H`, `V`, `A`) the mascot uses and stops with an error on anything else. The menu's words are in `backend/cmd/den-watcher-tray/tray.go`, in the same four languages as the website. The icon and its menu are drawn with the Windows API itself, in `notifyicon_windows.go`, without a library.
 
 The icons for a phone's home screen (`frontend/public/icon-192.png`, `icon-512.png`, `icon-maskable-512.png` with room around the bear for round and squircle masks, and `apple-touch-icon.png` for iOS) are drawn from `frontend/public/mascot.svg` and committed; draw them again when the bear or `$palette` changes. Their background, the bars' `theme-color` in `frontend/src/index.html`, the colors in `manifest.webmanifest` and `THEME_COLORS` in `frontend/src/app/theme/theme.ts` are the page's background (`--mat-sys-surface`) in light and dark mode.
 

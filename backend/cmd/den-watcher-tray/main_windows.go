@@ -11,7 +11,6 @@ import (
 	"sync"
 	"time"
 
-	"fyne.io/systray"
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 )
@@ -42,7 +41,9 @@ func main() {
 		check:  make(chan struct{}, 1),
 	}
 	t.addressOf.lookup = localAddress
-	systray.Run(t.ready, nil)
+	if err := t.icon.run(t.ready); err != nil {
+		showError(fmt.Sprintf("The tray icon could not be shown: %v", err))
+	}
 }
 
 type tray struct {
@@ -62,27 +63,28 @@ type tray struct {
 	// addressOf is only used by refresh, which runs one at a time.
 	addressOf cachedAddress
 
-	status, address, pairing, openHub, openPage, updates, toggle, stop *systray.MenuItem
+	icon                                                               notifyIcon
+	status, address, pairing, openHub, openPage, updates, toggle, stop *menuItem
 }
 
 // ready builds the menu. windows/check-installer.ps1 clicks its entries by
 // their number, which counts the entries and separators in this order.
 func (t *tray) ready() {
-	systray.SetTooltip(title)
-	t.status = systray.AddMenuItem(title, "")
-	t.status.Disable()
-	t.address = systray.AddMenuItem(t.text.address, "")
-	t.address.Disable()
-	t.pairing = systray.AddMenuItem(t.text.pairing, "")
-	t.pairing.Disable()
-	t.pairing.Hide()
-	systray.AddSeparator()
-	t.openHub = systray.AddMenuItem(t.text.noHub, "")
-	t.openPage = systray.AddMenuItem(t.text.openPage, "")
-	t.updates = systray.AddMenuItem(t.text.updates, "")
-	systray.AddSeparator()
-	t.toggle = systray.AddMenuItem(t.text.pause, "")
-	t.stop = systray.AddMenuItem(t.text.stopAndExit, "")
+	t.icon.setTooltip(title)
+	t.status = t.icon.addItem(title)
+	t.status.disable()
+	t.address = t.icon.addItem(t.text.address)
+	t.address.disable()
+	t.pairing = t.icon.addItem(t.text.pairing)
+	t.pairing.disable()
+	t.pairing.hide()
+	t.icon.addSeparator()
+	t.openHub = t.icon.addItem(t.text.noHub)
+	t.openPage = t.icon.addItem(t.text.openPage)
+	t.updates = t.icon.addItem(t.text.updates)
+	t.icon.addSeparator()
+	t.toggle = t.icon.addItem(t.text.pause)
+	t.stop = t.icon.addItem(t.text.stopAndExit)
 	t.refresh()
 	go t.watch()
 	go t.handleClicks()
@@ -146,74 +148,78 @@ func (t *tray) refresh() {
 		data, err := icons.ReadFile("icons/" + icon)
 		if err != nil {
 			showError("This tray program was built without its icons. Run go run ./cmd/tray-icons in backend/ before building it.")
-			systray.Quit()
+			t.icon.quit()
 			return
 		}
-		systray.SetIcon(data)
+		if err := t.icon.setIcon(data); err != nil {
+			showError(fmt.Sprintf("The tray icon %s could not be shown: %v", icon, err))
+			t.icon.quit()
+			return
+		}
 		t.shown = icon
 	}
 	text := t.text.statusText(t.state)
-	systray.SetTooltip(text)
-	t.status.SetTitle(text)
-	t.address.SetTitle(t.text.addressText(addr, found, t.settings.port))
+	t.icon.setTooltip(text)
+	t.status.setTitle(text)
+	t.address.setTitle(t.text.addressText(addr, found, t.settings.port))
 	if t.code != "" {
-		t.pairing.SetTitle(t.text.pairingText(t.code))
-		t.pairing.Show()
+		t.pairing.setTitle(t.text.pairingText(t.code))
+		t.pairing.show()
 	} else {
-		t.pairing.Hide()
+		t.pairing.hide()
 	}
 	if t.hub != "" {
-		t.openHub.SetTitle(t.text.hubText(t.hub))
-		t.openHub.Enable()
+		t.openHub.setTitle(t.text.hubText(t.hub))
+		t.openHub.enable()
 	} else {
-		t.openHub.SetTitle(t.text.noHub)
-		t.openHub.Disable()
+		t.openHub.setTitle(t.text.noHub)
+		t.openHub.disable()
 	}
 	if t.settings.website && t.state == stateRunning {
-		t.openPage.Show()
+		t.openPage.show()
 	} else {
-		t.openPage.Hide()
+		t.openPage.hide()
 	}
 	// A service that is still stopping cannot be started yet, so the toggle
 	// waits until it has stopped.
-	t.toggle.Enable()
+	t.toggle.enable()
 	switch {
 	case t.state == stateMissing:
-		t.toggle.Hide()
-		t.stop.SetTitle(t.text.stopAndExit)
+		t.toggle.hide()
+		t.stop.setTitle(t.text.stopAndExit)
 	case t.state.running():
-		t.toggle.SetTitle(t.text.pause)
-		t.toggle.Show()
+		t.toggle.setTitle(t.text.pause)
+		t.toggle.show()
 	case t.state == statePaused || t.state == stateStopping && t.paused:
-		t.toggle.SetTitle(t.text.resume)
-		t.toggle.Show()
+		t.toggle.setTitle(t.text.resume)
+		t.toggle.show()
 	default:
-		t.toggle.SetTitle(t.text.start)
-		t.toggle.Show()
+		t.toggle.setTitle(t.text.start)
+		t.toggle.show()
 	}
 	if t.state == stateStopping {
-		t.toggle.Disable()
+		t.toggle.disable()
 	}
 }
 
 func (t *tray) handleClicks() {
 	for {
 		select {
-		case <-t.openHub.ClickedCh:
+		case <-t.openHub.clicked:
 			t.mu.Lock()
 			link := t.hub
 			t.mu.Unlock()
 			if link != "" {
 				openInBrowser(link)
 			}
-		case <-t.openPage.ClickedCh:
+		case <-t.openPage.clicked:
 			t.mu.Lock()
 			link := t.settings.pageURL()
 			t.mu.Unlock()
 			openInBrowser(link)
-		case <-t.updates.ClickedCh:
+		case <-t.updates.clicked:
 			openInBrowser(releasesURL)
-		case <-t.toggle.ClickedCh:
+		case <-t.toggle.clicked:
 			t.mu.Lock()
 			running := t.state.running()
 			t.mu.Unlock()
@@ -229,14 +235,14 @@ func (t *tray) handleClicks() {
 				showError(fmt.Sprintf(t.text.startFailed, err))
 			}
 			t.checkNow()
-		case <-t.stop.ClickedCh:
+		case <-t.stop.clicked:
 			// A service that is gone has nothing to stop.
 			if err := stopService(); err != nil && !errors.Is(err, windows.ERROR_SERVICE_DOES_NOT_EXIST) {
 				showError(fmt.Sprintf(t.text.stopFailed, err))
 				t.checkNow()
 				continue
 			}
-			systray.Quit()
+			t.icon.quit()
 			return
 		}
 	}
