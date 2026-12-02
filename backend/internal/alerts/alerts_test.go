@@ -220,22 +220,39 @@ func TestValuesTheDeviceMarks(t *testing.T) {
 			// A failed check is a SMART alert already, marked or not.
 			{ID: "md127-health", Section: "RAID md127", Label: "RAID md127: STOPPED", Unit: metrics.UnitText, Text: "✗", Alert: metrics.AlertCritical},
 		}},
-		{ID: "data-den", Items: []metrics.ExtraItem{
+		{ID: "data-den", Title: "Data den", Items: []metrics.ExtraItem{
 			{ID: "backup", Label: "Backup", Unit: metrics.UnitText, Text: "FAILED", Alert: metrics.AlertCritical},
 			{ID: "deploy", Label: "Last deploy", Unit: metrics.UnitText, Text: "FAILED", Alert: metrics.AlertWarning},
 			{ID: "files", Label: "Files", Unit: metrics.UnitText, Text: "ready"},
+			{ID: "status", Label: "Status", Unit: metrics.UnitText, Text: "Degraded", Alert: metrics.AlertWarning},
+		}},
+		// Another card's value of the same label is an alert of its own.
+		{ID: metrics.InternetExtraID, Title: "Internet", Items: []metrics.ExtraItem{
+			{ID: "status", Label: "Status", Unit: metrics.UnitText, Text: "No connection", Alert: metrics.AlertCritical},
 		}},
 	}}
 	targets := []Target{{ID: "nas", Name: "NAS", Usage: &usage{snapshot: s}}}
 	w, _ := openTest(t, &targets)
-	w.Check(ctx, time.Unix(1_800_000_000, 0))
-	got := map[string]string{}
-	for _, a := range w.Active("nas") {
-		got[string(a.Kind)+" "+a.Subject] = string(a.Level)
+	now := time.Unix(1_800_000_000, 0)
+	w.Check(ctx, now)
+	active := func() map[string]string {
+		got := map[string]string{}
+		for _, a := range w.Active("nas") {
+			got[string(a.Kind)+" "+a.Subject] = string(a.Level)
+		}
+		return got
 	}
-	want := map[string]string{"smart RAID md127": "alert", "extra Backup": "alert", "extra Last deploy": "warning"}
-	if !maps.Equal(got, want) {
-		t.Errorf("got %v, want %v", got, want)
+	// A marked value is held for a minute, so one failed check is no alert.
+	if got, want := active(), map[string]string{"smart RAID md127": "alert"}; !maps.Equal(got, want) {
+		t.Errorf("at once: got %v, want %v", got, want)
+	}
+	w.Check(ctx, now.Add(time.Minute))
+	want := map[string]string{
+		"smart RAID md127": "alert", "extra Data den: Backup": "alert", "extra Data den: Last deploy": "warning",
+		"extra Data den: Status": "warning", "extra Internet: Status": "alert",
+	}
+	if got := active(); !maps.Equal(got, want) {
+		t.Errorf("after a minute: got %v, want %v", got, want)
 	}
 }
 

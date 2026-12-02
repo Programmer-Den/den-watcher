@@ -12,13 +12,20 @@ import (
 	"github.com/Programmer-Den/den-watcher/backend/internal/metrics"
 )
 
-type fakeInternetTargets struct{ chosen []string }
+type fakeInternetTargets struct{ chosen, defaults []string }
 
 func (f *fakeInternetTargets) Read(context.Context) ([]string, bool, error) {
 	if f.chosen != nil {
 		return f.chosen, true, nil
 	}
-	return metrics.DefaultInternetTargets, false, nil
+	return f.Defaults(), false, nil
+}
+
+func (f *fakeInternetTargets) Defaults() []string {
+	if f.defaults != nil {
+		return f.defaults
+	}
+	return metrics.DefaultInternetTargets
 }
 
 func (f *fakeInternetTargets) Write(_ context.Context, targets []string) error {
@@ -39,6 +46,16 @@ func TestTheInternetCheckTellsItsTargets(t *testing.T) {
 	}
 	if !slices.Equal(got.Targets, metrics.DefaultInternetTargets) || got.Chosen || !slices.Equal(got.Defaults, metrics.DefaultInternetTargets) || got.Max != metrics.MaxInternetTargets {
 		t.Errorf("GET /api/internet-check = %+v, want the defaults", got)
+	}
+}
+
+func TestTheInternetCheckTellsTheHubsOwnDefaults(t *testing.T) {
+	own := []string{"example.org:443"}
+	handler := newInternetHandler(&fakePassword{password: "hub password"}, &fakeInternetTargets{defaults: own})
+	var got internetCheckResponse
+	_ = json.Unmarshal(send(handler, http.MethodGet, "/api/internet-check", "").Body.Bytes(), &got)
+	if !slices.Equal(got.Defaults, own) {
+		t.Errorf("defaults = %v, want the hub's own %v", got.Defaults, own)
 	}
 }
 
