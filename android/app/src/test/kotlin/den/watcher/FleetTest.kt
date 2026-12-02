@@ -78,4 +78,16 @@ class FleetTest {
         assertTrue(list.none { it.answering })
         assertTrue(list.all { it.cpuPercent == null })
     }
+
+    @Test
+    fun theHubCountsAsAtHomeUntilItsNetworkIsKnown() {
+        val hub = "192.168.1.10:9393"
+        // Right after pairing no network is known yet, so the hub is asked.
+        assertTrue(Fleet.home(hub, emptySet()) { "Den" })
+        assertTrue(Fleet.home(hub, emptySet()) { null })
+        assertTrue(Fleet.home(hub, setOf("Den")) { "Den" })
+        assertFalse(Fleet.home(hub, setOf("Den")) { "Cafe" })
+        assertFalse(Fleet.home(hub, setOf("Den")) { null })
+        assertFalse(Fleet.home("", emptySet()) { "Den" })
+    }
 }
