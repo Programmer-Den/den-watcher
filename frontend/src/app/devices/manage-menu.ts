@@ -31,8 +31,11 @@ interface ManageMenuData {
 
 /** About as wide as the menu is, to keep it on the screen next to its button. */
 const MENU_WIDTH = 288;
-/** About as tall as the menu is at most, to open it above its button near the bottom. */
-const MENU_HEIGHT = 420;
+/**
+ * About as tall as the menu is at most, to open it above its button near the bottom: nine entries
+ * of 3rem and its padding of 1rem.
+ */
+const MENU_HEIGHT = 9 * 48 + 16;
 
 /**
  * What can be done with the devices, each in a dialog of its own named after what it does: the
@@ -156,16 +159,19 @@ export function openManageMenu(injector: Injector, button: HTMLElement): void {
   const height = window.innerHeight;
   const left = Math.max(8, Math.min(rect.left, width - MENU_WIDTH - 8));
   // Above the button when there is no room below it, as at the bottom of the side bar.
-  const vertical =
-    rect.bottom + MENU_HEIGHT > height && rect.top > height - rect.bottom
-      ? { bottom: `${height - rect.top + 4}px` }
-      : { top: `${rect.bottom + 4}px` };
+  const above = rect.bottom + MENU_HEIGHT > height && rect.top > height - rect.bottom;
+  const vertical = above
+    ? { bottom: `${height - rect.top + 4}px` }
+    : { top: `${rect.bottom + 4}px` };
+  // Where even the larger side is too small, the menu scrolls instead of running off the window.
+  const room = (above ? rect.top : height - rect.bottom) - 12;
   injector.get(MatDialog).open(ManageMenu, {
     ariaLabel: injector.get(I18n).t('devices.manage'),
     autoFocus: 'first-tabbable',
     backdropClass: 'cdk-overlay-transparent-backdrop',
     data: { injector, button } satisfies ManageMenuData,
     injector,
+    maxHeight: `${Math.max(room, 96)}px`,
     maxWidth: `calc(100vw - 16px)`,
     position: { left: `${left}px`, ...vertical },
     width: `${MENU_WIDTH}px`,

@@ -144,21 +144,22 @@ export interface Suggestion {
   kind: DeviceKind;
 }
 
-/**
- * The body of GET /api/status-page: the remote status page, a minimal page on a port of its own
- * for outside the local network, set up with STATUS_ADDR.
- */
 /** The targets of the internet check, as GET /api/internet-check tells them. */
 export interface InternetCheck {
   /** The ones checked now, host:port each, in turn. */
   targets: string[];
   /** Whether they were chosen on the page rather than being the defaults. */
   chosen: boolean;
+  /** The ones checked without a choice. */
   defaults: string[];
   /** The most targets that can be chosen. */
   max: number;
 }
 
+/**
+ * The body of GET /api/status-page: the remote status page, a minimal page on a port of its own
+ * for outside the local network, set up with STATUS_ADDR.
+ */
 export interface StatusPage {
   /** False when the hub has no status page; the rest is missing then. */
   enabled: boolean;
