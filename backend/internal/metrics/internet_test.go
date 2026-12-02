@@ -15,7 +15,7 @@ func fakeInternet(targets []string, up map[string]bool, noDNS map[string]bool) *
 	c := NewInternetCheck(targets, false)
 	c.dial = func(_ context.Context, address string) (net.Conn, error) {
 		if noDNS[address] {
-			return nil, &net.OpError{Op: "dial", Err: &net.DNSError{Err: "no such host", Name: address}}
+			return nil, &net.OpError{Op: "dial", Err: &net.DNSError{Err: "server misbehaving", Name: address, IsTemporary: true}}
 		}
 		if up[address] {
 			client, server := net.Pipe()
@@ -172,5 +172,22 @@ func TestInternetCheckFollowsTheHubUnlessItsTargetsAreFixed(t *testing.T) {
 	c.FollowHub("example.org:443")
 	if got := c.Targets(); got[0] != "example.org:443" {
 		t.Errorf("Targets() after the own ones were reset = %v, want the hub's again", got)
+	}
+}
+
+func TestInternetCheckDoesNotBlameDNSForAMissingName(t *testing.T) {
+	c := fakeInternet([]string{"gihtub.com:443", "9.9.9.9:443"}, map[string]bool{"9.9.9.9:443": true}, nil)
+	c.dial = func(_ context.Context, address string) (net.Conn, error) {
+		if address == "gihtub.com:443" {
+			return nil, &net.OpError{Op: "dial", Err: &net.DNSError{Err: "no such host", Name: "gihtub.com", IsNotFound: true}}
+		}
+		client, server := net.Pipe()
+		_ = server.Close()
+		return client, nil
+	}
+	c.latest = c.check(context.Background())
+	extra, _ := c.extra(time.Now())
+	if status := itemOf(extra, "status"); status == nil || status.Text != "Connected" || status.Alert != "" {
+		t.Errorf("status = %+v, want Connected: the lookup worked, the name does not exist", status)
 	}
 }

@@ -179,7 +179,9 @@ func (c *InternetCheck) check(ctx context.Context) internetResult {
 			found.target, found.took = target, took
 			break
 		}
-		if _, ok := errors.AsType[*net.DNSError](err); ok {
+		// A name that does not exist, as a mistyped one, is no failed lookup:
+		// the lookup worked.
+		if dnsErr, ok := errors.AsType[*net.DNSError](err); ok && !dnsErr.IsNotFound {
 			found.dnsFailed = true
 		}
 	}

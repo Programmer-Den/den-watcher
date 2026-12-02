@@ -269,7 +269,9 @@ func holdFor(kind Kind) time.Duration {
 	switch kind {
 	case KindCPU:
 		return 5 * time.Minute
-	case KindTemperature:
+	case KindTemperature, KindExtra:
+		// A value a device marks is held too, so one failed check, such as
+		// of the internet connection, is no alert.
 		return time.Minute
 	}
 	return 0

@@ -17,6 +17,8 @@ type InternetTargets interface {
 	// Read returns the targets checked now, and whether they were chosen on
 	// the page rather than being the defaults.
 	Read(ctx context.Context) (targets []string, chosen bool, err error)
+	// Defaults returns the targets checked without a choice.
+	Defaults() []string
 	// Write chooses the targets, which were checked before; none goes back
 	// to the defaults.
 	Write(ctx context.Context, targets []string) error
@@ -45,7 +47,7 @@ func internetCheckHandler(targets InternetTargets) http.HandlerFunc {
 			return
 		}
 		writeJSON(w, http.StatusOK, internetCheckResponse{
-			Targets: list, Chosen: chosen, Defaults: metrics.DefaultInternetTargets, Max: metrics.MaxInternetTargets,
+			Targets: list, Chosen: chosen, Defaults: targets.Defaults(), Max: metrics.MaxInternetTargets,
 		})
 	}
 }

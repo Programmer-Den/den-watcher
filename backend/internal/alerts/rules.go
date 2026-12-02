@@ -135,8 +135,10 @@ func smartFailed(group metrics.Extra, item metrics.ExtraItem) bool {
 
 // marked returns an alert for each value of the extras that its device marks
 // as needing attention, at the level it gives, other than a failed SMART
-// check, which smartFailures already raises. The subject is the value's label,
-// so a value whose label changes while it needs attention starts a new alert.
+// check, which smartFailures already raises. The subject is the card's title
+// and the value's label, so two cards with a value of the same label, such as
+// Status, are two alerts, and a value whose label changes while it needs
+// attention starts a new one.
 func marked(base Alert, extras []metrics.Extra) []Alert {
 	var list []Alert
 	for _, group := range extras {
@@ -145,7 +147,7 @@ func marked(base Alert, extras []metrics.Extra) []Alert {
 				continue
 			}
 			a := base
-			a.Kind, a.Subject, a.Level = KindExtra, cmp.Or(item.Label, item.ID), Warning
+			a.Kind, a.Subject, a.Level = KindExtra, extraSubject(group, item), Warning
 			if item.Alert == metrics.AlertCritical {
 				a.Level = Critical
 			}
@@ -153,6 +155,16 @@ func marked(base Alert, extras []metrics.Extra) []Alert {
 		}
 	}
 	return list
+}
+
+// extraSubject is the subject of an alert on item of group: "Internet:
+// Status", or just the label for a card without a title.
+func extraSubject(group metrics.Extra, item metrics.ExtraItem) string {
+	label := cmp.Or(item.Label, item.ID)
+	if title := cmp.Or(group.Title, group.ID); title != "" && title != label {
+		return title + ": " + label
+	}
+	return label
 }
 
 // lookalikes returns a warning for each network the device is connected to

@@ -442,9 +442,9 @@ func withHistory(ctx context.Context, sampler *metrics.Sampler, store *history.S
 		targets.apply(nil)
 	}
 	site.InternetTargets = targets
-	if internet != nil {
-		site.Internet = internet
-	}
+	// The hub follows the targets a hub that collects from it tells, for its
+	// own check and its devices, through targets, which its page shows.
+	site.Internet = targets
 	if checker := update.NewChecker(version.Version); checker != nil && checkUpdates {
 		site.Update = checker.Status
 		recording.Go(func() { checker.Run(ctx) })
