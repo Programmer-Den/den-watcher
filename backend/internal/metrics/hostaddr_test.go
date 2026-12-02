@@ -25,10 +25,10 @@ func TestHostAddressesListsTheHostsVirtualInterfacesToo(t *testing.T) {
               /32 host LOCAL
            |-- 172.18.0.1
               /32 host LOCAL
-     +-- 192.168.60.0/24 2 0 2
-           |-- 192.168.60.9
+     +-- 192.168.0.0/24 2 0 2
+           |-- 192.168.0.9
               /32 host LOCAL
-        |-- 192.168.60.255
+        |-- 192.168.0.255
            /32 link BROADCAST
      +-- 10.8.0.0/24 2 0 2
            |-- 10.8.0.2
@@ -43,7 +43,7 @@ func TestHostAddressesListsTheHostsVirtualInterfacesToo(t *testing.T) {
 
 	t.Setenv("HOST_PROC", proc)
 	var want []netip.Addr
-	for _, a := range []string{"172.17.0.1", "172.18.0.1", "192.168.60.9", "10.8.0.2", "fd00::9", "fe80::1"} {
+	for _, a := range []string{"172.17.0.1", "172.18.0.1", "192.168.0.9", "10.8.0.2", "fd00::9", "fe80::1"} {
 		want = append(want, netip.MustParseAddr(a))
 	}
 	if got := HostAddresses(); !reflect.DeepEqual(got, want) {

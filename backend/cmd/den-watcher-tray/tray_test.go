@@ -167,7 +167,7 @@ func TestPickAddress(t *testing.T) {
 		candidates []netip.Addr
 		want       string
 	}{
-		{"the routed one first", addr("192.168.60.20"), []netip.Addr{addr("10.0.75.1"), addr("192.168.60.20")}, "192.168.60.20"},
+		{"the routed one first", addr("192.168.0.20"), []netip.Addr{addr("10.0.75.1"), addr("192.168.0.20")}, "192.168.0.20"},
 		{"no route", netip.Addr{}, []netip.Addr{addr("fe80::1"), addr("169.254.3.4"), addr("172.16.0.5")}, "172.16.0.5"},
 		{"public route", addr("203.0.113.7"), []netip.Addr{addr("203.0.113.7"), addr("10.1.2.3")}, "10.1.2.3"},
 		{"IPv4 in IPv6", addr("::ffff:192.168.1.9"), nil, "192.168.1.9"},
@@ -183,7 +183,7 @@ func TestPickAddress(t *testing.T) {
 
 func TestAddressText(t *testing.T) {
 	text := translations["en"]
-	if got, want := text.addressText(netip.MustParseAddr("192.168.60.20"), true, "9393"), "Address: 192.168.60.20:9393"; got != want {
+	if got, want := text.addressText(netip.MustParseAddr("192.168.0.20"), true, "9393"), "Address: 192.168.0.20:9393"; got != want {
 		t.Errorf("addressText() = %q, want %q", got, want)
 	}
 	if got, want := text.addressText(netip.Addr{}, false, "9393"), "Address: no local network"; got != want {
@@ -193,7 +193,7 @@ func TestAddressText(t *testing.T) {
 
 func TestHubTextNamesTheHubsAddress(t *testing.T) {
 	text := translations["en"]
-	if got, want := text.hubText("http://192.168.60.5:9393/"), "Open hub (192.168.60.5:9393)"; got != want {
+	if got, want := text.hubText("http://192.168.0.5:9393/"), "Open hub (192.168.0.5:9393)"; got != want {
 		t.Errorf("hubText() = %q, want %q", got, want)
 	}
 	if got, want := text.hubText("not a link"), "Open hub"; got != want {
@@ -211,11 +211,11 @@ func TestCachedAddressIsLookedUpOnceAMinute(t *testing.T) {
 	lookups := 0
 	c := cachedAddress{lookup: func() (netip.Addr, bool) {
 		lookups++
-		return netip.MustParseAddr("192.168.60.20"), true
+		return netip.MustParseAddr("192.168.0.20"), true
 	}}
 	start := time.Now()
 	for _, after := range []time.Duration{0, 5 * time.Second, 55 * time.Second} {
-		if addr, found := c.get(start.Add(after)); !found || addr != netip.MustParseAddr("192.168.60.20") {
+		if addr, found := c.get(start.Add(after)); !found || addr != netip.MustParseAddr("192.168.0.20") {
 			t.Errorf("get() = %v, %v", addr, found)
 		}
 	}
