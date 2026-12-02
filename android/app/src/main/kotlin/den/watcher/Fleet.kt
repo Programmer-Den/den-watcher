@@ -41,7 +41,8 @@ object Fleet {
     /**
      * Whether the hub can be asked now: on the network the hub was first
      * reached on, or one the user said is home too, or the hub on this
-     * device itself, as in the hub app.
+     * device itself, as in the hub app. Before the hub was first reached,
+     * no network is known yet, so the phone counts as at home.
      */
     fun reachable(context: Context): Boolean = atHome(context)
 
@@ -53,15 +54,20 @@ object Fleet {
 
     private fun onHomeNetwork(context: Context): Boolean {
         val settings = Settings(context)
-        val address = settings.hubAddress
-        if (HubAddress.pageUrl(address) == null) {
-            return false
-        }
-        if (HubAddress.onThisDevice(address)) {
-            return true
-        }
-        val network = Networks.current(context) ?: return false
-        return network in settings.usualNetworks
+        val usual = settings.usualNetworks
+        return home(settings.hubAddress, usual) { Networks.current(context) }
+    }
+
+    /**
+     * Whether the hub at address can be asked on the network [current]
+     * returns, with the usual networks the hub was reached on: always for the
+     * hub on this device, and while none are known yet, as right after
+     * pairing; never without a hub.
+     */
+    fun home(address: String, usual: Set<String>, current: () -> String?): Boolean = when {
+        HubAddress.pageUrl(address) == null -> false
+        HubAddress.onThisDevice(address) || usual.isEmpty() -> true
+        else -> current()?.let { it in usual } ?: false
     }
 
     /** The hub's devices with their usage now, or null when the hub did not answer. */

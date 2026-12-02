@@ -46,7 +46,10 @@ object Tabs {
             tab.setOnClickListener {
                 when {
                     open -> {}
-                    away -> Toast.makeText(activity, R.string.devices_away, Toast.LENGTH_SHORT).show()
+                    away -> {
+                        val noHub = HubAddress.pageUrl(Settings(activity).hubAddress) == null
+                        Toast.makeText(activity, if (noHub) R.string.devices_no_hub else R.string.devices_away, Toast.LENGTH_SHORT).show()
+                    }
                     else -> open(activity, screen)
                 }
             }

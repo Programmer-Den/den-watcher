@@ -73,9 +73,8 @@ class MainActivity : Screen() {
         findViewById<View>(R.id.network_group).visibility = if (other == null) View.GONE else View.VISIBLE
         other?.let { findViewById<TextView>(R.id.network).text = getString(R.string.network_notice, it) }
         openHub.visibility = if (HubAddress.pageUrl(settings.hubAddress) == null) View.GONE else View.VISIBLE
-        // The hub's page opens only where the hub answers: at home.
-        openHub.isEnabled = Fleet.reachable(this)
-        openHub.alpha = if (openHub.isEnabled) 1f else DISABLED_ALPHA
+        // Always open: the browser tells whether the hub answers, also over a
+        // VPN or a network the app does not know as home.
         // Pairing is done once; after the hub took a push, Settings has it.
         val pairing = if (settings.paired) View.GONE else View.VISIBLE
         findViewById<View>(R.id.code_card).visibility = pairing
