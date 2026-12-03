@@ -338,7 +338,13 @@ func (s *Store) DeleteBefore(ctx context.Context, t time.Time) (int64, error) {
 	if err != nil {
 		return deleted, err
 	}
-	s.shrinkLog(ctx, deleted+hourly+wifi+scans+uses)
+	// Where a PC or laptop was goes with its history at the latest, also
+	// that of one forgotten without being removed on the page.
+	deviceScans, err := s.deleteChunks(ctx, "device_scans", "device, time", `time < ?`, t.Unix())
+	if err != nil {
+		return deleted, err
+	}
+	s.shrinkLog(ctx, deleted+hourly+wifi+scans+uses+deviceScans)
 	return deleted, nil
 }
 

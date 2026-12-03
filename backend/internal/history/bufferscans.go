@@ -86,52 +86,60 @@ func (b *Buffer) AddWiFi(_ string, at time.Time, nearby *metrics.NearbyWiFi) {
 // Since returned them for after, and the minutes they go with: a hub that has
 // those minutes has the scans too, and Since deletes both. With more than
 // ScansPerAnswer scans among them, the minutes end before the first scan
-// left out, which follows with them in the next answer, so more is then set;
-// the first minute always stays, as the hub would ask for the same again.
-// None without minutes, as a scan after the last of them follows with the
-// next.
+// left out, which follows with them in the next answer, so more is then set.
+// The first minute always stays, as the hub would ask for the same again:
+// when more than ScansPerAnswer come before it, as when the device kept
+// scans but no minutes for a while, ScansPerAnswer of them spread evenly
+// over that time go. None without minutes, as a scan after the last of them
+// follows with the next.
 func (b *Buffer) ScansAmong(ctx context.Context, after time.Time, minutes []Minute) ([]NearbyScan, []Minute, bool, error) {
 	if len(minutes) == 0 {
 		return nil, minutes, false, nil
 	}
-	rows, err := b.db.QueryContext(ctx, `SELECT time, networks FROM buffer_scans WHERE time > ? AND time <= ? ORDER BY time LIMIT ?`,
-		after.Unix(), minutes[len(minutes)-1].Time, ScansPerAnswer+1)
-	if err != nil {
-		return nil, nil, false, err
+	scans, err := b.readScans(ctx, after.Unix(), minutes[len(minutes)-1].Time, ScansPerAnswer+1)
+	if err != nil || len(scans) <= ScansPerAnswer {
+		return scans, minutes, false, err
 	}
-	defer func() { _ = rows.Close() }()
-	var scans []NearbyScan
-	var cut int64
-	for rows.Next() {
-		var scan NearbyScan
-		var networks string
-		if err := rows.Scan(&scan.Time, &networks); err != nil {
+	cut := scans[ScansPerAnswer].Time
+	if cut <= minutes[0].Time {
+		all, err := b.readScans(ctx, after.Unix(), minutes[0].Time, -1)
+		if err != nil {
 			return nil, nil, false, err
 		}
-		if len(scans) == ScansPerAnswer {
-			cut = scan.Time
-			break
+		spread := make([]NearbyScan, 0, ScansPerAnswer)
+		for i := range ScansPerAnswer {
+			spread = append(spread, all[i*len(all)/ScansPerAnswer])
 		}
-		// One that cannot be read, which only a damaged file has, is left
-		// out rather than keeping the minutes from the hub.
-		if json.Unmarshal([]byte(networks), &scan.AccessPoints) != nil {
-			continue
-		}
-		scans = append(scans, scan)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, nil, false, err
-	}
-	if cut == 0 {
-		return scans, minutes, false, nil
+		return spread, minutes[:1], len(minutes) > 1, nil
 	}
 	kept := 1
 	for kept < len(minutes) && minutes[kept].Time < cut {
 		kept++
 	}
-	last := minutes[kept-1].Time
-	for len(scans) > 0 && scans[len(scans)-1].Time > last {
-		scans = scans[:len(scans)-1]
+	return scans[:ScansPerAnswer], minutes[:kept], true, nil
+}
+
+// readScans reads the scans after from up to to, the oldest first, at most
+// limit of them, or all with a negative one. One that cannot be read, which
+// only a damaged file has, is handed out without access points rather than
+// keeping the minutes from the hub, which then leaves it out.
+func (b *Buffer) readScans(ctx context.Context, from, to int64, limit int) ([]NearbyScan, error) {
+	rows, err := b.db.QueryContext(ctx, `SELECT time, networks FROM buffer_scans WHERE time > ? AND time <= ? ORDER BY time LIMIT ?`, from, to, limit)
+	if err != nil {
+		return nil, err
 	}
-	return scans, minutes[:kept], true, nil
+	defer func() { _ = rows.Close() }()
+	var scans []NearbyScan
+	for rows.Next() {
+		var scan NearbyScan
+		var networks string
+		if err := rows.Scan(&scan.Time, &networks); err != nil {
+			return nil, err
+		}
+		if json.Unmarshal([]byte(networks), &scan.AccessPoints) != nil {
+			scan.AccessPoints = nil
+		}
+		scans = append(scans, scan)
+	}
+	return scans, rows.Err()
 }

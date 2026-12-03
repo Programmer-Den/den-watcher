@@ -158,3 +158,27 @@ func TestALaptopsScansAreKeptApartAndDeletedWithIt(t *testing.T) {
 		t.Errorf("after deleting the laptop, %d of its scans and %d of the other's left; want 0 and 1", laptop, other)
 	}
 }
+
+func TestScansBeforeTheFirstMinuteAreSpreadNotLost(t *testing.T) {
+	ctx := context.Background()
+	buffer := openTestBuffer(t, 24*time.Hour)
+	start := time.Unix(1_800_000_000, 0)
+	// Scans for 5 hours without a minute, as while the minutes failed.
+	for i := range 60 {
+		buffer.AddWiFi(LocalDevice, start.Add(time.Duration(i)*ScanEvery), scanOf("0123456789ab"))
+	}
+	for i := range 2 {
+		if err := buffer.Add(ctx, LocalDevice, start.Add(5*time.Hour+time.Duration(i)*time.Minute), map[string]float64{"cpu": 1}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	minutes, _, err := buffer.Since(ctx, hub, start.Add(-time.Second), 100, 1000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	scans, kept, more, err := buffer.ScansAmong(ctx, start.Add(-time.Second), minutes)
+	if err != nil || len(scans) != ScansPerAnswer || len(kept) != 1 || !more || scans[0].Time != start.Unix() || scans[ScansPerAnswer-1].Time < start.Add(4*time.Hour).Unix() {
+		t.Errorf("ScansAmong() = %d scans from %d to %d, %d minutes, more %v, %v; want %d spread over the 5 hours, the first minute and more",
+			len(scans), scans[0].Time, scans[len(scans)-1].Time, len(kept), more, err, ScansPerAnswer)
+	}
+}
