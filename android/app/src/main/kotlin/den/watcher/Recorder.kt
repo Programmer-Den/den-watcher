@@ -206,23 +206,25 @@ object Recorder {
         // any network: none to wait for, to spare or to tell from the usual one.
         val own = HubAddress.onThisDevice(address)
         if (own) {
-            settings.problem = send(context, settings, store, address, url, null, snapshot(), own = true)
+            tell(settings, address, send(context, settings, store, address, url, null, snapshot(), own = true))
             return
         }
         val pin = settings.awayPin
-        val awayUrl = Away.pushUrl(settings.awayAddress)?.takeIf { pin.isNotEmpty() && Release.isKey(settings.hubKey) }
+        val awayUrl = Away.pushUrl(settings.awayAddress)?.takeIf { settings.sendsFromAway }
         val network = Networks.current(context)
         val unmetered = unmetered(context)
         if (unmetered && !Hub.waits(address, network, settings.usualNetworks, settings.unreachable, System.currentTimeMillis() / 1000)) {
             val problem = send(context, settings, store, address, url, network, snapshot(), own = false)
-            // Where the hub's address does not answer, the away port is tried,
-            // and what it last said stays shown.
-            if (problem != Problem.UNREACHABLE || awayUrl == null) {
-                settings.problem = problem
+            // Where the hub's address does not answer, or another device
+            // answers at it on another network, the away port is tried, and
+            // what it last said stays shown.
+            val elsewhere = network == null || network !in settings.usualNetworks
+            if (problem == null || awayUrl == null || problem != Problem.UNREACHABLE && !elsewhere) {
+                tell(settings, address, problem)
                 return
             }
         } else if (awayUrl == null) {
-            settings.problem = if (unmetered) Problem.UNREACHABLE else Problem.NOT_HOME
+            tell(settings, address, if (unmetered) Problem.UNREACHABLE else Problem.NOT_HOME)
             return
         }
         val now = System.currentTimeMillis() / 1000
@@ -233,8 +235,20 @@ object Recorder {
         // Another hub scanned meanwhile starts without an away port.
         synchronized(hubLock) {
             if (settings.hubAddress == address) {
-                settings.problem = problem
+                settings.problem = when (problem) {
+                    Problem.UNREACHABLE -> Problem.AWAY_UNREACHABLE
+                    else -> problem
+                }
                 settings.nextAway = Away.next(problem == null, now)
+            }
+        }
+    }
+
+    /** Keeps why the push to the hub at address failed, unless another hub was scanned meanwhile. */
+    private fun tell(settings: Settings, address: String, problem: Problem?) {
+        synchronized(hubLock) {
+            if (settings.hubAddress == address) {
+                settings.problem = problem
             }
         }
     }

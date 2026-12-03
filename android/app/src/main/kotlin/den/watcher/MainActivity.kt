@@ -65,7 +65,7 @@ class MainActivity : Screen() {
             val day = DateFormat.getMediumDateFormat(this).format(java.util.Date(lastPush * 1000))
             lines += getString(R.string.status_last_push, "$day $time")
         }
-        if (settings.awayAddress.isNotEmpty()) {
+        if (recording && settings.sendsFromAway) {
             lines += getString(R.string.status_away)
         }
         status.text = lines.joinToString("\n")
@@ -101,7 +101,7 @@ class MainActivity : Screen() {
     private fun dotColor(recording: Boolean, problem: Problem?): Int = when {
         !recording -> R.color.off
         problem == null -> R.color.ok
-        problem == Problem.NOT_HOME || problem == Problem.NO_ADDRESS -> R.color.waiting
+        problem == Problem.NOT_HOME || problem == Problem.NO_ADDRESS || problem == Problem.TOO_MANY -> R.color.waiting
         else -> R.color.error
     }
 
@@ -111,5 +111,7 @@ class MainActivity : Screen() {
         Problem.UNREACHABLE -> R.string.problem_unreachable
         Problem.NOT_ADDED -> R.string.problem_not_added
         Problem.REFUSED -> R.string.problem_refused
+        Problem.AWAY_UNREACHABLE -> R.string.problem_away_unreachable
+        Problem.TOO_MANY -> R.string.problem_too_many
     }
 }

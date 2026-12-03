@@ -77,6 +77,7 @@ func TestAwaySettings(t *testing.T) {
 		{":9444", "home.example.org", "", ":9444", "home.example.org:9444"},
 		{" :9444 ", " 203.0.113.5 ", "443", ":9444", "203.0.113.5:443"},
 		{":9444", "2001:db8::1", "", ":9444", "[2001:db8::1]:9444"},
+		{":09444", "home.example.org", "+443", ":09444", "home.example.org:443"},
 	}
 	for _, tt := range tests {
 		t.Setenv("AWAY_ADDR", tt.addr)

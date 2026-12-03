@@ -28,6 +28,8 @@
     <string name="problem_unreachable">Der Hub antwortet nicht. Ist das Handy in deinem WLAN zu Hause und stimmt die Adresse?</string>
     <string name="problem_not_added">Der Hub hat kein Handy mit diesem Kopplungscode. Füge das Handy unter Geräte des Hubs mit dem Code oben hinzu.</string>
     <string name="problem_refused">Der Hub hat die Nutzung abgelehnt. Läuft darauf Den-Watcher 3.5.0 oder neuer?</string>
+    <string name="problem_away_unreachable">Der Hub antwortet nicht über das Internet. Ist das Handy online, und ist der Unterwegs-Port am Router weitergeleitet?</string>
+    <string name="problem_too_many">Der Hub hat gerade viele Sendungen aus diesem Netz bekommen; der Rest folgt in ein paar Minuten.</string>
     <string name="battery_title">Akku</string>
     <string name="battery_hint">Manche Handys beenden Apps im Hintergrund, um Akku zu sparen. Fehlen dem Hub Stunden, lass Den-Watcher ohne Akku-Einschränkungen laufen.</string>
     <string name="battery">Akku-Einstellungen</string>

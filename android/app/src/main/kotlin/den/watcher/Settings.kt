@@ -115,6 +115,10 @@ class Settings(context: Context) {
         get() = prefs.getString(AWAY_PIN, "") ?: ""
         set(value) = prefs.edit().putString(AWAY_PIN, value).apply()
 
+    /** Whether the app sends to the away port while the hub's address does not answer: it knows the port and has the phone's key. */
+    val sendsFromAway: Boolean
+        get() = Away.pushUrl(awayAddress) != null && awayPin.isNotEmpty() && Release.isKey(hubKey)
+
     /** When to push over the internet next, in Unix seconds; see Away.due. */
     var nextAway: Long
         get() = prefs.getLong(NEXT_AWAY, 0)
@@ -399,4 +403,10 @@ enum class Problem {
 
     /** The hub answered with an error. */
     REFUSED,
+
+    /** The hub's away port did not answer over the internet. */
+    AWAY_UNREACHABLE,
+
+    /** The hub's away port took too many pushes from this address; the next is sent later. */
+    TOO_MANY,
 }

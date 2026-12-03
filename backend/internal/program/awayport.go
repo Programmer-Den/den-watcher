@@ -27,15 +27,17 @@ func awaySettings() (addr, public string, err error) {
 		return "", "", nil
 	}
 	_, port, err := net.SplitHostPort(addr)
-	if n, convErr := strconv.Atoi(port); err != nil || convErr != nil || n < 1 || n > 65535 {
+	n, convErr := strconv.Atoi(port)
+	if err != nil || convErr != nil || n < 1 || n > 65535 {
 		return "", "", fmt.Errorf("AWAY_ADDR is %q; set it to an address and port such as :9444, or leave it empty for no away port", addr)
 	}
 	if publicPort := strings.TrimSpace(os.Getenv("AWAY_PUBLIC_PORT")); publicPort != "" {
-		if n, err := strconv.Atoi(publicPort); err != nil || n < 1 || n > 65535 {
+		if n, err = strconv.Atoi(publicPort); err != nil || n < 1 || n > 65535 {
 			return "", "", fmt.Errorf("AWAY_PUBLIC_PORT is %q; set it to a port from 1 to 65535", publicPort)
 		}
-		port = publicPort
 	}
+	// As a number, so "+443" or "0443" reach the phones as 443.
+	port = strconv.Itoa(n)
 	if !validHost(host) {
 		return "", "", fmt.Errorf("AWAY_PUBLIC_HOST is %q; set it to the name or public IP address the phones reach the hub at from the internet, such as home.example.org, without http:// or a port", host)
 	}

@@ -28,6 +28,8 @@
     <string name="problem_unreachable">El hub no responde. ¿Está el móvil en el Wi-Fi de casa y es correcta la dirección?</string>
     <string name="problem_not_added">El hub no tiene ningún móvil con este código de emparejamiento. Añade el móvil en Dispositivos del hub con el código de arriba.</string>
     <string name="problem_refused">El hub rechazó el uso. ¿Ejecuta Den-Watcher 3.5.0 o posterior?</string>
+    <string name="problem_away_unreachable">El hub no responde por internet. ¿Está el teléfono conectado y está el puerto remoto redirigido en el router?</string>
+    <string name="problem_too_many">El hub recibió muchos envíos de esta red a la vez; el resto sigue en unos minutos.</string>
     <string name="battery_title">Batería</string>
     <string name="battery_hint">Algunos móviles detienen las apps en segundo plano para ahorrar batería. Si al hub le faltan horas, deja que Den-Watcher funcione sin restricciones de batería.</string>
     <string name="battery">Ajustes de batería</string>

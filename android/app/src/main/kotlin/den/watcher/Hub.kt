@@ -10,6 +10,9 @@ import javax.net.ssl.HttpsURLConnection
 object Hub {
     private const val TIMEOUT_MILLIS = 10_000
 
+    /** The away port's answer to an address that sent too many pushes in a minute. */
+    private const val HTTP_TOO_MANY_REQUESTS = 429
+
     /** Carries the phone's key on a push to the away port. */
     private const val KEY_HEADER = "Den-Watcher-Phone-Key"
 
@@ -118,6 +121,7 @@ object Hub {
                     )
                 }
                 HttpURLConnection.HTTP_FORBIDDEN -> Answer.Failed(Problem.NOT_ADDED)
+                HTTP_TOO_MANY_REQUESTS -> Answer.Failed(Problem.TOO_MANY)
                 else -> Answer.Failed(Problem.REFUSED)
             }
         } catch (_: IOException) {
