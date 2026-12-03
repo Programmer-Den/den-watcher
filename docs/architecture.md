@@ -71,7 +71,6 @@ What goes over the wire:
 | Browser | Hub | `GET /api/events?device=<id>&from=…&to=…`: what happened, [marked on the charts](data.md#events-on-the-charts) | with the chart data when the range or device changes, and at most every 30 s as it moves on |
 | Browser | Hub | `GET /api/wifi/positions?from=…&to=…`: the places the phones scanned the Wi-Fi networks at, on the *Wi-Fi map* | when the range changes, and every 5 min while it shows |
 | Browser | Hub | `GET /api/wifi/town?from=…&to=…`: the access points placed around town and the phones' ways placed by them, on the *Wi-Fi map*'s *Town Wi-Fi* tab | when the range changes, and every 5 min while it shows |
-| Browser | Hub | `GET /api/device/way?device=…&from=…&to=…`: where the Wi-Fi a PC or laptop heard places it | when the range changes, and every 5 min while it shows |
 | Browser | Hub | `PUT /api/wifi/positions/{id}/name`, `PUT /api/wifi/positions/{id}/merged-into`, `POST /api/wifi/positions/{id}/apart`: a place's name, a merge and places kept apart, on the *Wi-Fi map* | when the user changes a place |
 | Browser | Hub | `GET /api/availability?device=<id>`: uptime of another device | every 10 s, while one is selected |
 | Browser | Hub | `GET /api/update`: running version and newer release | every hour |
