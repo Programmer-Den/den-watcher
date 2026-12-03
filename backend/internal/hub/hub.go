@@ -66,6 +66,9 @@ type Hub struct {
 	// keysLost has the hashes of the keys of devices that said they lost
 	// them, so that is logged once.
 	keysLost sync.Map
+	// keyKeptFailing is set while reading whether a key is kept fails, so
+	// that is logged once.
+	keyKeptFailing atomic.Bool
 	// suggester works out which device the page offers to add.
 	suggester suggester
 	// ctx ends every recorder when the program stops.

@@ -5,6 +5,8 @@ import (
 	"log/slog"
 	"slices"
 	"time"
+
+	"github.com/Programmer-Den/den-watcher/backend/internal/pairing"
 )
 
 // Forgetter deletes what is kept outside the hub about a device that is gone
@@ -66,7 +68,7 @@ func (h *Hub) removeRemote(ctx context.Context, remote *Remote, keepHistory bool
 	case remote.phone != nil:
 		key = phoneKey(h.phoneSecret, code)
 	case remote.pushed != nil:
-		key = deviceKey(h.phoneSecret, code)
+		key = deviceKey(h.phoneSecret, pairing.Normalize(code))
 	}
 	if err := h.unsave(context.WithoutCancel(ctx), id, keepHistory, key); err != nil {
 		h.recording.Done()

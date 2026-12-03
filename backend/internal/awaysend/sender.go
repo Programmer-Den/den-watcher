@@ -424,7 +424,8 @@ func (s *Sender) Run(ctx context.Context) {
 			// Linux.
 			if now := time.Now(); now.Round(0).Sub(last.Round(0)) > 3*checkEvery {
 				s.mu.Lock()
-				s.asked = s.clock()
+				// "No away port" is counted anew too.
+				s.asked, s.missing = s.clock(), time.Time{}
 				s.mu.Unlock()
 			}
 			s.tick(ctx)

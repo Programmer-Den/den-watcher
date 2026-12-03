@@ -89,9 +89,12 @@ func (h *Hub) awayHeader(code string, ready bool) string {
 	if err != nil {
 		// Not sent while that is not known: it may be kept, and the key
 		// would then go to whatever answers at the device's address.
-		slog.Error("read whether a device keeps its key; not sending it this time", "error", err)
+		if !h.keyKeptFailing.Swap(true) {
+			slog.Error("read whether a device keeps its key; not sending it until that works", "error", err)
+		}
 		return told
 	}
+	h.keyKeptFailing.Store(false)
 	if !kept {
 		told += " " + hex.EncodeToString(key)
 	}
@@ -142,10 +145,11 @@ func (h *Hub) awayKept(code, proof string) {
 	}
 	// Only for a device still added with the code, so an answer that comes
 	// in after it was removed, or given its code again, does not note it.
+	// Held while noting it, as removing the device or giving its code again
+	// forgets the note under it.
 	h.mu.Lock()
-	known := h.deviceWith(code) != nil
-	h.mu.Unlock()
-	if !known {
+	defer h.mu.Unlock()
+	if h.deviceWith(code) == nil {
 		return
 	}
 	if _, err := giveKey(context.WithoutCancel(h.ctx), h.store.DB(), key); err != nil {
