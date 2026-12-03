@@ -15,6 +15,7 @@ import (
 	"database/sql"
 	"encoding/base64"
 	"errors"
+	"log/slog"
 	"math/big"
 	"time"
 )
@@ -58,6 +59,9 @@ func OpenCertificate(ctx context.Context, db *sql.DB, now time.Time) (*Certifica
 		}
 	}
 	if private == nil {
+		if der != nil {
+			slog.Warn("the away port's key in the database could not be read, so a new one replaces it; each phone takes its certificate only after its next push at home")
+		}
 		if private, err = ecdsa.GenerateKey(elliptic.P256(), rand.Reader); err != nil {
 			return nil, err
 		}

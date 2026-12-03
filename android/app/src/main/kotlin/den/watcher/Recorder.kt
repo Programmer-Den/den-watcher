@@ -215,8 +215,11 @@ object Recorder {
         val tried = unmetered && !Hub.waits(address, network, settings.usualNetworks, settings.unreachable, System.currentTimeMillis() / 1000)
         val homeProblem = if (tried) send(context, settings, store, address, url, network, snapshot(), own = false) else null
         if (tried && homeProblem == null) {
-            // Home again: a run of failures away is over.
+            // Home again: what happened away is over, and the next time away
+            // the away port is tried at once.
             settings.awayFailures = 0
+            settings.awayProblem = null
+            settings.nextAway = 0
         }
         // Read after the try at home, whose answer may have told a new one.
         val pin = settings.awayPin
@@ -227,8 +230,10 @@ object Recorder {
         }
         val now = System.currentTimeMillis() / 1000
         if (!Away.due(settings.nextAway, now)) {
-            // What the away port last said stays shown until the next push there.
-            tell(settings, address, settings.awayProblem)
+            // What the away port last said stays shown until the next push
+            // there; when that worked, on a network that looks like home, why
+            // the hub's address did not answer is shown, as the hub may be down.
+            tell(settings, address, settings.awayProblem ?: homeProblem.takeIf { onUsual })
             return
         }
         val away = awayUrl ?: return
@@ -244,6 +249,11 @@ object Recorder {
                     else -> problem
                 }
                 settings.awayProblem = settings.problem
+                // On a network that looks like home, a hub that answers at
+                // neither address is most likely down, which its own message tells.
+                if (problem != null && onUsual && homeProblem != null) {
+                    settings.problem = homeProblem
+                }
                 settings.awayFailures = if (problem == null) 0 else settings.awayFailures + 1
                 settings.nextAway = Away.next(settings.awayFailures, now)
             }
