@@ -44,7 +44,6 @@ type NearbyScan struct {
 // without the Wi-Fi add-on or with none in range. The buffer holds only the
 // machine's own, so device is not stored, as for Add.
 func (b *Buffer) AddWiFi(_ string, at time.Time, nearby *metrics.NearbyWiFi) {
-	nearby = metrics.CleanNearbyWiFi(nearby)
 	if nearby == nil || len(nearby.AccessPoints) == 0 {
 		return
 	}
@@ -63,6 +62,10 @@ func (b *Buffer) AddWiFi(_ string, at time.Time, nearby *metrics.NearbyWiFi) {
 	// A few seconds early still counts, as the readings are not exactly
 	// RecentInterval apart; a clock that went back keeps one at once.
 	if since := at.Sub(b.lastScan); !b.lastScan.IsZero() && since >= 0 && since < ScanEvery-RecentInterval/2 {
+		return
+	}
+	nearby = metrics.CleanNearbyWiFi(nearby)
+	if len(nearby.AccessPoints) == 0 {
 		return
 	}
 	// Also after a failure, so a slow or locked database does not hold up
@@ -87,8 +90,8 @@ func (b *Buffer) AddWiFi(_ string, at time.Time, nearby *metrics.NearbyWiFi) {
 // those minutes has the scans too, and Since deletes both. With more than
 // ScansPerAnswer scans among them, the minutes end before the first scan
 // left out, which follows with them in the next answer, so more is then set.
-// The first minute always stays, as the hub would ask for the same again:
-// when more than ScansPerAnswer come before it, as when the device kept
+// The first minute the hub stores always stays, as it would ask for the same
+// again: when more than ScansPerAnswer come before it, as when the device kept
 // scans but no minutes for a while, ScansPerAnswer of them spread evenly
 // over that time go. None without minutes, as a scan after the last of them
 // follows with the next.
@@ -100,23 +103,30 @@ func (b *Buffer) scansAmong(ctx context.Context, after time.Time, minutes []Minu
 	if err != nil || len(scans) <= ScansPerAnswer {
 		return scans, minutes, false, err
 	}
+	// The first minute the hub stores, as it skips one less than half a
+	// minute after the time it asked after; the answer never ends before
+	// it, or the hub would ask for the same again.
+	first := 0
+	for first < len(minutes)-1 && minutes[first].Time < after.Unix()+int64(SampleInterval/time.Second/2) {
+		first++
+	}
 	cut := scans[ScansPerAnswer].Time
-	if cut <= minutes[0].Time {
-		all, err := b.readScans(ctx, after.Unix(), minutes[0].Time, -1)
+	if cut <= minutes[first].Time {
+		all, err := b.readScans(ctx, after.Unix(), minutes[first].Time, -1)
 		if err != nil {
 			return nil, nil, false, err
 		}
 		// Fewer once the span deleted some meanwhile.
 		if len(all) <= ScansPerAnswer {
-			return all, minutes[:1], len(minutes) > 1, nil
+			return all, minutes[:first+1], len(minutes) > first+1, nil
 		}
 		spread := make([]NearbyScan, 0, ScansPerAnswer)
 		for i := range ScansPerAnswer {
 			spread = append(spread, all[i*len(all)/ScansPerAnswer])
 		}
-		return spread, minutes[:1], len(minutes) > 1, nil
+		return spread, minutes[:first+1], len(minutes) > first+1, nil
 	}
-	kept := 1
+	kept := first + 1
 	for kept < len(minutes) && minutes[kept].Time < cut {
 		kept++
 	}

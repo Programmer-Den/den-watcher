@@ -196,12 +196,18 @@ func TestOnlyAHubGetsTheScansAmongTheMinutes(t *testing.T) {
 	}
 	handler := NewDataOnly(fakeCollector{}, source, nil, nil, nil, nil)
 	var got hub.MinutesAnswer
-	rec := getFromHub(handler, "/api/minutes?after=1700000000", "192.168.1.20:5000")
+	rec := getFromHub(handler, "/api/minutes?after=1700000000&wifi=1", "192.168.1.20:5000")
 	if err := json.NewDecoder(rec.Body).Decode(&got); err != nil || !reflect.DeepEqual(got.WiFi, source.scans) {
 		t.Errorf("GET /api/minutes from a hub = %d with scans %+v, %v; want %+v", rec.Code, got.WiFi, err, source.scans)
 	}
+	// A hub that does not ask for them, as for a server, gets none.
 	got = hub.MinutesAnswer{}
-	rec = get(handler, "/api/minutes?after=1700000000", "192.168.1.20:5000")
+	rec = getFromHub(handler, "/api/minutes?after=1700000000", "192.168.1.20:5000")
+	if err := json.NewDecoder(rec.Body).Decode(&got); err != nil || got.WiFi != nil {
+		t.Errorf("GET /api/minutes without wifi=1 = %d with scans %+v, %v; want none", rec.Code, got.WiFi, err)
+	}
+	got = hub.MinutesAnswer{}
+	rec = get(handler, "/api/minutes?after=1700000000&wifi=1", "192.168.1.20:5000")
 	if err := json.NewDecoder(rec.Body).Decode(&got); err != nil || got.WiFi != nil {
 		t.Errorf("GET /api/minutes without a hub id = %d with scans %+v, %v; want none", rec.Code, got.WiFi, err)
 	}

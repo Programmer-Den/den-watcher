@@ -203,3 +203,27 @@ func TestMinutesEndedByTheScansAreNotNotedAsHandedOut(t *testing.T) {
 		t.Errorf("noted as handed out up to %d, %v; want the last minute of the answer, %d", sent, err, minutes[len(minutes)-1].Time)
 	}
 }
+
+func TestTheAnswerNeverEndsBeforeAMinuteTheHubStores(t *testing.T) {
+	ctx := context.Background()
+	buffer := openTestBuffer(t, 24*time.Hour)
+	start := time.Unix(1_800_000_000, 0)
+	// A minute just after the time the hub asks after, which it skips, then
+	// scans for 5 hours without a minute.
+	if err := buffer.Add(ctx, LocalDevice, start, map[string]float64{"cpu": 1}); err != nil {
+		t.Fatal(err)
+	}
+	for i := range 60 {
+		buffer.AddWiFi(LocalDevice, start.Add(time.Duration(i+1)*ScanEvery), scanOf("0123456789ab"))
+	}
+	for i := range 2 {
+		if err := buffer.Add(ctx, LocalDevice, start.Add(6*time.Hour+time.Duration(i)*time.Minute), map[string]float64{"cpu": 1}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	after := start.Add(-10 * time.Second)
+	minutes, scans, more, err := buffer.SinceWithScans(ctx, hub, after, 100, 1000)
+	if err != nil || len(minutes) != 2 || !more || len(scans) != ScansPerAnswer {
+		t.Errorf("SinceWithScans() = %d minutes, %d scans, more %v, %v; want up to the first minute past half a minute, %d scans and more", len(minutes), len(scans), more, err, ScansPerAnswer)
+	}
+}

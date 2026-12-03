@@ -202,7 +202,13 @@ func (f *fetcher) fetch(ctx context.Context, minute time.Time) bool {
 	var answer MinutesAnswer
 	for range maxAnswersPerFetch {
 		answer = MinutesAnswer{}
-		_, err := f.agent.get(ctx, fmt.Sprintf("%s?after=%d&values=%d", f.agent.minutesURL, f.after, f.pageValues()), maxMinutesBytes, &answer)
+		url := fmt.Sprintf("%s?after=%d&values=%d", f.agent.minutesURL, f.after, f.pageValues())
+		if f.scans != nil && f.scans() {
+			// The scans of the Wi-Fi nearby too, which only a PC or laptop's
+			// are kept of; see keepScans.
+			url += "&wifi=1"
+		}
+		_, err := f.agent.get(ctx, url, maxMinutesBytes, &answer)
 		var status *statusError
 		if errors.As(err, &status) && status.Code == http.StatusNotFound {
 			if f.tooOld.IsZero() {

@@ -66,11 +66,12 @@ func minutesHandler(source MinuteSource) http.HandlerFunc {
 			}
 			values = min(values, n)
 		}
-		// Only a hub gets where the device was, by the Wi-Fi it heard.
+		// Only a hub that asks for them gets where the device was, by the
+		// Wi-Fi it heard: one that keeps them, for a PC or laptop.
 		var minutes []history.Minute
 		var scans []history.NearbyScan
 		var more bool
-		if withScans, ok := source.(ScanSource); ok && hubID != "" {
+		if withScans, ok := source.(ScanSource); ok && hubID != "" && r.URL.Query().Get("wifi") == "1" {
 			minutes, scans, more, err = withScans.SinceWithScans(r.Context(), hubID, time.Unix(after, 0), hub.MinutesPerAnswer, values)
 		} else {
 			minutes, more, err = source.Since(r.Context(), hubID, time.Unix(after, 0), hub.MinutesPerAnswer, values)
