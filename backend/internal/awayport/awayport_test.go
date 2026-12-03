@@ -6,6 +6,7 @@ import (
 	"crypto/tls"
 	"database/sql"
 	"encoding/base64"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -70,11 +71,15 @@ func TestTheAwayPortServesOverTLS(t *testing.T) {
 
 	var seen string
 	client := &http.Client{Transport: &http.Transport{TLSClientConfig: &tls.Config{
-		// As the app does: any certificate with the pinned key.
-		InsecureSkipVerify: true,
+		// As the app does: only a certificate with the pinned key, checked in
+		// VerifyConnection instead of by a certificate authority.
+		InsecureSkipVerify: true, //nolint:gosec // The key is pinned in VerifyConnection.
 		VerifyConnection: func(state tls.ConnectionState) error {
 			sum := sha256.Sum256(state.PeerCertificates[0].RawSubjectPublicKeyInfo)
 			seen = base64.StdEncoding.EncodeToString(sum[:])
+			if seen != cert.Pin {
+				return errors.New("not the pinned key")
+			}
 			return nil
 		},
 	}}}
