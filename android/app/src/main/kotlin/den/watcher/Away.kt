@@ -62,13 +62,14 @@ object Away {
      * Hub.waits). Only when the app knows the away port (known), and then:
      * after a failure on another network than a usual one (onUsual false),
      * where the hub's address does not answer or another device answers at
-     * it, and without a try, when the phone has a network (online). On a
-     * usual network the hub's address should answer, so why it did not is
-     * shown instead.
+     * it, and without a try, when the phone has a network (online). Never on
+     * a usual network, also not on a metered one: the hub's address should
+     * answer there, so why it did not is shown instead.
      */
     fun tryAway(tried: Boolean, homeProblem: Problem?, onUsual: Boolean, online: Boolean, known: Boolean): Boolean = when {
         !known -> false
-        tried -> homeProblem != null && !onUsual
+        onUsual -> false
+        tried -> homeProblem != null
         else -> online
     }
 
@@ -96,21 +97,29 @@ object Away {
         return want.size == 32 && MessageDigest.isEqual(have, want)
     }
 
+    /** The pin socketFactory and hostnameVerifier were made for, and what they made, so pushes in a row reuse a connection. */
+    private var pinned: Triple<String, SSLSocketFactory, HostnameVerifier>? = null
+
     /** Connections that trust only a certificate with the key pin is the SHA-256 of. */
-    fun socketFactory(pin: String): SSLSocketFactory {
-        val context = SSLContext.getInstance("TLS")
-        context.init(null, arrayOf(PinnedTrust(pin)), null)
-        return context.socketFactory
-    }
+    fun socketFactory(pin: String): SSLSocketFactory = forPin(pin).second
 
     /**
      * Checks the name the same way: by the key of the certificate the
      * connection got, as the hub's own certificate names no host. The
      * trust manager refused any other already; this checks once more.
      */
-    fun hostnameVerifier(pin: String): HostnameVerifier = HostnameVerifier { _, session ->
-        val certificate = runCatching { session.peerCertificates.firstOrNull() }.getOrNull()
-        certificate is X509Certificate && matches(certificate, pin)
+    fun hostnameVerifier(pin: String): HostnameVerifier = forPin(pin).third
+
+    @Synchronized
+    private fun forPin(pin: String): Triple<String, SSLSocketFactory, HostnameVerifier> {
+        pinned?.takeIf { it.first == pin }?.let { return it }
+        val context = SSLContext.getInstance("TLS")
+        context.init(null, arrayOf(PinnedTrust(pin)), null)
+        val verifier = HostnameVerifier { _, session ->
+            val certificate = runCatching { session.peerCertificates.firstOrNull() }.getOrNull()
+            certificate is X509Certificate && matches(certificate, pin)
+        }
+        return Triple(pin, context.socketFactory, verifier).also { pinned = it }
     }
 
     private class PinnedTrust(private val pin: String) : X509TrustManager {

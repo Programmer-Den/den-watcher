@@ -30,7 +30,7 @@
     <string name="problem_refused">Der Hub hat die Nutzung abgelehnt. Läuft darauf Den-Watcher 3.5.0 oder neuer?</string>
     <string name="problem_away_unreachable">Der Hub antwortet nicht über das Internet. Ist das Handy online, und ist der Unterwegs-Port am Router weitergeleitet?</string>
     <string name="problem_too_many">Der Hub hat gerade viele Sendungen aus diesem Netz bekommen; der Rest folgt in ein paar Minuten.</string>
-    <string name="problem_away_key">Der Hub hat den Schlüssel dieses Handys über das Internet nicht angenommen. Wurde der Hub neu eingerichtet, lösche die Daten der App und füge das Handy erneut hinzu.</string>
+    <string name="problem_away_key">Der Hub hat den Schlüssel dieses Handys über das Internet nicht angenommen. Wurde das Handy am Hub entfernt oder der Hub neu eingerichtet? Dann lösche die Daten der App und füge das Handy erneut hinzu.</string>
     <string name="battery_title">Akku</string>
     <string name="battery_hint">Manche Handys beenden Apps im Hintergrund, um Akku zu sparen. Fehlen dem Hub Stunden, lass Den-Watcher ohne Akku-Einschränkungen laufen.</string>
     <string name="battery">Akku-Einstellungen</string>

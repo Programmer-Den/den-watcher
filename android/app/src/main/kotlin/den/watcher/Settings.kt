@@ -414,7 +414,7 @@ enum class Problem {
     /** The hub's away port did not answer over the internet. */
     AWAY_UNREACHABLE,
 
-    /** The hub's away port did not take the phone's key, as after the hub lost its database. */
+    /** The hub's away port did not take the phone's key or code, as after the phone was removed there or the hub lost its database. */
     AWAY_KEY,
 
     /** The hub's away port took too many pushes from this address; the next is sent later. */

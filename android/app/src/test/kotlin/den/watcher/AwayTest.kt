@@ -82,6 +82,8 @@ class AwayTest {
         assertFalse(Away.tryAway(tried = true, homeProblem = null, onUsual = false, online = true, known = true))
         // On the usual network, why the hub's address did not answer is shown.
         assertFalse(Away.tryAway(tried = true, homeProblem = Problem.UNREACHABLE, onUsual = true, online = true, known = true))
+        // Never on the usual network, also not on a metered one.
+        assertFalse(Away.tryAway(tried = false, homeProblem = null, onUsual = true, online = true, known = true))
         // Without a network or an away port.
         assertFalse(Away.tryAway(tried = false, homeProblem = null, onUsual = false, online = false, known = true))
         assertFalse(Away.tryAway(tried = true, homeProblem = Problem.UNREACHABLE, onUsual = false, online = true, known = false))
