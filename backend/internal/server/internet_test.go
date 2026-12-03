@@ -94,7 +94,7 @@ func (f *fakeFollower) FollowHub(targets string) { f.told = append(f.told, targe
 
 func TestOnlyTheLinkedHubsInternetTargetsAreFollowed(t *testing.T) {
 	follower := &fakeFollower{}
-	handler := NewDataOnly(fakeCollector{}, nil, nil, nil, follower)
+	handler := NewDataOnly(fakeCollector{}, nil, nil, nil, follower, nil)
 	ask := func(id, targets string) {
 		req := httptest.NewRequest(http.MethodGet, "/api/metrics", nil)
 		req.RemoteAddr = "192.168.1.20:5000"

@@ -1,0 +1,149 @@
+package hub
+
+import (
+	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"sync"
+	"time"
+
+	"github.com/Programmer-Den/den-watcher/backend/internal/pairing"
+)
+
+// DeviceMinutesPath is where a PC or laptop away from home sends the minutes
+// it kept to the away port: POST, with a MinutesAnswer as the body, its
+// pairing code in pairing.CodeHeader and its key in DeviceKeyHeader, answered
+// with a DevicePushAnswer.
+const DeviceMinutesPath = "/api/device/minutes"
+
+// DeviceKeyHeader carries the device's key in hex on a push to the away port.
+// Unlike the pairing code, which the device shows, only the hub and the
+// device know it.
+const DeviceKeyHeader = "Den-Watcher-Device-Key"
+
+// AwayHeader is sent to a device with every request a hub makes once it has
+// an away port and the device's pairing code: "<address> <pin> <key>", where
+// the device reaches the hub from outside the local network (see Away) and
+// the device's key in hex. A request without it tells that the hub has no
+// away port.
+const AwayHeader = "Den-Watcher-Away"
+
+// ErrUnknownDevice is a push to the away port with a pairing code no device
+// on the hub has, or with a wrong key.
+var ErrUnknownDevice = errors.New("no device added on the hub has this pairing code")
+
+// ErrDevicePushTooLarge is a push from a device with more minutes or values
+// than one push may have.
+var ErrDevicePushTooLarge = fmt.Errorf("a push may have at most %d minutes and %d values; send the rest in another push", MinutesPerAnswer, ValuesPerAnswer)
+
+// DevicePushAnswer is the answer to a push of a device.
+type DevicePushAnswer struct {
+	// After is the device's time of the newest minute the hub has; the
+	// device sends the ones after it next.
+	After int64 `json:"after"`
+}
+
+// deviceKey is the key of the device with the pairing code, which it is told
+// at home with AwayHeader: made from the hub's secret, so only the hub can
+// tell it, and not the same as a phone's with the same code.
+func deviceKey(secret []byte, code string) []byte {
+	mac := hmac.New(sha256.New, secret)
+	mac.Write([]byte("den-watcher device key " + code))
+	return mac.Sum(nil)
+}
+
+// awayHeader returns what is sent as AwayHeader to the device with the
+// pairing code, or empty without an away port.
+func (h *Hub) awayHeader(code string) string {
+	away := h.away.Load()
+	if away == nil || away.Address == "" || code == "" {
+		return ""
+	}
+	return away.Address + " " + away.Pin + " " + hex.EncodeToString(deviceKey(h.phoneSecret, pairing.Normalize(code)))
+}
+
+// DeviceKey reports whether key, in hex, is the key of the device with the
+// pairing code. It is checked before a push is read, so a stranger cannot
+// have the hub read a large body.
+func (h *Hub) DeviceKey(code, key string) bool {
+	got, err := hex.DecodeString(key)
+	want := deviceKey(h.phoneSecret, pairing.Normalize(code))
+	return err == nil && subtle.ConstantTimeCompare(got, want) == 1
+}
+
+// ReceiveDevice stores the minutes a device away from home pushed to the away
+// port with its pairing code and key, as the hub stores the ones it fetches,
+// and returns the device's time of the newest minute the hub has.
+func (h *Hub) ReceiveDevice(ctx context.Context, code, key string, push MinutesAnswer) (DevicePushAnswer, error) {
+	if !h.DeviceKey(code, key) {
+		return DevicePushAnswer{}, ErrUnknownDevice
+	}
+	values := 0
+	for _, minute := range push.Minutes {
+		values += len(minute.Values)
+	}
+	if len(push.Minutes) > MinutesPerAnswer || values > ValuesPerAnswer && len(push.Minutes) > 1 {
+		return DevicePushAnswer{}, ErrDevicePushTooLarge
+	}
+	h.mu.Lock()
+	remote := h.deviceWith(pairing.Normalize(code))
+	h.mu.Unlock()
+	if remote == nil {
+		return DevicePushAnswer{}, ErrUnknownDevice
+	}
+	after, err := remote.pushed.receive(ctx, push, time.Now())
+	return DevicePushAnswer{After: after}, err
+}
+
+// deviceWith returns the device with the pairing code, other than a phone,
+// whose minutes the hub fetches, or nil. The caller holds mu.
+func (h *Hub) deviceWith(code string) *Remote {
+	if code == "" {
+		return nil
+	}
+	var found *Remote
+	for _, r := range h.remotes {
+		if r.pushed != nil && subtle.ConstantTimeCompare([]byte(r.Agent.pairingCode()), []byte(code)) == 1 {
+			found = r
+		}
+	}
+	return found
+}
+
+// devicePush lets the minutes of a device be fetched at home and pushed from
+// away, one at a time, as each goes on from where the one before stopped.
+type devicePush struct {
+	mu      sync.Mutex
+	minutes *fetcher
+	// gone is set once the device was removed, so a push that found it
+	// before stores nothing after its data was deleted.
+	gone bool
+}
+
+// fetch is the Fetch of the device's recorder.
+func (d *devicePush) fetch(ctx context.Context, minute time.Time) bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.minutes.fetch(ctx, minute)
+}
+
+// receive stores the minutes of a push, received at now.
+func (d *devicePush) receive(ctx context.Context, push MinutesAnswer, now time.Time) (int64, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.gone {
+		return 0, ErrUnknownDevice
+	}
+	return d.minutes.receive(ctx, push, now)
+}
+
+// remove notes that the device was removed.
+func (d *devicePush) remove() {
+	d.mu.Lock()
+	d.gone = true
+	d.mu.Unlock()
+}

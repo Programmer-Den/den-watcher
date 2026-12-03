@@ -15,8 +15,8 @@ import (
 // which, unlike the pairing code, only the hub and the phone's app know.
 const KeyHeader = "Den-Watcher-Phone-Key"
 
-// Away is where phones reach the hub from outside the local network: the
-// away port, served over HTTPS with the hub's own certificate.
+// Away is where phones and devices reach the hub from outside the local
+// network: the away port, served over HTTPS with the hub's own certificate.
 type Away struct {
 	// Address is the host and port the phones connect to, such as
 	// home.example.org:9444.
@@ -28,8 +28,9 @@ type Away struct {
 	Pin string
 }
 
-// SetAway tells the phones, with each answer to a push, where they reach the
-// hub from outside the local network; the zero Away tells them nothing.
+// SetAway tells the phones, with each answer to a push, and the devices, with
+// each request (see AwayHeader), where they reach the hub from outside the
+// local network; the zero Away tells them nothing.
 func (h *Hub) SetAway(away Away) {
 	h.away.Store(&away)
 }

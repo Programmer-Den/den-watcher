@@ -34,6 +34,9 @@ type Remote struct {
 
 	// phone keeps what a phone pushed; nil for any other device.
 	phone *phone
+	// pushed fetches the minutes of a device that runs den-watcher and takes
+	// the ones it pushes from away; nil for a phone, router or check.
+	pushed *devicePush
 }
 
 // Usage reads the usage of the machine the hub runs on.

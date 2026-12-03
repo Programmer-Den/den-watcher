@@ -94,7 +94,7 @@ func openAwayPort(ctx context.Context, db *sql.DB, h server.Hub, addr, public st
 		return nil, nil, err
 	}
 	away.SetAway(hub.Away{Address: public, Pin: cert.Pin})
-	slog.Info("phones send their usage from away to the away port", "address", public, "pin", cert.Pin)
+	slog.Info("phones and data-only devices send their usage from away to the away port", "address", public, "pin", cert.Pin)
 	return awayport.NewServer(server.NewAway(away)), listener, nil
 }
 

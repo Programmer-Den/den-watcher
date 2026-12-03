@@ -1,0 +1,267 @@
+package awaysend
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/Programmer-Den/den-watcher/backend/internal/history"
+	"github.com/Programmer-Den/den-watcher/backend/internal/hub"
+	"github.com/Programmer-Den/den-watcher/backend/internal/pairing"
+)
+
+const (
+	testHubID = "0123456789abcdef0123456789abcdef"
+	testKey   = "00000000000000000000000000000000000000000000000000000000000000ff"
+)
+
+// fakeHub is a hub's away port, which takes pushes with the code 7KQMX2RP
+// and testKey and answers with the newest minute of each.
+type fakeHub struct {
+	mu     sync.Mutex
+	pushes []hub.MinutesAnswer
+	// status, when set, answers every push with it.
+	status int
+}
+
+func (f *fakeHub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if r.Method != http.MethodPost || r.URL.Path != hub.DeviceMinutesPath {
+		http.NotFound(w, r)
+		return
+	}
+	if f.status != 0 {
+		http.Error(w, "refused", f.status)
+		return
+	}
+	if pairing.Normalize(r.Header.Get(pairing.CodeHeader)) != "7KQMX2RP" || r.Header.Get(hub.DeviceKeyHeader) != testKey {
+		http.Error(w, "wrong", http.StatusForbidden)
+		return
+	}
+	var push hub.MinutesAnswer
+	if err := json.NewDecoder(r.Body).Decode(&push); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	f.pushes = append(f.pushes, push)
+	var after int64
+	if len(push.Minutes) > 0 {
+		after = push.Minutes[len(push.Minutes)-1].Time
+	}
+	_ = json.NewEncoder(w).Encode(hub.DevicePushAnswer{After: after})
+}
+
+func (f *fakeHub) taken() []hub.MinutesAnswer {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.pushes
+}
+
+// startHub starts an away port with its own certificate and returns it with
+// what the hub tells the device with hub.AwayHeader.
+func startHub(t *testing.T) (*fakeHub, string) {
+	t.Helper()
+	f := &fakeHub{}
+	server := httptest.NewTLSServer(f)
+	t.Cleanup(server.Close)
+	sum := sha256.Sum256(server.Certificate().RawSubjectPublicKeyInfo)
+	return f, strings.TrimPrefix(server.URL, "https://") + " " + base64.StdEncoding.EncodeToString(sum[:]) + " " + testKey
+}
+
+// openSender opens a Sender over a buffer of minutes, at the time now
+// returns.
+func openSender(t *testing.T, now *time.Time) (*Sender, *history.Buffer) {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "device.db")
+	buffer, err := history.OpenBuffer(context.Background(), path, 48*time.Hour)
+	if err != nil {
+		t.Fatalf("OpenBuffer() error = %v", err)
+	}
+	t.Cleanup(func() { _ = buffer.Close() })
+	s, err := Open(context.Background(), buffer.DB(), buffer, func() string { return "7KQM-X2RP" })
+	if err != nil {
+		t.Fatalf("Open() error = %v", err)
+	}
+	s.now = func() time.Time { return *now }
+	s.asked = *now
+	return s, buffer
+}
+
+func addMinutes(t *testing.T, buffer *history.Buffer, from time.Time, n int) {
+	t.Helper()
+	for i := range n {
+		at := from.Add(time.Duration(i) * time.Minute)
+		if err := buffer.Add(context.Background(), "", at, map[string]float64{"memory": float64(i)}); err != nil {
+			t.Fatalf("Add() error = %v", err)
+		}
+	}
+}
+
+func TestParseTakesOnlyAWholeAwayHeader(t *testing.T) {
+	pin := base64.StdEncoding.EncodeToString(make([]byte, 32))
+	if got, ok := parse("home.example.org:9444 " + pin + " " + testKey); !ok || got.address != "home.example.org:9444" || got.pin != pin || got.key != testKey {
+		t.Errorf("parse() = %+v, %v; want the address, pin and key", got, ok)
+	}
+	for _, away := range []string{
+		"",
+		"home.example.org:9444 " + pin,
+		"home.example.org " + pin + " " + testKey,
+		"home.example.org:0 " + pin + " " + testKey,
+		"home.example.org:9444 short= " + testKey,
+		"home.example.org:9444 " + pin + " " + testKey[:62],
+		"home.example.org:9444 " + pin + " " + testKey + " more",
+	} {
+		if _, ok := parse(away); ok {
+			t.Errorf("parse(%q) = ok, want refused", away)
+		}
+	}
+}
+
+func TestWhereToSendIsKeptAndForgotten(t *testing.T) {
+	ctx := context.Background()
+	now := time.Unix(1_800_000_000, 0)
+	s, buffer := openSender(t, &now)
+	_, told := startHub(t)
+	s.Linked(testHubID, told)
+
+	again, err := Open(ctx, buffer.DB(), buffer, func() string { return "7KQM-X2RP" })
+	if err != nil || again.target.hub != testHubID || again.target.key != testKey {
+		t.Fatalf("Open() after a restart = %+v, %v; want the away port kept", again.target, err)
+	}
+
+	s.Linked(testHubID, "")
+	again, err = Open(ctx, buffer.DB(), buffer, func() string { return "7KQM-X2RP" })
+	if err != nil || again.target != (target{}) {
+		t.Errorf("Open() once the hub has no away port = %+v, %v; want none", again.target, err)
+	}
+}
+
+func TestSendsOnlyWhileTheHubDoesNotAskOnceAnHour(t *testing.T) {
+	ctx := context.Background()
+	now := time.Unix(1_800_000_000, 0)
+	s, buffer := openSender(t, &now)
+	f, told := startHub(t)
+	addMinutes(t, buffer, now.Add(-3*time.Hour), 150)
+
+	s.tick(ctx)
+	if len(f.taken()) != 0 {
+		t.Fatal("sent without an away port")
+	}
+	s.Linked(testHubID, told)
+	now = now.Add(quietFor - time.Second)
+	s.tick(ctx)
+	if len(f.taken()) != 0 {
+		t.Fatal("sent while the hub asked recently")
+	}
+
+	now = now.Add(time.Second)
+	s.tick(ctx)
+	pushes := f.taken()
+	if len(pushes) != 2 || len(pushes[0].Minutes) != hub.MinutesPerAnswer || !pushes[0].More || len(pushes[1].Minutes) != 30 || pushes[1].More {
+		t.Fatalf("sent %d pushes, want the 150 minutes in two", len(pushes))
+	}
+	if pushes[0].Now != now.Unix() {
+		t.Errorf("Now = %d, want the device's time %d", pushes[0].Now, now.Unix())
+	}
+	// The buffer forgets what the hub has.
+	if fetched, err := buffer.Fetched(ctx, testHubID); err != nil || fetched.Unix() != pushes[1].Minutes[29].Time {
+		t.Errorf("Fetched() = %v, %v; want the newest minute sent", fetched, err)
+	}
+	if left, _, err := buffer.Since(ctx, "", time.Unix(0, 0), 1000, 100_000); err != nil || len(left) != 0 {
+		t.Errorf("the buffer kept %d minutes, %v; want none once the hub has them", len(left), err)
+	}
+
+	addMinutes(t, buffer, now, 5)
+	now = now.Add(every - time.Second)
+	s.tick(ctx)
+	if len(f.taken()) != 2 {
+		t.Fatal("sent again within the hour")
+	}
+	now = now.Add(time.Second)
+	s.tick(ctx)
+	if pushes := f.taken(); len(pushes) != 3 || len(pushes[2].Minutes) != 5 {
+		t.Fatalf("sent %d pushes after the hour, want a third with the 5 new minutes", len(pushes))
+	}
+
+	// The hub asks again, as back home: nothing is sent.
+	now = now.Add(every)
+	s.Linked(testHubID, told)
+	now = now.Add(quietFor - time.Second)
+	s.tick(ctx)
+	if len(f.taken()) != 3 {
+		t.Error("sent while the hub asks again")
+	}
+}
+
+func TestSendingTriesAgainSoonerAfterAFailure(t *testing.T) {
+	ctx := context.Background()
+	now := time.Unix(1_800_000_000, 0)
+	s, buffer := openSender(t, &now)
+	f, told := startHub(t)
+	addMinutes(t, buffer, now.Add(-time.Hour), 10)
+	s.Linked(testHubID, told)
+	f.status = http.StatusServiceUnavailable
+
+	now = now.Add(quietFor)
+	s.tick(ctx)
+	if s.failures != 1 || !s.next.Equal(now.Add(retry)) {
+		t.Fatalf("after a failure: %d failures, next at %v; want 1, in %v", s.failures, s.next, retry)
+	}
+	now = s.next
+	s.tick(ctx)
+	if s.failures != 2 || !s.next.Equal(now.Add(2*retry)) {
+		t.Fatalf("after two failures: %d failures, next at %v; want 2, in %v", s.failures, s.next, 2*retry)
+	}
+	for range 10 {
+		now = s.next
+		s.tick(ctx)
+	}
+	if !s.next.Equal(now.Add(every)) {
+		t.Errorf("after many failures, next in %v; want %v at most", s.next.Sub(now), every)
+	}
+
+	f.mu.Lock()
+	f.status = 0
+	f.mu.Unlock()
+	now = s.next
+	s.tick(ctx)
+	if s.failures != 0 || len(f.taken()) != 1 || !s.next.Equal(now.Add(every)) {
+		t.Errorf("once it works: %d failures, %d pushes, next in %v; want 0, 1, %v", s.failures, len(f.taken()), s.next.Sub(now), every)
+	}
+}
+
+func TestSendsOnlyToTheHubsOwnCertificate(t *testing.T) {
+	ctx := context.Background()
+	now := time.Unix(1_800_000_000, 0)
+	s, buffer := openSender(t, &now)
+	f, told := startHub(t)
+	addMinutes(t, buffer, now.Add(-time.Hour), 10)
+	fields := strings.Fields(told)
+	other := base64.StdEncoding.EncodeToString(make([]byte, 32))
+
+	t.Run("another certificate", func(t *testing.T) {
+		err := s.send(ctx, target{hub: testHubID, address: fields[0], pin: other, key: testKey})
+		if !errors.Is(err, errNotTheHub) || len(f.taken()) != 0 {
+			t.Errorf("send() = %v with %d pushes, want errNotTheHub and none", err, len(f.taken()))
+		}
+	})
+	t.Run("a wrong key", func(t *testing.T) {
+		err := s.send(ctx, target{hub: testHubID, address: fields[0], pin: fields[1], key: strings.Repeat("0", 64)})
+		if !errors.Is(err, errWrongKey) {
+			t.Errorf("send() = %v, want errWrongKey", err)
+		}
+	})
+	if left, _, err := buffer.Since(ctx, "", time.Unix(0, 0), 1000, 100_000); err != nil || len(left) != 10 {
+		t.Errorf("the buffer kept %d minutes, %v; want all 10 when nothing reached the hub", len(left), err)
+	}
+}

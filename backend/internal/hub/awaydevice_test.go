@@ -1,0 +1,152 @@
+package hub
+
+import (
+	"context"
+	"encoding/hex"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/Programmer-Den/den-watcher/backend/internal/history"
+	"github.com/Programmer-Den/den-watcher/backend/internal/pairing"
+)
+
+// startAwayDevice starts a device with the pairing code 7KQMX2RP that
+// records the hub.AwayHeader of the last request with it.
+func startAwayDevice(t *testing.T) (string, func() string) {
+	t.Helper()
+	var mu sync.Mutex
+	var told string
+	device := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get(pairing.CodeHeader) != "7KQMX2RP" {
+			w.Header().Set(pairing.ProblemHeader, "needed")
+			http.Error(w, "needed", http.StatusForbidden)
+			return
+		}
+		mu.Lock()
+		told = r.Header.Get(AwayHeader)
+		mu.Unlock()
+		_, _ = w.Write([]byte(`{"cpu":{"usagePercent":12.5,"cores":4}}`))
+	}))
+	t.Cleanup(device.Close)
+	return strings.TrimPrefix(device.URL, "http://"), func() string {
+		mu.Lock()
+		defer mu.Unlock()
+		return told
+	}
+}
+
+func TestADeviceIsToldTheAwayPortWithItsKey(t *testing.T) {
+	ctx := context.Background()
+	h := openTestHub(t, openTestStore(t), nil)
+	address, told := startAwayDevice(t)
+	if _, err := h.Add(ctx, "Laptop", address, KindPC, "7KQM-X2RP"); err != nil {
+		t.Fatalf("Add() error = %v", err)
+	}
+	remote := h.Remotes()[0]
+	if _, err := remote.watched.Collect(ctx); err != nil || told() != "" {
+		t.Errorf("Collect() without an away port = %v, told %q; want nothing told", err, told())
+	}
+
+	h.SetAway(Away{Address: "home.example.org:9444", Pin: "pin="})
+	if _, err := remote.watched.Collect(ctx); err != nil {
+		t.Fatalf("Collect() error = %v", err)
+	}
+	key := hex.EncodeToString(deviceKey(h.phoneSecret, "7KQMX2RP"))
+	if want := "home.example.org:9444 pin= " + key; told() != want {
+		t.Errorf("told %q, want %q", told(), want)
+	}
+	if key == hex.EncodeToString(phoneKey(h.phoneSecret, "7KQMX2RP")) {
+		t.Error("the device's key is a phone's with the same code")
+	}
+	if !h.DeviceKey("7kqm-x2rp", key) || h.DeviceKey("7KQM-X2RP", key[:62]) || h.DeviceKey("AAAA-BBBB", key) {
+		t.Error("DeviceKey() takes another key, or not the device's own")
+	}
+}
+
+func TestADeviceAwayPushesItsMinutes(t *testing.T) {
+	ctx := context.Background()
+	store := openTestStore(t)
+	h := openTestHub(t, store, nil)
+	address, _ := startAwayDevice(t)
+	if _, err := h.Add(ctx, "Laptop", address, KindPC, "7KQM-X2RP"); err != nil {
+		t.Fatalf("Add() error = %v", err)
+	}
+	if _, err := h.AddPhone(ctx, "Pixel", "AAAA-BBBB"); err != nil {
+		t.Fatalf("AddPhone() error = %v", err)
+	}
+	key := hex.EncodeToString(deviceKey(h.phoneSecret, "7KQMX2RP"))
+
+	// The device's clock is an hour behind the hub's; its minutes are moved
+	// to the hub's time, as fetched ones are.
+	now := time.Now()
+	deviceNow := now.Add(-time.Hour)
+	minute := deviceNow.Truncate(history.SampleInterval)
+	push := MinutesAnswer{Now: deviceNow.Unix(), Minutes: []history.Minute{memoryMinute(minute.Add(-2*time.Minute), 40), memoryMinute(minute.Add(-time.Minute), 41)}}
+
+	for name, wrong := range map[string]struct{ code, key string }{
+		"no key":                {"7KQM-X2RP", ""},
+		"a phone's key":         {"7KQM-X2RP", hex.EncodeToString(phoneKey(h.phoneSecret, "7KQMX2RP"))},
+		"the phone's code":      {"AAAA-BBBB", hex.EncodeToString(deviceKey(h.phoneSecret, "AAAABBBB"))},
+		"a code no one has":     {"CCCC-DDDD", hex.EncodeToString(deviceKey(h.phoneSecret, "CCCCDDDD"))},
+		"another device's code": {"AAAA-BBBB", key},
+	} {
+		if _, err := h.ReceiveDevice(ctx, wrong.code, wrong.key, push); !errors.Is(err, ErrUnknownDevice) {
+			t.Errorf("ReceiveDevice() with %s error = %v, want ErrUnknownDevice", name, err)
+		}
+	}
+	if got := pushedMinutes(t, store, "laptop"); len(got) != 0 {
+		t.Fatalf("stored minutes = %v, want none from a refused push", got)
+	}
+
+	answer, err := h.ReceiveDevice(ctx, "7kqm-x2rp", key, push)
+	if err != nil || answer.After != minute.Add(-time.Minute).Unix() {
+		t.Fatalf("ReceiveDevice() = %+v, %v; want the device's time of its newest minute %d", answer, err, minute.Add(-time.Minute).Unix())
+	}
+	hubMinute := now.Truncate(history.SampleInterval)
+	if got := pushedMinutes(t, store, "laptop"); len(got) != 2 || got[hubMinute.Add(-2*time.Minute).Unix()] != 40 || got[hubMinute.Add(-time.Minute).Unix()] != 41 {
+		t.Errorf("stored minutes = %v, want both at the hub's time", got)
+	}
+
+	tooMany := MinutesAnswer{Now: deviceNow.Unix(), Minutes: make([]history.Minute, MinutesPerAnswer+1)}
+	if _, err := h.ReceiveDevice(ctx, "7KQM-X2RP", key, tooMany); !errors.Is(err, ErrDevicePushTooLarge) {
+		t.Errorf("ReceiveDevice() with too many minutes error = %v, want ErrDevicePushTooLarge", err)
+	}
+}
+
+func TestARemovedDeviceStoresNoPush(t *testing.T) {
+	ctx := context.Background()
+	store := openTestStore(t)
+	h := openTestHub(t, store, nil)
+	address, _ := startAwayDevice(t)
+	if _, err := h.Add(ctx, "Laptop", address, KindPC, "7KQM-X2RP"); err != nil {
+		t.Fatalf("Add() error = %v", err)
+	}
+	remote := h.Remotes()[0]
+
+	// A push that found the device before it was removed stores nothing once
+	// its data is deleted.
+	remote.pushed.mu.Lock()
+	if err := h.Remove(ctx, "laptop", false); err != nil {
+		t.Fatalf("Remove() error = %v", err)
+	}
+	remote.pushed.mu.Unlock()
+	if err := h.waitRemoved(ctx, "laptop", time.Minute); err != nil {
+		t.Fatalf("waitRemoved() error = %v", err)
+	}
+	push := MinutesAnswer{Now: time.Now().Unix(), Minutes: []history.Minute{memoryMinute(time.Now().Add(-time.Minute), 40)}}
+	if _, err := remote.pushed.receive(ctx, push, time.Now()); !errors.Is(err, ErrUnknownDevice) {
+		t.Errorf("receive() after the removal error = %v, want %v", err, ErrUnknownDevice)
+	}
+	key := hex.EncodeToString(deviceKey(h.phoneSecret, "7KQMX2RP"))
+	if _, err := h.ReceiveDevice(ctx, "7KQM-X2RP", key, push); !errors.Is(err, ErrUnknownDevice) {
+		t.Errorf("ReceiveDevice() after the removal error = %v, want %v", err, ErrUnknownDevice)
+	}
+	if got := pushedMinutes(t, store, "laptop"); len(got) != 0 {
+		t.Errorf("minutes of the removed device = %v, want none", got)
+	}
+}

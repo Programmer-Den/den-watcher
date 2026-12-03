@@ -80,8 +80,8 @@
 //	                the one in STATUS_ADDR (set by compose.yaml)
 //	AWAY_ADDR       address of the away port, such as :9444: the one port,
 //	                over HTTPS with the hub's own certificate, that the phones
-//	                send their usage to from outside the local network, when
-//	                the hub's address at home does not answer (default none:
+//	                and data-only devices send their usage to from outside
+//	                the local network, while away from home (default none:
 //	                no away port; not with DATA_ONLY)
 //	AWAY_PUBLIC_HOST  name or public IP address the phones reach the away
 //	                port at from the internet, such as home.example.org

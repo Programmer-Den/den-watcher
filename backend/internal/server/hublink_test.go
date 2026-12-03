@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 	"time"
 
@@ -43,7 +44,7 @@ func hubLinkOf(t *testing.T, handler http.Handler) string {
 
 func TestRemembersTheHubsPage(t *testing.T) {
 	for name, handler := range map[string]http.Handler{
-		"data only": NewDataOnly(fakeCollector{}, nil, nil, nil, nil),
+		"data only": NewDataOnly(fakeCollector{}, nil, nil, nil, nil, nil),
 		"website":   newHandler(device(fakeCollector{}, nil), 0, site),
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -65,7 +66,7 @@ func TestRemembersTheHubsPage(t *testing.T) {
 }
 
 func TestIgnoresInvalidHubPorts(t *testing.T) {
-	handler := NewDataOnly(fakeCollector{}, nil, nil, nil, nil)
+	handler := NewDataOnly(fakeCollector{}, nil, nil, nil, nil, nil)
 	askAsHub(handler, "192.168.1.20:5000", "8090")
 
 	for _, port := range []string{"0", "65536", "-1", "80/evil", "port"} {
@@ -77,7 +78,7 @@ func TestIgnoresInvalidHubPorts(t *testing.T) {
 }
 
 func TestIgnoresRequestsWithoutAValidHubID(t *testing.T) {
-	handler := NewDataOnly(fakeCollector{}, nil, nil, nil, nil)
+	handler := NewDataOnly(fakeCollector{}, nil, nil, nil, nil, nil)
 	for _, id := range []string{"", "not-an-id", "0123456789ABCDEF0123456789ABCDEF"} {
 		askAs(handler, "192.168.1.30:5000", "8090", id)
 	}
@@ -123,12 +124,45 @@ func TestKeepsTheHubAnotherIDAsksAfter(t *testing.T) {
 }
 
 func TestHubLinkOnlyForThisMachine(t *testing.T) {
-	handler := NewDataOnly(fakeCollector{}, nil, nil, nil, nil)
+	handler := NewDataOnly(fakeCollector{}, nil, nil, nil, nil, nil)
 
 	if rec := get(handler, "/api/hub", "192.168.1.20:5000"); rec.Code != http.StatusForbidden {
 		t.Errorf("GET /api/hub from the network = %d, want %d", rec.Code, http.StatusForbidden)
 	}
 	if rec := get(handler, "/api/hub", "[::1]:5000"); rec.Code != http.StatusOK {
 		t.Errorf("GET /api/hub from ::1 = %d, want %d", rec.Code, http.StatusOK)
+	}
+}
+
+type fakeAwayFollower struct{ linked []string }
+
+func (f *fakeAwayFollower) Linked(hubID, away string) {
+	f.linked = append(f.linked, hubID+" "+away)
+}
+
+func TestOnlyTheLinkedHubsAwayPortIsFollowed(t *testing.T) {
+	away := &fakeAwayFollower{}
+	handler := NewDataOnly(fakeCollector{}, nil, nil, nil, nil, away)
+	ask := func(id, told string) {
+		req := httptest.NewRequest(http.MethodGet, "/api/metrics", nil)
+		req.RemoteAddr = "192.168.1.20:5000"
+		req.Host = "192.168.1.9:9393"
+		req.Header.Set(hub.PagePortHeader, "9393")
+		if id != "" {
+			req.Header.Set(hub.HubIDHeader, id)
+		}
+		if told != "" {
+			req.Header.Set(hub.AwayHeader, told)
+		}
+		handler.ServeHTTP(httptest.NewRecorder(), req)
+	}
+	ask(testHubID, "home.example.org:9444 pin= key")
+	ask(otherHubID, "evil.example:443 pin= key")
+	ask("", "evil.example:443 pin= key")
+	// The linked hub without an away port, so the device forgets it.
+	ask(testHubID, "")
+	want := []string{testHubID + " home.example.org:9444 pin= key", testHubID + " "}
+	if !slices.Equal(away.linked, want) {
+		t.Errorf("followed %q, want only the linked hub's %q", away.linked, want)
 	}
 }

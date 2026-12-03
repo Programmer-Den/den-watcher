@@ -57,7 +57,8 @@ type Hub struct {
 	internetTargets atomic.Pointer[string]
 	// phoneSecret is what each phone's key is made from; see phoneKey.
 	phoneSecret []byte
-	// away is where the phones reach the hub from outside; see SetAway.
+	// away is where the phones and devices reach the hub from outside; see
+	// SetAway.
 	away atomic.Pointer[Away]
 	// suggester works out which device the page offers to add.
 	suggester suggester
@@ -498,6 +499,9 @@ func (h *Hub) start(device Device, fixed bool, own []netip.Addr) {
 	agent.pagePort = h.pagePort
 	agent.hubID = h.id
 	agent.internetTargets = h.InternetTargets
+	if !device.ReadByHub() {
+		agent.away = h.awayHeader
+	}
 	agent.maxEntries = h.historyEntries
 	if !device.ReadByHub() || device.Phone {
 		code, err := readCode(h.ctx, h.store.DB(), device.ID)
@@ -540,8 +544,8 @@ func (h *Hub) start(device Device, fixed bool, own []netip.Addr) {
 	case device.Phone:
 		recorder.Fetch = phoneFetch
 	case !device.ReadByHub():
-		fetcher := &fetcher{agent: agent, store: h.store, device: device.ID, maxEntries: h.historyEntries, retention: h.retention}
-		recorder.Fetch = fetcher.fetch
+		remote.pushed = &devicePush{minutes: &fetcher{agent: agent, store: h.store, device: device.ID, maxEntries: h.historyEntries, retention: h.retention}}
+		recorder.Fetch = remote.pushed.fetch
 	}
 	h.recording.Go(func() {
 		defer close(remote.recorded)

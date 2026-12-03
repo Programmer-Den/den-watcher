@@ -30,6 +30,8 @@ type hubLink struct {
 	// internet takes the targets of the internet check the linked hub tells;
 	// nil takes none.
 	internet InternetFollower
+	// away takes where the linked hub's away port is; nil takes none.
+	away AwayFollower
 
 	mu    sync.Mutex
 	url   string
@@ -42,11 +44,14 @@ type hubLink struct {
 func (l *hubLink) remember(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if url, ok := hubURL(r); ok {
-			if id := hubAsking(r); id != "" && l.note(id, url) && l.internet != nil {
-				// Only the hub that collects follows, so another one asking
-				// cannot change what this device connects to.
-				if targets := pairing.Header(r.Header, hub.InternetTargetsHeader); targets != "" {
+			// Only the hub that collects is followed, so another one asking
+			// cannot change what this device connects to.
+			if id := hubAsking(r); id != "" && l.note(id, url) {
+				if targets := pairing.Header(r.Header, hub.InternetTargetsHeader); targets != "" && l.internet != nil {
 					l.internet.FollowHub(targets)
+				}
+				if l.away != nil {
+					l.away.Linked(id, r.Header.Get(hub.AwayHeader))
 				}
 			}
 		}
@@ -74,6 +79,14 @@ func (l *hubLink) note(id, url string) bool {
 // that collects from this machine tells; see metrics.InternetCheck.
 type InternetFollower interface {
 	FollowHub(targets string)
+}
+
+// AwayFollower sends this machine's usage to the away port of the hub that
+// collects from it while that hub cannot reach it; see awaysend.Sender.
+type AwayFollower interface {
+	// Linked takes the id of the hub that asked and its hub.AwayHeader,
+	// empty when it has no away port.
+	Linked(hubID, away string)
 }
 
 // hubURL builds the hub's page address from a request, if it is from a hub.

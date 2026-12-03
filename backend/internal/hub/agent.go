@@ -91,6 +91,9 @@ type Agent struct {
 	// internetTargets returns what is sent as InternetTargetsHeader; nil, or
 	// an empty answer, sends none.
 	internetTargets func() string
+	// away returns what is sent as AwayHeader for the device's pairing code;
+	// nil, or an empty answer, sends none.
+	away func(code string) string
 	// code is the device's pairing code, sent as pairing.CodeHeader; empty
 	// sends none. Guarded by mu, as the page can change it.
 	code string
@@ -255,6 +258,11 @@ func (a *Agent) get(ctx context.Context, url string, limit int64, answer any) (t
 	}
 	if code := a.pairingCode(); code != "" {
 		pairing.SetHeader(request.Header, pairing.CodeHeader, code)
+		if a.away != nil {
+			if away := a.away(code); away != "" {
+				request.Header.Set(AwayHeader, away)
+			}
+		}
 	}
 	if a.ownGeneration != nil {
 		// A connection kept open is checked against the hub's own addresses

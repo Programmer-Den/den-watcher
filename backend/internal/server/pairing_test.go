@@ -55,7 +55,7 @@ func TestAHubCollectsOnlyOnceItGaveThePairingCode(t *testing.T) {
 	t.Cleanup(func() { wrongCodeDelay = delay })
 	source := &fakeMinutes{minutes: []history.Minute{}}
 	for name, handler := range map[string]func(Pairing) http.Handler{
-		"data only": func(p Pairing) http.Handler { return NewDataOnly(fakeCollector{}, source, p, nil, nil) },
+		"data only": func(p Pairing) http.Handler { return NewDataOnly(fakeCollector{}, source, p, nil, nil, nil) },
 		"website": func(p Pairing) http.Handler {
 			return New(Site{Devices: DeviceList(device(fakeCollector{}, nil)), Files: site, Minutes: source, Pairing: p})
 		},
@@ -96,7 +96,7 @@ func TestAHubCollectsOnlyOnceItGaveThePairingCode(t *testing.T) {
 }
 
 func TestEveryHubCollectsWithoutPairing(t *testing.T) {
-	handler := NewDataOnly(fakeCollector{}, nil, nil, nil, nil)
+	handler := NewDataOnly(fakeCollector{}, nil, nil, nil, nil, nil)
 	if rec := getWithCode(handler, "/api/metrics", ""); rec.Code != http.StatusOK {
 		t.Errorf("GET /api/metrics from a hub without pairing = %d, want 200", rec.Code)
 	}
@@ -114,8 +114,8 @@ func TestPairingCodeIsShown(t *testing.T) {
 		want    int
 	}{
 		{"website, from the network", New(Site{Devices: DeviceList(device(fakeCollector{}, nil)), Files: site, Pairing: p}), "192.168.1.20:5000", http.StatusOK},
-		{"data only, on the machine", NewDataOnly(fakeCollector{}, nil, p, nil, nil), "127.0.0.1:5000", http.StatusOK},
-		{"data only, from the network", NewDataOnly(fakeCollector{}, nil, p, nil, nil), "192.168.1.20:5000", http.StatusForbidden},
+		{"data only, on the machine", NewDataOnly(fakeCollector{}, nil, p, nil, nil, nil), "127.0.0.1:5000", http.StatusOK},
+		{"data only, from the network", NewDataOnly(fakeCollector{}, nil, p, nil, nil, nil), "192.168.1.20:5000", http.StatusForbidden},
 	}
 	for _, tt := range tests {
 		rec := get(tt.handler, "/api/pairing", tt.from)
@@ -132,7 +132,7 @@ func TestPairingCodeIsShown(t *testing.T) {
 
 func TestPairingCodeIsShownAtTheAddressListenedOn(t *testing.T) {
 	p := &fakePairing{code: "7KQM-X2RP", paired: map[string]bool{}}
-	handler := NewDataOnly(fakeCollector{}, nil, p, nil, nil)
+	handler := NewDataOnly(fakeCollector{}, nil, p, nil, nil, nil)
 	local := &net.TCPAddr{IP: net.ParseIP("192.168.1.9"), Port: 9393}
 	for from, want := range map[string]int{"192.168.1.9:5000": http.StatusOK, "192.168.1.20:5000": http.StatusForbidden} {
 		req := httptest.NewRequest(http.MethodGet, "/api/pairing", nil)
@@ -148,7 +148,7 @@ func TestPairingCodeIsShownAtTheAddressListenedOn(t *testing.T) {
 }
 
 func TestAHubIDThatIsNoHubIDGetsNoUsageWithoutTheCode(t *testing.T) {
-	handler := NewDataOnly(fakeCollector{}, nil, &fakePairing{code: "7KQM-X2RP", paired: map[string]bool{}}, nil, nil)
+	handler := NewDataOnly(fakeCollector{}, nil, &fakePairing{code: "7KQM-X2RP", paired: map[string]bool{}}, nil, nil, nil)
 	req := httptest.NewRequest(http.MethodGet, "/api/metrics", nil)
 	req.RemoteAddr = "192.168.1.20:5000"
 	req.Host = "192.168.1.9:9393"
@@ -162,7 +162,7 @@ func TestAHubIDThatIsNoHubIDGetsNoUsageWithoutTheCode(t *testing.T) {
 
 func TestARequestWithoutAHubIDIsNotPairedByTheCode(t *testing.T) {
 	p := &fakePairing{code: "7KQM-X2RP", paired: map[string]bool{}}
-	handler := NewDataOnly(fakeCollector{}, nil, p, nil, nil)
+	handler := NewDataOnly(fakeCollector{}, nil, p, nil, nil, nil)
 	req := httptest.NewRequest(http.MethodGet, "/api/metrics", nil)
 	req.RemoteAddr = "192.168.1.20:5000"
 	req.Host = "192.168.1.9:9393"

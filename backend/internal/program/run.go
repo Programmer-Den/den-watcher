@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/Programmer-Den/den-watcher/backend/internal/alerts"
+	"github.com/Programmer-Den/den-watcher/backend/internal/awaysend"
 	"github.com/Programmer-Den/den-watcher/backend/internal/changelog"
 	"github.com/Programmer-Den/den-watcher/backend/internal/energy"
 	"github.com/Programmer-Den/den-watcher/backend/internal/events"
@@ -208,13 +209,13 @@ func Run(ctx context.Context) error {
 	var awayServer *http.Server
 	var awayListener net.Listener
 	if dataOnly {
-		minutes, paired, wait := withBuffer(ctx, sampler, databasePath, bufferSpan, historyEntries, existed)
+		minutes, paired, away, wait := withBuffer(ctx, sampler, databasePath, bufferSpan, historyEntries, existed)
 		waitForRecorders = wait
 		var internet server.InternetFollower
 		if collector.Internet != nil {
 			internet = collector.Internet
 		}
-		handler = server.NewDataOnly(sampler, minutes, paired, hosts, internet)
+		handler = server.NewDataOnly(sampler, minutes, paired, hosts, internet, away)
 		slog.Info("serving only the usage data, for a hub; the website is turned off", "bufferHours", int(bufferSpan/time.Hour))
 	} else {
 		store, err := history.Open(context.Background(), databasePath)
@@ -506,27 +507,37 @@ const reuseFor = history.RecentInterval - time.Second
 
 // withBuffer keeps this device's minutes for a hub that cannot reach it, for
 // up to span, in a buffer in the database at path, until ctx is done, with
-// the pairing code a hub must be given; the returned function waits until the
-// recorder has stopped and closes the database. Of its disks, sensors,
+// the pairing code a hub must be given, and sends them to the hub's away port
+// while the hub cannot reach it (see awaysend); the returned function waits
+// until the recorder and the sending have stopped and closes the database. Of its disks, sensors,
 // network cards and GPUs, the first historyEntries are kept. existed tells
 // that the database was there before this start (see pairing.Open). When the
 // database cannot be opened, the device still serves its usage, without
 // minutes and to every hub: the hub then stores the average of its own
 // readings, as for a device from before they were kept.
-func withBuffer(ctx context.Context, sampler *metrics.Sampler, path string, span time.Duration, historyEntries int, existed bool) (server.MinuteSource, server.Pairing, func()) {
+func withBuffer(ctx context.Context, sampler *metrics.Sampler, path string, span time.Duration, historyEntries int, existed bool) (server.MinuteSource, server.Pairing, server.AwayFollower, func()) {
 	buffer, err := history.OpenBuffer(ctx, path, span)
 	if err != nil {
 		slog.Warn("could not open the database for the usage kept for a hub, so a hub that cannot reach this device has a gap in its history, and any hub can collect from it without the pairing code; set DATABASE_PATH to a writable file",
 			"path", path, "error", err)
-		return nil, nil, func() {}
+		return nil, nil, nil, func() {}
 	}
+	var recording sync.WaitGroup
 	var paired server.Pairing
+	var away server.AwayFollower
 	known, err := buffer.Hubs(ctx)
 	if err == nil {
 		var p *pairing.Pairing
 		if p, err = pairing.Open(ctx, buffer.DB(), existed, known); err == nil {
 			logPairingCode(p)
 			paired = p
+			// The hub knows the device by its pairing code on the away port.
+			if sender, err := awaysend.Open(ctx, buffer.DB(), buffer, p.Code); err == nil {
+				away = sender
+				recording.Go(func() { sender.Run(ctx) })
+			} else {
+				slog.Warn("could not read where the hub's away port is, so this device sends nothing to it while away from home", "path", path, "error", err)
+			}
 		}
 	}
 	if err != nil {
@@ -540,11 +551,10 @@ func withBuffer(ctx context.Context, sampler *metrics.Sampler, path string, span
 		Device:     history.LocalDevice,
 		MaxEntries: historyEntries,
 	}
-	var recording sync.WaitGroup
 	recording.Go(func() { recorder.Run(ctx) })
 	wait := func() {
 		recording.Wait()
 		_ = buffer.Close()
 	}
-	return buffer, paired, wait
+	return buffer, paired, away, wait
 }

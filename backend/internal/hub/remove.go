@@ -89,6 +89,9 @@ func (h *Hub) removeRemote(ctx context.Context, remote *Remote, keepHistory bool
 			remote.phone.gone = true
 			remote.phone.pushing.Unlock()
 		}
+		if remote.pushed != nil {
+			remote.pushed.remove()
+		}
 		slog.Info("stopped collecting from another device", "name", remote.ShownName(), "historyKept", keepHistory)
 		if !keepHistory {
 			h.deleteData(remote)
