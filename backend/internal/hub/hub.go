@@ -564,7 +564,11 @@ func (h *Hub) start(device Device, fixed bool, own []netip.Addr) {
 	case device.Phone:
 		recorder.Fetch = phoneFetch
 	case !device.ReadByHub():
-		remote.pushed = &devicePush{minutes: &fetcher{agent: agent, store: h.store, device: device.ID, maxEntries: h.historyEntries, retention: h.retention}}
+		remote.pushed = &devicePush{minutes: &fetcher{
+			agent: agent, store: h.store, device: device.ID, maxEntries: h.historyEntries, retention: h.retention,
+			// Only a PC or laptop moves, so only its scans tell where it was.
+			scans: func() bool { return remote.Kind() == KindPC }, scanRetention: h.phoneRetention,
+		}}
 		recorder.Fetch = remote.pushed.fetch
 	}
 	h.recording.Go(func() {

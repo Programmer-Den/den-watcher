@@ -21,6 +21,12 @@ type MinuteSource interface {
 	ExtraInfo(ctx context.Context) (map[string]history.ExtraInfo, error)
 }
 
+// ScanSource hands out the minutes of a MinuteSource with the scans of the
+// Wi-Fi networks nearby among them: a buffer (see history.Buffer.SinceWithScans).
+type ScanSource interface {
+	SinceWithScans(ctx context.Context, hub string, after time.Time, minutes, values int) ([]history.Minute, []history.NearbyScan, bool, error)
+}
+
 // valuesWithoutHub is how many values a request without a hub id gets at
 // most per answer, so a client that is not a hub cannot have the machine
 // read many thousands of values for each request. No release fetches
@@ -29,7 +35,7 @@ type MinuteSource interface {
 // just ask more often.
 const valuesWithoutHub = 1_000
 
-// minutesHandler serves GET /api/minutes?after=<unix seconds>[&values=<n>]:
+// minutesHandler serves GET /api/minutes?after=<unix seconds>[&values=<n>][&wifi=1]:
 // the oldest minutes after that time, hub.MinutesPerAnswer at most and
 // hub.ValuesPerAnswer values in all, or fewer when the hub asks for fewer,
 // on this machine's clock, with how the extras among them are described.
@@ -39,6 +45,9 @@ const valuesWithoutHub = 1_000
 // which tells it apart from other hubs. A request without a valid id is not
 // from a hub, so it reads the minutes but deletes none, and the buffer keeps
 // them for its span; it gets valuesWithoutHub values at most per answer.
+// With wifi=1, a hub also gets the scans of the Wi-Fi nearby among the
+// minutes, from a source that keeps them (ScanSource), which may end the
+// minutes earlier.
 func minutesHandler(source MinuteSource) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		now := time.Now().Unix()
@@ -60,7 +69,16 @@ func minutesHandler(source MinuteSource) http.HandlerFunc {
 			}
 			values = min(values, n)
 		}
-		minutes, more, err := source.Since(r.Context(), hubID, time.Unix(after, 0), hub.MinutesPerAnswer, values)
+		// Only a hub that asks for them gets where the device was, by the
+		// Wi-Fi it heard: one that keeps them, for a PC or laptop.
+		var minutes []history.Minute
+		var scans []history.NearbyScan
+		var more bool
+		if withScans, ok := source.(ScanSource); ok && hubID != "" && r.URL.Query().Get("wifi") == "1" {
+			minutes, scans, more, err = withScans.SinceWithScans(r.Context(), hubID, time.Unix(after, 0), hub.MinutesPerAnswer, values)
+		} else {
+			minutes, more, err = source.Since(r.Context(), hubID, time.Unix(after, 0), hub.MinutesPerAnswer, values)
+		}
 		if err != nil {
 			slog.Error("read the minutes for a hub", "error", err)
 			http.Error(w, "could not read the minutes", http.StatusInternalServerError)
@@ -72,7 +90,7 @@ func minutesHandler(source MinuteSource) http.HandlerFunc {
 			http.Error(w, "could not read the minutes", http.StatusInternalServerError)
 			return
 		}
-		writeJSON(w, http.StatusOK, hub.MinutesAnswer{Now: time.Now().Unix(), Minutes: minutes, More: more, Extras: extras})
+		writeJSON(w, http.StatusOK, hub.MinutesAnswer{Now: time.Now().Unix(), Minutes: minutes, More: more, Extras: extras, WiFi: scans})
 	}
 }
 

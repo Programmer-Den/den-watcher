@@ -19,7 +19,8 @@ import (
 
 // MinutesPath is where a device serves the averages it keeps of its own
 // usage, one per minute, for the hub to fetch: GET /api/minutes?after=<unix
-// seconds>[&values=<n>], answered with a MinutesAnswer.
+// seconds>[&values=<n>][&wifi=1], answered with a MinutesAnswer; wifi=1
+// asks for the scans of the Wi-Fi nearby among the minutes too.
 const MinutesPath = "/api/minutes"
 
 // MinutesPerAnswer is how many minutes a device sends at most per answer:
@@ -46,6 +47,11 @@ type MinutesAnswer struct {
 	// stored under, so the hub can draw them though it could not reach the
 	// device while they were measured.
 	Extras map[string]history.ExtraInfo `json:"extras,omitempty"`
+	// WiFi are the scans of the Wi-Fi networks nearby the device kept among
+	// the minutes, after the time asked for up to the last of them, oldest
+	// first, at most history.ScansPerAnswer, so the hub can tell where a
+	// laptop was; only a device without a website of its own keeps them.
+	WiFi []history.NearbyScan `json:"wifi,omitempty"`
 }
 
 const (
@@ -92,6 +98,14 @@ type fetcher struct {
 	// budget, when set, is how long one fetch takes at most instead of
 	// fetchFor, for tests.
 	budget time.Duration
+	// scans, when set, tells whether the scans of the Wi-Fi nearby among the
+	// minutes are kept, as for a PC or laptop, and scanRetention how long:
+	// where the phones were is kept as long (PHONE_RETENTION_DAYS).
+	scans         func() bool
+	scanRetention time.Duration
+	// scansFailing is set while storing the scans fails, so that is logged
+	// once.
+	scansFailing bool
 
 	// after is the time, on the device's clock, of the newest minute fetched
 	// from the device; zero until a fetch works it out from the database, as
@@ -189,7 +203,13 @@ func (f *fetcher) fetch(ctx context.Context, minute time.Time) bool {
 	var answer MinutesAnswer
 	for range maxAnswersPerFetch {
 		answer = MinutesAnswer{}
-		_, err := f.agent.get(ctx, fmt.Sprintf("%s?after=%d&values=%d", f.agent.minutesURL, f.after, f.pageValues()), maxMinutesBytes, &answer)
+		url := fmt.Sprintf("%s?after=%d&values=%d", f.agent.minutesURL, f.after, f.pageValues())
+		if f.scans != nil && f.scans() {
+			// The scans of the Wi-Fi nearby too, which only a PC or laptop's
+			// are kept of; see keepScans.
+			url += "&wifi=1"
+		}
+		_, err := f.agent.get(ctx, url, maxMinutesBytes, &answer)
 		var status *statusError
 		if errors.As(err, &status) && status.Code == http.StatusNotFound {
 			if f.tooOld.IsZero() {
@@ -209,10 +229,14 @@ func (f *fetcher) fetch(ctx context.Context, minute time.Time) bool {
 		previous := f.after
 		if err == nil {
 			minutes, after := f.clean(answer)
-			if err = f.describe(ctx, answer.Extras, minutes); err == nil {
-				if err = f.store.AddMinutes(ctx, f.device, minutes); err == nil {
-					f.after = after
-				}
+			err = f.describe(ctx, answer.Extras, minutes)
+			if err == nil {
+				err = f.store.AddMinutes(ctx, f.device, minutes)
+			}
+			if err == nil {
+				// Only with the minutes, so a retry does not store them twice.
+				f.keepScans(ctx, answer, after, time.Now())
+				f.after = after
 			}
 		}
 		if err != nil {
@@ -248,6 +272,44 @@ func (f *fetcher) fetch(ctx context.Context, minute time.Time) bool {
 	// device then stop, the minute would be lost: the recorder stores its
 	// own, and the device's, fetched later, is not stored again.
 	return !time.Unix(f.after+f.offset, 0).Truncate(history.SampleInterval).Before(minute)
+}
+
+// keepScans stores the scans of the Wi-Fi nearby of an answer from after
+// the minutes the hub has up to after, the device's time of the last minute
+// it stores of the answer, at their time on the hub's clock, as the minutes
+// are moved, for a device whose scans are kept. One older than
+// scanRetention or in the future is left out. Ones that cannot be stored
+// are lost, logged once, rather than keeping the minutes from the history.
+func (f *fetcher) keepScans(ctx context.Context, answer MinutesAnswer, after int64, now time.Time) {
+	if f.scans == nil || len(answer.WiFi) == 0 || !f.scans() {
+		return
+	}
+	var found []history.FoundScan
+	for _, scan := range answer.WiFi {
+		if scan.Time <= f.after || scan.Time > after {
+			continue
+		}
+		at := time.Unix(scan.Time+f.offset, 0)
+		if at.After(now.Add(maxClockJitter)) || f.scanRetention > 0 && at.Before(now.Add(-f.scanRetention)) {
+			continue
+		}
+		if cleaned := metrics.CleanNearbyWiFi(&metrics.NearbyWiFi{AccessPoints: scan.AccessPoints}); len(cleaned.AccessPoints) > 0 {
+			found = append(found, history.FoundScan{At: at, Found: cleaned.AccessPoints})
+		}
+	}
+	if err := f.store.AddDeviceScans(ctx, f.device, found); err != nil {
+		f.scanFailed(err)
+		return
+	}
+	f.scansFailing = false
+}
+
+// scanFailed logs that storing the scans failed, once until it works again.
+func (f *fetcher) scanFailed(err error) {
+	if !f.scansFailing {
+		f.scansFailing = true
+		slog.Error("store the scans of the Wi-Fi nearby the device; they are left out", "device", f.device, "error", err)
+	}
 }
 
 // pageValues returns how many values the device is asked to send at most

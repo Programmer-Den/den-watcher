@@ -338,14 +338,21 @@ func (s *Store) DeleteBefore(ctx context.Context, t time.Time) (int64, error) {
 	if err != nil {
 		return deleted, err
 	}
-	s.shrinkLog(ctx, deleted+hourly+wifi+scans+uses)
+	// Where a PC or laptop was goes with its history at the latest, also
+	// that of one forgotten without being removed on the page.
+	deviceScans, err := s.deleteChunks(ctx, "device_scans", "device, time", `time < ?`, t.Unix())
+	if err != nil {
+		return deleted, err
+	}
+	s.shrinkLog(ctx, deleted+hourly+wifi+scans+uses+deviceScans)
 	return deleted, nil
 }
 
 // DeletePhoneDataBefore deletes where the phones were and the Wi-Fi they were
-// on and scanned before t, which have a retention of their own
-// (PHONE_RETENTION_DAYS, for good by default), in chunks as DeleteBefore
-// does, and the places of the scans the user told nothing of whose newest
+// on and scanned before t, and what the PCs and laptops scanned, which have a
+// retention of their own (PHONE_RETENTION_DAYS, for good by default; the
+// PCs' scans go with their history at the latest, see DeleteBefore), in
+// chunks as DeleteBefore does, and the places of the scans the user told nothing of whose newest
 // scan is older. It returns how many rows were deleted.
 func (s *Store) DeletePhoneDataBefore(ctx context.Context, t time.Time) (int64, error) {
 	connections, err := s.deleteChunks(ctx, "wifi_connections", "device, start", `end_time < ?`, t.UnixMilli())
@@ -357,6 +364,11 @@ func (s *Store) DeletePhoneDataBefore(ctx context.Context, t time.Time) (int64, 
 		return connections + route, err
 	}
 	phoneScans, err := s.deleteChunks(ctx, "phone_scans", "device, time", `time < ?`, t.Unix())
+	if err != nil {
+		return connections + route + phoneScans, err
+	}
+	deviceScans, err := s.deleteChunks(ctx, "device_scans", "device, time", `time < ?`, t.Unix())
+	phoneScans += deviceScans
 	if err != nil {
 		return connections + route + phoneScans, err
 	}
@@ -564,6 +576,12 @@ func (s *Store) DeleteDevice(ctx context.Context, device string) error {
 	if err != nil {
 		return err
 	}
+	// Where a PC or laptop was goes with its history.
+	deviceScans, err := s.deleteChunks(ctx, "device_scans", "device, time", `device = ?`, device)
+	if err != nil {
+		return err
+	}
+	scans += deviceScans
 	s.brokenInfo.Range(func(key, _ any) bool {
 		if key.(brokenInfoKey).device == device {
 			s.brokenInfo.Delete(key)

@@ -550,6 +550,8 @@ func withBuffer(ctx context.Context, sampler *metrics.Sampler, path string, span
 		Collector:  sampler.Reusing(reuseFor),
 		Device:     history.LocalDevice,
 		MaxEntries: historyEntries,
+		// For a hub to tell where a laptop was, from the Wi-Fi it heard.
+		WiFi: buffer,
 	}
 	recording.Go(func() { recorder.Run(ctx) })
 	wait := func() {

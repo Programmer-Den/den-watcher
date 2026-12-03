@@ -50,7 +50,8 @@ CREATE TABLE IF NOT EXISTS buffer_extra_info (
 
 // Buffer keeps the minutes of a device without a history of its own, so a
 // hub that cannot reach it for a while fetches them later and its history
-// has no gap. Minutes are deleted once every hub that fetched them has them,
+// has no gap. It also keeps the scans of the Wi-Fi nearby among them (see
+// AddWiFi). Minutes are deleted once every hub that fetched them has them,
 // and in any case once they are older than Span. It is a table on disk, so a
 // restart of the device loses nothing either.
 type Buffer struct {
@@ -62,6 +63,14 @@ type Buffer struct {
 	mu sync.Mutex
 	// brokenInfo is Store.brokenInfo for the buffer's descriptions.
 	brokenInfo sync.Map
+
+	// scanMu guards lastScan, when the newest scan was kept, scansRead,
+	// set once that was read from the database, and scanFailing, set while
+	// keeping one fails, so that is logged once.
+	scanMu      sync.Mutex
+	lastScan    time.Time
+	scansRead   bool
+	scanFailing bool
 }
 
 // OpenBuffer opens the buffer in the database at path, creating the file and
@@ -74,7 +83,7 @@ func OpenBuffer(ctx context.Context, path string, span time.Duration) (*Buffer, 
 	}
 	// Hubs used to be kept by the address they ask from; a hub is kept by its
 	// id now, and such a row would keep every minute for the span.
-	if _, err := db.ExecContext(ctx, bufferSchema+`DELETE FROM buffer_hubs WHERE length(hub) != 32 OR hub GLOB '*[^0-9a-f]*';`); err != nil {
+	if _, err := db.ExecContext(ctx, bufferSchema+bufferScansSchema+`DELETE FROM buffer_hubs WHERE length(hub) != 32 OR hub GLOB '*[^0-9a-f]*';`); err != nil {
 		_ = db.Close()
 		return nil, err
 	}
@@ -133,6 +142,7 @@ func (b *Buffer) Add(ctx context.Context, _ string, at time.Time, values map[str
 	before := at.Add(-b.span).Unix()
 	for _, query := range []string{
 		`DELETE FROM buffer WHERE time < ?`,
+		`DELETE FROM buffer_scans WHERE time < ?`,
 		`DELETE FROM buffer_extra_info WHERE written < ?`,
 	} {
 		if _, err := tx.ExecContext(ctx, query, before); err != nil {
@@ -170,14 +180,35 @@ const maxBufferHubs = 16
 // that was away for longer than the span still gets every minute kept; one
 // that is gone for good leaves the buffer at a span of minutes.
 func (b *Buffer) Since(ctx context.Context, hub string, after time.Time, minutes, values int) ([]Minute, bool, error) {
+	list, _, more, err := b.since(ctx, hub, after, minutes, values, false)
+	return list, more, err
+}
+
+// SinceWithScans is Since, and also returns the scans of the Wi-Fi nearby
+// among the minutes (see scansAmong), which may end the minutes earlier.
+func (b *Buffer) SinceWithScans(ctx context.Context, hub string, after time.Time, minutes, values int) ([]Minute, []NearbyScan, bool, error) {
+	return b.since(ctx, hub, after, minutes, values, true)
+}
+
+func (b *Buffer) since(ctx context.Context, hub string, after time.Time, minutes, values int, withScans bool) ([]Minute, []NearbyScan, bool, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	list, more, err := readMinutes(ctx, b.db,
 		`SELECT time, COUNT(*) FROM buffer WHERE time > ?1 GROUP BY time ORDER BY time LIMIT ?2`,
 		`SELECT time, metric, value FROM buffer WHERE time > ?1 AND time <= ?2 ORDER BY time`,
 		after, minutes, values)
-	if err != nil || hub == "" {
-		return list, more, err
+	var scans []NearbyScan
+	if err == nil && withScans {
+		// Before the minutes handed out are noted, as it may end them earlier.
+		var cut bool
+		scans, list, cut, err = b.scansAmong(ctx, after, list)
+		more = more || cut
+	}
+	if err != nil {
+		return nil, nil, false, err
+	}
+	if hub == "" {
+		return list, scans, more, nil
 	}
 	var fetched, sent, asked int64
 	known := true
@@ -186,7 +217,7 @@ func (b *Buffer) Since(ctx context.Context, hub string, after time.Time, minutes
 		known, err = false, nil
 	}
 	if err != nil {
-		return nil, false, err
+		return nil, nil, false, err
 	}
 	nowFetched, nowSent := min(after.Unix(), sent), sent
 	if len(list) > 0 {
@@ -196,11 +227,11 @@ func (b *Buffer) Since(ctx context.Context, hub string, after time.Time, minutes
 	// what the hub has, or once a minute that it still asks.
 	now := time.Now()
 	if known && nowFetched == fetched && nowSent == sent && now.Unix()-asked < int64(SampleInterval/time.Second) {
-		return list, more, nil
+		return list, scans, more, nil
 	}
 	tx, err := b.db.BeginTx(ctx, nil)
 	if err != nil {
-		return nil, false, err
+		return nil, nil, false, err
 	}
 	defer func() { _ = tx.Rollback() }()
 	for _, step := range []struct {
@@ -210,12 +241,13 @@ func (b *Buffer) Since(ctx context.Context, hub string, after time.Time, minutes
 		{`INSERT OR REPLACE INTO buffer_hubs (hub, fetched, sent, asked) VALUES (?, ?, ?, ?)`, []any{hub, nowFetched, nowSent, now.Unix()}},
 		{`DELETE FROM buffer_hubs WHERE hub NOT IN (SELECT hub FROM buffer_hubs ORDER BY asked DESC LIMIT ?)`, []any{maxBufferHubs}},
 		{`DELETE FROM buffer WHERE time <= (SELECT MIN(fetched) FROM buffer_hubs)`, nil},
+		{`DELETE FROM buffer_scans WHERE time <= (SELECT MIN(fetched) FROM buffer_hubs)`, nil},
 	} {
 		if _, err := tx.ExecContext(ctx, step.query, step.args...); err != nil {
-			return nil, false, err
+			return nil, nil, false, err
 		}
 	}
-	return list, more, tx.Commit()
+	return list, scans, more, tx.Commit()
 }
 
 // Fetched returns the time up to which the hub with the id has the minutes,
