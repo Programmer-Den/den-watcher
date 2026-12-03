@@ -259,14 +259,16 @@ func (s *Sender) Linked(hubID, away string) string {
 // with a request for the minutes, as when another hub took the link over
 // while it was off. It changes nothing but, when it is the target and proves
 // the key, notes that it asked, so the device does not send to it from away
-// while it fetches at home.
+// while it fetches at home; so does the target without a readable away port.
 func (s *Sender) Asked(hubID, away string) {
 	t, proof, _, ok := parse(away)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if !ok || hubID != s.target.hub || s.target.key == "" || !proves(s.target.key, proof, t) {
+	if hubID != s.target.hub || s.target.key == "" || ok && !proves(s.target.key, proof, t) {
 		return
 	}
+	// Without an away port, or in a form not read, it still fetches at home,
+	// as Linked counts it.
 	s.asked, s.refused = s.clock(), false
 }
 

@@ -548,6 +548,11 @@ func TestTheTargetAskingWithoutTheLinkCountsAsAsking(t *testing.T) {
 	if len(f.taken()) != 0 || !s.asked.Equal(now) {
 		t.Errorf("sent %d pushes, asked %v; want none, asked %v", len(f.taken()), s.asked, now)
 	}
+	// Without an away port it still fetches at home.
+	now = now.Add(quietFor)
+	if s.Asked(testHubID, ""); !s.asked.Equal(now) {
+		t.Errorf("asked %v after the target asked without an away port, want %v", s.asked, now)
+	}
 	before := s.target
 	s.Asked("fedcba9876543210fedcba9876543210", "")
 	if s.target != before {

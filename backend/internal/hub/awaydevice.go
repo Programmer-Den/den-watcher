@@ -107,9 +107,13 @@ func (h *Hub) keyKept(key []byte) (bool, error) {
 	if _, ok := h.keysKept.Load(hash); ok {
 		return true, nil
 	}
+	forgotten := h.keysForgotten.Load()
 	var kept bool
 	err := h.store.DB().QueryRowContext(context.WithoutCancel(h.ctx), `SELECT EXISTS (SELECT 1 FROM hub_phone_keys_given WHERE key_hash = ?)`, hash).Scan(&kept)
-	if kept {
+	// Not cached when the note was deleted meanwhile, as when the owner
+	// gave the code again: the deleting side clears the cache after it
+	// counted, so a note cached before that is cleared too.
+	if kept && h.keysForgotten.Load() == forgotten {
 		h.keysKept.Store(hash, true)
 	}
 	return kept, err
@@ -165,6 +169,7 @@ func (h *Hub) forgetKept(ctx context.Context, key []byte) {
 		slog.Error("forget that a device keeps its key", "error", err)
 		return
 	}
+	h.keysForgotten.Add(1)
 	h.keysKept.Delete(keyHash(key))
 	h.keysLost.Delete(keyHash(key))
 }

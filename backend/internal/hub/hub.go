@@ -63,6 +63,9 @@ type Hub struct {
 	// keysKept has the hashes of the devices' keys they proved they keep
 	// (see awayKept), as read from hub_phone_keys_given.
 	keysKept sync.Map
+	// keysForgotten counts the times a kept note was deleted, so a read of
+	// it that raced with that is not cached.
+	keysForgotten atomic.Uint64
 	// keysLost has the hashes of the keys of devices that said they lost
 	// them, so that is logged once.
 	keysLost sync.Map

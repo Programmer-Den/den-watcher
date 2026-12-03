@@ -75,6 +75,7 @@ func (h *Hub) removeRemote(ctx context.Context, remote *Remote, keepHistory bool
 		return err
 	}
 	if key != nil {
+		h.keysForgotten.Add(1)
 		h.keysKept.Delete(keyHash(key))
 		h.keysLost.Delete(keyHash(key))
 	}
