@@ -144,10 +144,7 @@ const maxAppName = 200
 
 // PhoneScan is what a phone's Wi-Fi saw nearby at Time, Unix seconds on the
 // phone's clock.
-type PhoneScan struct {
-	Time         int64                       `json:"time"`
-	AccessPoints []metrics.NearbyAccessPoint `json:"accessPoints"`
-}
+type PhoneScan = history.NearbyScan
 
 // ScansPerPush is how many scans one push may have.
 const ScansPerPush = 30
@@ -680,6 +677,9 @@ func (f *fetcher) receive(ctx context.Context, answer MinutesAnswer, now time.Ti
 		f.after = max(f.after, now.Add(-f.retention).Unix()-f.offset)
 	}
 	minutes, after := f.clean(answer)
+	if err := f.keepScans(ctx, answer, after, now); err != nil {
+		return 0, err
+	}
 	if err := f.describe(ctx, answer.Extras, minutes); err != nil {
 		return 0, err
 	}

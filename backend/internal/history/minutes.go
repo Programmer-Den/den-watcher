@@ -50,7 +50,7 @@ CREATE TABLE IF NOT EXISTS buffer_extra_info (
 
 // Buffer keeps the minutes of a device without a history of its own, so a
 // hub that cannot reach it for a while fetches them later and its history
-// has no gap. Minutes are deleted once every hub that fetched them has them,
+// has no gap, and the scans of the Wi-Fi networks nearby among them. Minutes are deleted once every hub that fetched them has them,
 // and in any case once they are older than Span. It is a table on disk, so a
 // restart of the device loses nothing either.
 type Buffer struct {
@@ -62,6 +62,12 @@ type Buffer struct {
 	mu sync.Mutex
 	// brokenInfo is Store.brokenInfo for the buffer's descriptions.
 	brokenInfo sync.Map
+
+	// scanMu guards lastScan, when the newest scan was kept, and
+	// scanFailing, set while keeping one fails, so that is logged once.
+	scanMu      sync.Mutex
+	lastScan    time.Time
+	scanFailing bool
 }
 
 // OpenBuffer opens the buffer in the database at path, creating the file and
@@ -74,7 +80,7 @@ func OpenBuffer(ctx context.Context, path string, span time.Duration) (*Buffer, 
 	}
 	// Hubs used to be kept by the address they ask from; a hub is kept by its
 	// id now, and such a row would keep every minute for the span.
-	if _, err := db.ExecContext(ctx, bufferSchema+`DELETE FROM buffer_hubs WHERE length(hub) != 32 OR hub GLOB '*[^0-9a-f]*';`); err != nil {
+	if _, err := db.ExecContext(ctx, bufferSchema+bufferScansSchema+`DELETE FROM buffer_hubs WHERE length(hub) != 32 OR hub GLOB '*[^0-9a-f]*';`); err != nil {
 		_ = db.Close()
 		return nil, err
 	}
@@ -133,6 +139,7 @@ func (b *Buffer) Add(ctx context.Context, _ string, at time.Time, values map[str
 	before := at.Add(-b.span).Unix()
 	for _, query := range []string{
 		`DELETE FROM buffer WHERE time < ?`,
+		`DELETE FROM buffer_scans WHERE time < ?`,
 		`DELETE FROM buffer_extra_info WHERE written < ?`,
 	} {
 		if _, err := tx.ExecContext(ctx, query, before); err != nil {
@@ -210,6 +217,7 @@ func (b *Buffer) Since(ctx context.Context, hub string, after time.Time, minutes
 		{`INSERT OR REPLACE INTO buffer_hubs (hub, fetched, sent, asked) VALUES (?, ?, ?, ?)`, []any{hub, nowFetched, nowSent, now.Unix()}},
 		{`DELETE FROM buffer_hubs WHERE hub NOT IN (SELECT hub FROM buffer_hubs ORDER BY asked DESC LIMIT ?)`, []any{maxBufferHubs}},
 		{`DELETE FROM buffer WHERE time <= (SELECT MIN(fetched) FROM buffer_hubs)`, nil},
+		{`DELETE FROM buffer_scans WHERE time <= (SELECT MIN(fetched) FROM buffer_hubs)`, nil},
 	} {
 		if _, err := tx.ExecContext(ctx, step.query, step.args...); err != nil {
 			return nil, false, err

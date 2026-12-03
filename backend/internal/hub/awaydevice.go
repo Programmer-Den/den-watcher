@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Programmer-Den/den-watcher/backend/internal/history"
 	"github.com/Programmer-Den/den-watcher/backend/internal/pairing"
 )
 
@@ -50,7 +51,7 @@ var ErrUnknownDevice = errors.New("no device added on the hub has this pairing c
 
 // ErrDevicePushTooLarge is a push from a device with more minutes or values
 // than one push may have.
-var ErrDevicePushTooLarge = fmt.Errorf("a push may have at most %d minutes and %d values; send the rest in another push", MinutesPerAnswer, ValuesPerAnswer)
+var ErrDevicePushTooLarge = fmt.Errorf("a push may have at most %d minutes, %d values and %d scans of the Wi-Fi; send the rest in another push", MinutesPerAnswer, ValuesPerAnswer, history.ScansPerAnswer)
 
 // DevicePushAnswer is the answer to a push of a device.
 type DevicePushAnswer struct {
@@ -204,7 +205,7 @@ func (h *Hub) ReceiveDevice(ctx context.Context, code, key string, push MinutesA
 	for _, minute := range push.Minutes {
 		values += len(minute.Values)
 	}
-	if len(push.Minutes) > MinutesPerAnswer || values > ValuesPerAnswer && len(push.Minutes) > 1 {
+	if len(push.Minutes) > MinutesPerAnswer || values > ValuesPerAnswer && len(push.Minutes) > 1 || len(push.WiFi) > history.ScansPerAnswer {
 		return DevicePushAnswer{}, ErrDevicePushTooLarge
 	}
 	h.mu.Lock()

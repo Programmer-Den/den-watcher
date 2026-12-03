@@ -300,7 +300,7 @@ func TestOpenBufferCreatesOnlyItsTables(t *testing.T) {
 		}
 		tables = append(tables, name)
 	}
-	if want := []string{"buffer", "buffer_extra_info", "buffer_hubs"}; !reflect.DeepEqual(tables, want) {
+	if want := []string{"buffer", "buffer_extra_info", "buffer_hubs", "buffer_scans"}; !reflect.DeepEqual(tables, want) {
 		t.Errorf("tables = %v, want only %v", tables, want)
 	}
 }

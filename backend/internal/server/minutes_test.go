@@ -14,6 +14,7 @@ import (
 
 	"github.com/Programmer-Den/den-watcher/backend/internal/history"
 	"github.com/Programmer-Den/den-watcher/backend/internal/hub"
+	"github.com/Programmer-Den/den-watcher/backend/internal/metrics"
 )
 
 type fakeMinutes struct {
@@ -175,5 +176,35 @@ func TestDataOnlyWithoutMinutesLeavesThemOut(t *testing.T) {
 	}
 	if rec := get(handler, "/api/metrics", "192.168.1.20:5000"); rec.Code != http.StatusOK {
 		t.Errorf("GET /api/metrics without minutes = %d, want %d", rec.Code, http.StatusOK)
+	}
+}
+
+type fakeScanMinutes struct {
+	fakeMinutes
+	scans []history.NearbyScan
+}
+
+func (f *fakeScanMinutes) ScansAmong(_ context.Context, after time.Time, minutes []history.Minute) ([]history.NearbyScan, error) {
+	if after.Unix() != 1_700_000_000 || len(minutes) != 1 {
+		return nil, nil
+	}
+	return f.scans, nil
+}
+
+func TestOnlyAHubGetsTheScansAmongTheMinutes(t *testing.T) {
+	source := &fakeScanMinutes{
+		fakeMinutes: fakeMinutes{minutes: []history.Minute{{Time: 1_700_000_060, Values: map[string]float64{"cpu": 12}}}},
+		scans:       []history.NearbyScan{{Time: 1_700_000_030, AccessPoints: []metrics.NearbyAccessPoint{{ID: "0123456789ab", Box: "0123456789ab"}}}},
+	}
+	handler := NewDataOnly(fakeCollector{}, source, nil, nil, nil, nil)
+	var got hub.MinutesAnswer
+	rec := getFromHub(handler, "/api/minutes?after=1700000000", "192.168.1.20:5000")
+	if err := json.NewDecoder(rec.Body).Decode(&got); err != nil || !reflect.DeepEqual(got.WiFi, source.scans) {
+		t.Errorf("GET /api/minutes from a hub = %d with scans %+v, %v; want %+v", rec.Code, got.WiFi, err, source.scans)
+	}
+	got = hub.MinutesAnswer{}
+	rec = get(handler, "/api/minutes?after=1700000000", "192.168.1.20:5000")
+	if err := json.NewDecoder(rec.Body).Decode(&got); err != nil || got.WiFi != nil {
+		t.Errorf("GET /api/minutes without a hub id = %d with scans %+v, %v; want none", rec.Code, got.WiFi, err)
 	}
 }

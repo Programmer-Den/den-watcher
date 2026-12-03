@@ -19,6 +19,7 @@ import (
 
 	"github.com/Programmer-Den/den-watcher/backend/internal/history"
 	"github.com/Programmer-Den/den-watcher/backend/internal/hub"
+	"github.com/Programmer-Den/den-watcher/backend/internal/metrics"
 	"github.com/Programmer-Den/den-watcher/backend/internal/pairing"
 )
 
@@ -593,5 +594,22 @@ func TestTheKeyOfTheHubSentToIsNeverTrimmed(t *testing.T) {
 	again, err := Open(ctx, buffer.DB(), buffer, func() string { return "7KQM-X2RP" })
 	if err != nil || again.keys[testHubID] != testKey || len(again.keys) != maxKeys+1 {
 		t.Errorf("Open() after %d more keys = %d keys, the hub's %q, %v; want the hub's kept and %d", maxKeys+2, len(again.keys), again.keys[testHubID], err, maxKeys+1)
+	}
+}
+
+func TestAPushHasTheScansAmongItsMinutes(t *testing.T) {
+	ctx := context.Background()
+	now := time.Unix(1_800_000_000, 0)
+	s, buffer := openSender(t, &now)
+	f, told := startHub(t)
+	from := now.Add(-time.Hour)
+	addMinutes(t, buffer, from, 10)
+	buffer.AddWiFi("", from.Add(3*time.Minute), &metrics.NearbyWiFi{AccessPoints: []metrics.NearbyAccessPoint{{ID: "0123456789ab", Box: "0123456789ab", SSID: "Café"}}})
+	s.Linked(testHubID, told)
+	now = now.Add(quietFor)
+	s.tick(ctx)
+	pushes := f.taken()
+	if len(pushes) != 1 || len(pushes[0].WiFi) != 1 || pushes[0].WiFi[0].Time != from.Add(3*time.Minute).Unix() || pushes[0].WiFi[0].AccessPoints[0].SSID != "Café" {
+		t.Errorf("pushes %+v, want one with the scan at its time", pushes)
 	}
 }
