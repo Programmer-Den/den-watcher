@@ -121,12 +121,13 @@ func Run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	// Before the other away settings are checked, so this is the error told.
+	if dataOnly && strings.TrimSpace(os.Getenv("AWAY_ADDR")) != "" {
+		return errors.New("AWAY_ADDR is set, but DATA_ONLY turns off the hub the phones send to; set it on the hub instead, or unset one of the two")
+	}
 	awayAddr, awayPublic, err := awaySettings()
 	if err != nil {
 		return err
-	}
-	if dataOnly && awayAddr != "" {
-		return errors.New("AWAY_ADDR is set, but DATA_ONLY turns off the hub the phones send to; set it on the hub instead, or unset one of the two")
 	}
 	if dataOnly && statusAddr != "" {
 		return errors.New("STATUS_ADDR is set, but DATA_ONLY turns off the website and history the status page needs; set it on the hub instead, or unset one of the two")

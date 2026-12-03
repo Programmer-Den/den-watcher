@@ -209,8 +209,6 @@ object Recorder {
             tell(settings, address, send(context, settings, store, address, url, null, snapshot(), own = true))
             return
         }
-        val pin = settings.awayPin
-        val awayUrl = Away.pushUrl(settings.awayAddress)?.takeIf { settings.sendsFromAway }
         val network = Networks.current(context)
         val unmetered = unmetered(context)
         val onUsual = network != null && network in settings.usualNetworks
@@ -220,6 +218,9 @@ object Recorder {
             // Home again: a run of failures away is over.
             settings.awayFailures = 0
         }
+        // Read after the try at home, whose answer may have told a new one.
+        val pin = settings.awayPin
+        val awayUrl = Away.pushUrl(settings.awayAddress)?.takeIf { settings.sendsFromAway }
         if (!Away.tryAway(tried, homeProblem, onUsual, online(context), awayUrl != null)) {
             tell(settings, address, if (tried) homeProblem else if (unmetered) Problem.UNREACHABLE else Problem.NOT_HOME)
             return

@@ -32,6 +32,7 @@
     <string name="problem_away_unreachable">The hub does not answer over the internet. Is the phone online, and is the away port forwarded on the router?</string>
     <string name="problem_too_many">The hub took many pushes from this network at once; the rest follows in a few minutes.</string>
     <string name="problem_away_key">The hub did not take this phone\'s key over the internet. Was the phone removed on the hub, or the hub set up anew? Then clear the app\'s data and add the phone again.</string>
+    <string name="problem_away_certificate">Something else answered at the hub\'s internet address, without the hub\'s certificate. On a hotel or public Wi-Fi, sign in there first. Was the hub set up anew? Then clear the app\'s data and add the phone again.</string>
     <string name="battery_title">Battery</string>
     <string name="battery_hint">Some phones stop apps in the background to save battery. If the hub misses hours, let Den-Watcher run without battery restrictions.</string>
     <string name="battery">Battery settings</string>

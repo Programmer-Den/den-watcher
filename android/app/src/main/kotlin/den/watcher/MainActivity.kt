@@ -114,5 +114,6 @@ class MainActivity : Screen() {
         Problem.AWAY_UNREACHABLE -> R.string.problem_away_unreachable
         Problem.TOO_MANY -> R.string.problem_too_many
         Problem.AWAY_KEY -> R.string.problem_away_key
+        Problem.AWAY_CERTIFICATE -> R.string.problem_away_certificate
     }
 }

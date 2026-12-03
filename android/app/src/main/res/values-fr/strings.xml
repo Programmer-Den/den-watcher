@@ -31,6 +31,7 @@
     <string name="problem_away_unreachable">Le hub ne répond pas par Internet. Le téléphone est-il en ligne, et le port d\'accès à distance est-il redirigé sur le routeur ?</string>
     <string name="problem_too_many">Le hub a reçu beaucoup d\'envois de ce réseau d\'un coup ; le reste suit dans quelques minutes.</string>
     <string name="problem_away_key">Le hub n\'a pas accepté la clé de ce téléphone par Internet. Le téléphone a-t-il été retiré du hub, ou le hub réinstallé ? Effacez alors les données de l\'application et ajoutez à nouveau le téléphone.</string>
+    <string name="problem_away_certificate">Autre chose a répondu à l\'adresse Internet du hub, sans le certificat du hub. Sur le Wi-Fi d\'un hôtel ou d\'un lieu public, connectez-vous d\'abord. Le hub a-t-il été réinstallé ? Effacez alors les données de l\'application et ajoutez à nouveau le téléphone.</string>
     <string name="battery_title">Batterie</string>
     <string name="battery_hint">Certains téléphones arrêtent les apps en arrière-plan pour économiser la batterie. S\'il manque des heures au hub, laissez Den-Watcher fonctionner sans restriction de batterie.</string>
     <string name="battery">Réglages de la batterie</string>

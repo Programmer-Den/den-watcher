@@ -97,7 +97,7 @@ object Away {
         return want.size == 32 && MessageDigest.isEqual(have, want)
     }
 
-    /** The pin socketFactory and hostnameVerifier were made for, and what they made, so pushes in a row reuse a connection. */
+    /** The pin socketFactory and hostnameVerifier were last made for, and what they made, so they are not made anew for every push. */
     private var pinned: Triple<String, SSLSocketFactory, HostnameVerifier>? = null
 
     /** Connections that trust only a certificate with the key pin is the SHA-256 of. */

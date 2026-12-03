@@ -417,6 +417,13 @@ enum class Problem {
     /** The hub's away port did not take the phone's key or code, as after the phone was removed there or the hub lost its database. */
     AWAY_KEY,
 
+    /**
+     * Something answered at the away port with a certificate without the
+     * hub's key: the hub was set up anew, or a network in between, such as a
+     * hotel Wi-Fi's sign-in page, answers in its place.
+     */
+    AWAY_CERTIFICATE,
+
     /** The hub's away port took too many pushes from this address; the next is sent later. */
     TOO_MANY,
 }

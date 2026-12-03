@@ -5,6 +5,7 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import javax.net.ssl.HttpsURLConnection
+import javax.net.ssl.SSLHandshakeException
 
 /** Sends the phone's usage to the hub. */
 object Hub {
@@ -124,6 +125,9 @@ object Hub {
                 HTTP_TOO_MANY_REQUESTS -> Answer.Failed(Problem.TOO_MANY)
                 else -> Answer.Failed(Problem.REFUSED)
             }
+        } catch (_: SSLHandshakeException) {
+            // With a pin: something answered at the away port, but without the hub's key.
+            Answer.Failed(if (pin.isEmpty()) Problem.UNREACHABLE else Problem.AWAY_CERTIFICATE)
         } catch (_: IOException) {
             Answer.Failed(Problem.UNREACHABLE)
         } catch (_: org.json.JSONException) {
