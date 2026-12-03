@@ -167,6 +167,8 @@ func TestTheKeyIsKeptOnceTheHubLeavesItOut(t *testing.T) {
 	}
 	// The hub without an away port for a while, as when it restarts: the
 	// key stays.
+	s.Linked(testHubID, "")
+	now = now.Add(missingFor)
 	if none := s.Linked(testHubID, ""); none != "" || s.target != (target{}) || s.keys[testHubID] != testKey {
 		t.Errorf("Linked() without an away port = %q, %+v, key %q; want no answer and the key kept", none, s.target, s.keys[testHubID])
 	}
@@ -196,8 +198,14 @@ func TestWhereToSendIsKeptAndForgotten(t *testing.T) {
 		t.Fatalf("Open() after a restart = %+v, %v; want the away port kept", again.target, err)
 	}
 
-	// Without an away port, the address is forgotten but the key kept, as
-	// the hub gives it once.
+	// Without an away port for a moment, as right after the hub started,
+	// nothing changes; for a while, the address is forgotten but the key
+	// kept, as the hub gives it once.
+	s.Linked(testHubID, "")
+	if s.target.address == "" {
+		t.Fatal("the away port was forgotten as soon as the hub told none")
+	}
+	now = now.Add(missingFor)
 	s.Linked(testHubID, "")
 	again, err = Open(ctx, buffer.DB(), buffer, func() string { return "7KQM-X2RP" })
 	if err != nil || again.target != (target{}) || again.keys[testHubID] != testKey {

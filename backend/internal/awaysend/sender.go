@@ -68,6 +68,10 @@ CREATE TABLE IF NOT EXISTS away_keys (
 	given INTEGER NOT NULL
 );`
 
+// missingFor is how long the hub must tell no away port before the device
+// forgets it, as a hub that just started asks before it set it up.
+const missingFor = 5 * time.Minute
+
 // maxKeys is how many hubs' keys the device keeps: the ones given most
 // recently. More than any home network has collecting from one device.
 const maxKeys = 16
@@ -110,6 +114,11 @@ type Sender struct {
 	refused bool
 	// keys has the key each hub gave, by its id.
 	keys map[string]string
+	// missing is since when the hub tells no away port, while the device
+	// still knows one; zero while it tells one.
+	missing time.Time
+	// unreadable is set once a header that cannot be read was logged.
+	unreadable bool
 
 	// The state of Run.
 	next     time.Time
@@ -154,11 +163,26 @@ func (s *Sender) Linked(hubID, away string) string {
 	t, withKey, ok := parse(away)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.asked = s.clock()
+	now := s.clock()
+	s.asked = now
 	// The hub asked at home, so a key it refused may work again.
 	s.refused = false
 	if ok {
 		t.hub = hubID
+		s.unreadable, s.missing = false, time.Time{}
+	} else if away != "" && !s.unreadable {
+		s.unreadable = true
+		slog.Warn("the hub told its away port in a form this device does not read, so it sends nothing over the internet; update both to the same version", "address", strings.SplitN(strings.TrimSpace(away), " ", 2)[0])
+	}
+	// A hub that just started may ask before it set up its away port: only
+	// once it told none for a while is the away port forgotten.
+	if away == "" && s.target.hub == hubID && s.target.address != "" {
+		if s.missing.IsZero() {
+			s.missing = now
+		}
+		if now.Sub(s.missing) < missingFor {
+			return ""
+		}
 	}
 	// Each hub gives its key once, so it is kept apart per hub, also while
 	// another hub collects for a while or the hub tells no away port, as
@@ -255,8 +279,6 @@ func (s *Sender) keep(t target, away string) {
 	case t.address != "":
 	case away == "" && before.address != "":
 		slog.Info("the hub has no away port, or this device is not a PC or laptop there, so it sends nothing over the internet")
-	case away != "":
-		slog.Warn("the hub told its away port in a form this device does not read, so it sends nothing over the internet; update both to the same version", "address", strings.SplitN(strings.TrimSpace(away), " ", 2)[0])
 	}
 }
 

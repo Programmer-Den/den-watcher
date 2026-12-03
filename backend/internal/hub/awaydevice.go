@@ -81,10 +81,14 @@ func (h *Hub) awayHeader(code string, ready bool) string {
 		return told
 	}
 	key := deviceKey(h.phoneSecret, pairing.Normalize(code))
-	if kept, err := h.keyKept(key); err != nil || !kept {
-		if err != nil {
-			slog.Error("read whether a device keeps its key; sending it", "error", err)
-		}
+	kept, err := h.keyKept(key)
+	if err != nil {
+		// Not sent while that is not known: it may be kept, and the key
+		// would then go to whatever answers at the device's address.
+		slog.Error("read whether a device keeps its key; not sending it this time", "error", err)
+		return told
+	}
+	if !kept {
 		told += " " + hex.EncodeToString(key)
 	}
 	return told
@@ -123,6 +127,14 @@ func (h *Hub) awayKept(code, proof string) {
 		return
 	}
 	if kept, err := h.keyKept(key); err != nil || kept {
+		return
+	}
+	// Only for a device still added with the code, so an answer that comes
+	// in after it was removed, or given its code again, does not note it.
+	h.mu.Lock()
+	known := h.deviceWith(pairing.Normalize(code)) != nil
+	h.mu.Unlock()
+	if !known {
 		return
 	}
 	if _, err := giveKey(context.WithoutCancel(h.ctx), h.store.DB(), key); err != nil {

@@ -340,6 +340,10 @@ func TestADeviceThatDoesNotAnswerForTheKeyIsNotGivenIt(t *testing.T) {
 
 func TestADeviceThatLostItsKeyIsNotGivenItAgainOnItsWord(t *testing.T) {
 	h := openTestHub(t, openTestStore(t), nil)
+	address, _ := startAwayDevice(t)
+	if _, err := h.Add(context.Background(), "Laptop", address, KindPC, "7KQM-X2RP"); err != nil {
+		t.Fatalf("Add() error = %v", err)
+	}
 	h.SetAway(Away{Address: "home.example.org:9444", Pin: "pin="})
 	key := deviceKey(h.phoneSecret, "7KQMX2RP")
 	h.awayKept("7KQMX2RP", hex.EncodeToString(keptProof(key)))
@@ -350,5 +354,15 @@ func TestADeviceThatLostItsKeyIsNotGivenItAgainOnItsWord(t *testing.T) {
 	}
 	if _, warned := h.keysLost.Load(keyHash(key)); !warned {
 		t.Error("not warned that the device lost its key")
+	}
+}
+
+func TestAProofForARemovedDeviceIsNotNoted(t *testing.T) {
+	h := openTestHub(t, openTestStore(t), nil)
+	key := deviceKey(h.phoneSecret, "7KQMX2RP")
+	// As an answer that came in after the device was removed.
+	h.awayKept("7KQMX2RP", hex.EncodeToString(keptProof(key)))
+	if kept, err := h.keyKept(key); err != nil || kept {
+		t.Errorf("keyKept() after a proof of no device = %v, %v; want false", kept, err)
 	}
 }
