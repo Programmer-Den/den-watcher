@@ -34,7 +34,7 @@ func TestBufferKeepsAScanEveryFiveMinutesAmongTheMinutes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	scans, kept, cut, err := buffer.ScansAmong(ctx, start.Add(-time.Second), minutes)
+	scans, kept, cut, err := buffer.scansAmong(ctx, start.Add(-time.Second), minutes)
 	if err != nil || cut || len(kept) != len(minutes) || len(scans) != 2 || scans[0].Time != start.Unix() || scans[1].Time != start.Add(ScanEvery).Unix() || scans[0].AccessPoints[0].ID != "0123456789ab" {
 		t.Fatalf("ScansAmong() the first 6 minutes = %+v, %v; want the scans at 0 and 5 minutes", scans, err)
 	}
@@ -44,10 +44,10 @@ func TestBufferKeepsAScanEveryFiveMinutesAmongTheMinutes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if scans, _, _, err = buffer.ScansAmong(ctx, last, minutes); err != nil || len(scans) != 1 || scans[0].Time != start.Add(2*ScanEvery).Unix() {
+	if scans, _, _, err = buffer.scansAmong(ctx, last, minutes); err != nil || len(scans) != 1 || scans[0].Time != start.Add(2*ScanEvery).Unix() {
 		t.Errorf("ScansAmong() the rest = %+v, %v; want the scan at 10 minutes", scans, err)
 	}
-	if scans, _, _, err = buffer.ScansAmong(ctx, last, nil); err != nil || scans != nil {
+	if scans, _, _, err = buffer.scansAmong(ctx, last, nil); err != nil || scans != nil {
 		t.Errorf("ScansAmong() without minutes = %+v, %v; want none", scans, err)
 	}
 	// Once the hub has every minute, the scans are deleted with them.
@@ -91,7 +91,7 @@ func TestTooManyScansEndTheMinutesBeforeTheFirstLeftOut(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	scans, kept, cut, err := buffer.ScansAmong(ctx, start.Add(-time.Second), minutes)
+	scans, kept, cut, err := buffer.scansAmong(ctx, start.Add(-time.Second), minutes)
 	if err != nil || !cut || len(scans) != ScansPerAnswer || len(kept) != ScansPerAnswer || kept[len(kept)-1].Time < scans[len(scans)-1].Time {
 		t.Fatalf("ScansAmong() = %d scans, %d minutes, cut %v, %v; want %d of each, cut", len(scans), len(kept), cut, err, ScansPerAnswer)
 	}
@@ -101,7 +101,7 @@ func TestTooManyScansEndTheMinutesBeforeTheFirstLeftOut(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if scans, _, cut, err = buffer.ScansAmong(ctx, after, minutes); err != nil || cut || len(scans) != 40-ScansPerAnswer {
+	if scans, _, cut, err = buffer.scansAmong(ctx, after, minutes); err != nil || cut || len(scans) != 40-ScansPerAnswer {
 		t.Errorf("ScansAmong() the rest = %d scans, cut %v, %v; want %d", len(scans), cut, err, 40-ScansPerAnswer)
 	}
 }
@@ -176,9 +176,30 @@ func TestScansBeforeTheFirstMinuteAreSpreadNotLost(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	scans, kept, more, err := buffer.ScansAmong(ctx, start.Add(-time.Second), minutes)
+	scans, kept, more, err := buffer.scansAmong(ctx, start.Add(-time.Second), minutes)
 	if err != nil || len(scans) != ScansPerAnswer || len(kept) != 1 || !more || scans[0].Time != start.Unix() || scans[ScansPerAnswer-1].Time < start.Add(4*time.Hour).Unix() {
 		t.Errorf("ScansAmong() = %d scans from %d to %d, %d minutes, more %v, %v; want %d spread over the 5 hours, the first minute and more",
 			len(scans), scans[0].Time, scans[len(scans)-1].Time, len(kept), more, err, ScansPerAnswer)
+	}
+}
+
+func TestMinutesEndedByTheScansAreNotNotedAsHandedOut(t *testing.T) {
+	ctx := context.Background()
+	buffer := openTestBuffer(t, 24*time.Hour)
+	start := time.Unix(1_800_000_000, 0)
+	for i := range 40 {
+		at := start.Add(time.Duration(i) * ScanEvery)
+		buffer.AddWiFi(LocalDevice, at, scanOf("0123456789ab"))
+		if err := buffer.Add(ctx, LocalDevice, at.Add(time.Second), map[string]float64{"cpu": 1}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	minutes, scans, more, err := buffer.SinceWithScans(ctx, hub, start.Add(-time.Second), 100, 1000)
+	if err != nil || !more || len(scans) != ScansPerAnswer || len(minutes) != ScansPerAnswer {
+		t.Fatalf("SinceWithScans() = %d minutes, %d scans, more %v, %v; want %d each and more", len(minutes), len(scans), more, err, ScansPerAnswer)
+	}
+	var sent int64
+	if err := buffer.DB().QueryRowContext(ctx, `SELECT sent FROM buffer_hubs WHERE hub = ?`, hub).Scan(&sent); err != nil || sent != minutes[len(minutes)-1].Time {
+		t.Errorf("noted as handed out up to %d, %v; want the last minute of the answer, %d", sent, err, minutes[len(minutes)-1].Time)
 	}
 }

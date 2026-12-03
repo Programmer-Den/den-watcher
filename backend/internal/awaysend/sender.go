@@ -83,7 +83,7 @@ type Source interface {
 	Since(ctx context.Context, hub string, after time.Time, minutes, values int) ([]history.Minute, bool, error)
 	ExtraInfo(ctx context.Context) (map[string]history.ExtraInfo, error)
 	Fetched(ctx context.Context, hub string) (time.Time, error)
-	ScansAmong(ctx context.Context, after time.Time, minutes []history.Minute) ([]history.NearbyScan, []history.Minute, bool, error)
+	SinceWithScans(ctx context.Context, hub string, after time.Time, minutes, values int) ([]history.Minute, []history.NearbyScan, bool, error)
 }
 
 // target is the away port of the hub that collects from the device, as the
@@ -510,16 +510,11 @@ func (s *Sender) send(ctx context.Context, t target) error {
 		}
 		// Asking after a time tells the buffer that the hub has everything up
 		// to it, as when the hub asks itself.
-		minutes, more, err := s.source.Since(ctx, t.hub, after, hub.MinutesPerAnswer, cmp.Or(s.values, hub.ValuesPerAnswer))
-		if err != nil {
-			return err
-		}
 		// With the Wi-Fi heard meanwhile, so the hub can tell where it was.
-		scans, minutes, cut, err := s.source.ScansAmong(ctx, after, minutes)
+		minutes, scans, more, err := s.source.SinceWithScans(ctx, t.hub, after, hub.MinutesPerAnswer, cmp.Or(s.values, hub.ValuesPerAnswer))
 		if err != nil {
 			return err
 		}
-		more = more || cut
 		extras, err := history.ExtrasAmong(ctx, s.source.ExtraInfo, minutes)
 		if err != nil {
 			return err

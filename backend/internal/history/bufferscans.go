@@ -82,8 +82,8 @@ func (b *Buffer) AddWiFi(_ string, at time.Time, nearby *metrics.NearbyWiFi) {
 	b.scanFailing = false
 }
 
-// ScansAmong returns the scans kept from after up to the last of minutes, as
-// Since returned them for after, and the minutes they go with: a hub that has
+// scansAmong returns the scans kept from after up to the last of minutes, as
+// Since read them for after, and the minutes they go with: a hub that has
 // those minutes has the scans too, and Since deletes both. With more than
 // ScansPerAnswer scans among them, the minutes end before the first scan
 // left out, which follows with them in the next answer, so more is then set.
@@ -92,7 +92,7 @@ func (b *Buffer) AddWiFi(_ string, at time.Time, nearby *metrics.NearbyWiFi) {
 // scans but no minutes for a while, ScansPerAnswer of them spread evenly
 // over that time go. None without minutes, as a scan after the last of them
 // follows with the next.
-func (b *Buffer) ScansAmong(ctx context.Context, after time.Time, minutes []Minute) ([]NearbyScan, []Minute, bool, error) {
+func (b *Buffer) scansAmong(ctx context.Context, after time.Time, minutes []Minute) ([]NearbyScan, []Minute, bool, error) {
 	if len(minutes) == 0 {
 		return nil, minutes, false, nil
 	}
@@ -106,6 +106,10 @@ func (b *Buffer) ScansAmong(ctx context.Context, after time.Time, minutes []Minu
 		if err != nil {
 			return nil, nil, false, err
 		}
+		// Fewer once the span deleted some meanwhile.
+		if len(all) <= ScansPerAnswer {
+			return all, minutes[:1], len(minutes) > 1, nil
+		}
 		spread := make([]NearbyScan, 0, ScansPerAnswer)
 		for i := range ScansPerAnswer {
 			spread = append(spread, all[i*len(all)/ScansPerAnswer])
@@ -116,7 +120,13 @@ func (b *Buffer) ScansAmong(ctx context.Context, after time.Time, minutes []Minu
 	for kept < len(minutes) && minutes[kept].Time < cut {
 		kept++
 	}
-	return scans[:ScansPerAnswer], minutes[:kept], true, nil
+	// Those after the last minute follow with it in the next answer.
+	last := minutes[kept-1].Time
+	scans = scans[:ScansPerAnswer]
+	for len(scans) > 0 && scans[len(scans)-1].Time > last {
+		scans = scans[:len(scans)-1]
+	}
+	return scans, minutes[:kept], true, nil
 }
 
 // readScans reads the scans after from up to to, the oldest first, at most

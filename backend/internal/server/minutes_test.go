@@ -184,11 +184,9 @@ type fakeScanMinutes struct {
 	scans []history.NearbyScan
 }
 
-func (f *fakeScanMinutes) ScansAmong(_ context.Context, after time.Time, minutes []history.Minute) ([]history.NearbyScan, []history.Minute, bool, error) {
-	if after.Unix() != 1_700_000_000 || len(minutes) != 1 {
-		return nil, minutes, false, nil
-	}
-	return f.scans, minutes, false, nil
+func (f *fakeScanMinutes) SinceWithScans(ctx context.Context, hub string, after time.Time, minutes, values int) ([]history.Minute, []history.NearbyScan, bool, error) {
+	list, more, err := f.Since(ctx, hub, after, minutes, values)
+	return list, f.scans, more, err
 }
 
 func TestOnlyAHubGetsTheScansAmongTheMinutes(t *testing.T) {

@@ -21,10 +21,10 @@ type MinuteSource interface {
 	ExtraInfo(ctx context.Context) (map[string]history.ExtraInfo, error)
 }
 
-// ScanSource has the scans of the Wi-Fi networks nearby among the minutes of
-// a MinuteSource: a buffer's (see history.Buffer.ScansAmong).
+// ScanSource hands out the minutes of a MinuteSource with the scans of the
+// Wi-Fi networks nearby among them: a buffer (see history.Buffer.SinceWithScans).
 type ScanSource interface {
-	ScansAmong(ctx context.Context, after time.Time, minutes []history.Minute) ([]history.NearbyScan, []history.Minute, bool, error)
+	SinceWithScans(ctx context.Context, hub string, after time.Time, minutes, values int) ([]history.Minute, []history.NearbyScan, bool, error)
 }
 
 // valuesWithoutHub is how many values a request without a hub id gets at
@@ -66,22 +66,19 @@ func minutesHandler(source MinuteSource) http.HandlerFunc {
 			}
 			values = min(values, n)
 		}
-		minutes, more, err := source.Since(r.Context(), hubID, time.Unix(after, 0), hub.MinutesPerAnswer, values)
+		// Only a hub gets where the device was, by the Wi-Fi it heard.
+		var minutes []history.Minute
+		var scans []history.NearbyScan
+		var more bool
+		if withScans, ok := source.(ScanSource); ok && hubID != "" {
+			minutes, scans, more, err = withScans.SinceWithScans(r.Context(), hubID, time.Unix(after, 0), hub.MinutesPerAnswer, values)
+		} else {
+			minutes, more, err = source.Since(r.Context(), hubID, time.Unix(after, 0), hub.MinutesPerAnswer, values)
+		}
 		if err != nil {
 			slog.Error("read the minutes for a hub", "error", err)
 			http.Error(w, "could not read the minutes", http.StatusInternalServerError)
 			return
-		}
-		// Only a hub gets where the device was, by the Wi-Fi it heard.
-		var scans []history.NearbyScan
-		if source, ok := source.(ScanSource); ok && hubID != "" {
-			var cut bool
-			if scans, minutes, cut, err = source.ScansAmong(r.Context(), time.Unix(after, 0), minutes); err != nil {
-				slog.Error("read the scans of the Wi-Fi nearby for a hub", "error", err)
-				http.Error(w, "could not read the minutes", http.StatusInternalServerError)
-				return
-			}
-			more = more || cut
 		}
 		extras, err := history.ExtrasAmong(r.Context(), source.ExtraInfo, minutes)
 		if err != nil {

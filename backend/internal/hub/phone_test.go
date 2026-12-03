@@ -169,7 +169,7 @@ func TestThePhonesScansCountAtTheirOwnTime(t *testing.T) {
 	now := time.Now()
 	phoneNow := now.Add(-time.Hour)
 	ap := metrics.NearbyAccessPoint{ID: "0000000000aa", Box: "0000000000bb", SSID: "Office", SignalPercent: 60}
-	push := Push{Now: phoneNow.Unix(), WiFi: []PhoneScan{
+	push := Push{Now: phoneNow.Unix(), WiFi: []history.NearbyScan{
 		{Time: phoneNow.Unix(), AccessPoints: []metrics.NearbyAccessPoint{ap}},
 		{Time: phoneNow.Add(-3 * time.Hour).Unix(), AccessPoints: []metrics.NearbyAccessPoint{ap, {ID: "bad"}}},
 		{Time: phoneNow.Add(-60 * 24 * time.Hour).Unix(), AccessPoints: []metrics.NearbyAccessPoint{ap}},
@@ -217,7 +217,7 @@ func TestThePhonesScansCountAtTheirOwnTime(t *testing.T) {
 		t.Errorf("scan from 60 days ago = %+v, %v; want it kept", scan, err)
 	}
 
-	if _, err := h.Receive(ctx, "7KQM-X2RP", Push{Now: phoneNow.Unix(), WiFi: make([]PhoneScan, ScansPerPush+1)}); !errors.Is(err, ErrPushTooLarge) {
+	if _, err := h.Receive(ctx, "7KQM-X2RP", Push{Now: phoneNow.Unix(), WiFi: make([]history.NearbyScan, ScansPerPush+1)}); !errors.Is(err, ErrPushTooLarge) {
 		t.Errorf("Receive() with %d scans error = %v, want %v", ScansPerPush+1, err, ErrPushTooLarge)
 	}
 }
@@ -649,7 +649,7 @@ func TestAScanThatWasNotStoredComesAgain(t *testing.T) {
 	}
 	now := time.Now()
 	ap := metrics.NearbyAccessPoint{ID: "0000000000aa", Box: "0000000000bb", SSID: "Office", SignalPercent: 60}
-	push := Push{Now: now.Unix(), WiFi: []PhoneScan{{Time: now.Unix(), AccessPoints: []metrics.NearbyAccessPoint{ap}}}}
+	push := Push{Now: now.Unix(), WiFi: []history.NearbyScan{{Time: now.Unix(), AccessPoints: []metrics.NearbyAccessPoint{ap}}}}
 	// The scans cannot be stored, as when the database is busy.
 	if _, err := store.DB().ExecContext(ctx, `ALTER TABLE phone_scans RENAME TO phone_scans_away`); err != nil {
 		t.Fatal(err)
@@ -697,7 +697,7 @@ func TestThePhonesScansAreKeptAndCountedEachByItsOwnRetention(t *testing.T) {
 	}
 	ap := metrics.NearbyAccessPoint{ID: "0000000000aa", Box: "0000000000bb", SSID: "Office", SignalPercent: 60}
 	old, deleted := now.Add(-3*24*time.Hour), now.Add(-2*time.Hour)
-	push := Push{Now: now.Unix(), WiFi: []PhoneScan{
+	push := Push{Now: now.Unix(), WiFi: []history.NearbyScan{
 		{Time: old.Unix(), AccessPoints: []metrics.NearbyAccessPoint{ap}},
 		{Time: deleted.Unix(), AccessPoints: []metrics.NearbyAccessPoint{ap}},
 	}}

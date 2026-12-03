@@ -57,7 +57,7 @@ type Push struct {
 	// WiFi are the scans of the Wi-Fi networks nearby the phone kept, oldest
 	// first, at most ScansPerPush of them, also from while it was away, so
 	// the hub can tell where it was.
-	WiFi []PhoneScan `json:"wifi,omitempty"`
+	WiFi []history.NearbyScan `json:"wifi,omitempty"`
 	// Uses are the times apps were in use on the phone and it was unlocked,
 	// which the phone kept, at most UsesPerPush of them, also from while it
 	// was away. Each is sent once it is over.
@@ -141,10 +141,6 @@ const UsesPerPush = 500
 // maxAppName is the longest package name or app name kept, in bytes; a
 // longer one is cut.
 const maxAppName = 200
-
-// PhoneScan is what a phone's Wi-Fi saw nearby at Time, Unix seconds on the
-// phone's clock.
-type PhoneScan = history.NearbyScan
 
 // ScansPerPush is how many scans one push may have.
 const ScansPerPush = 30
@@ -428,7 +424,7 @@ func (p *phone) receiveWiFi(ctx context.Context, push Push, now time.Time) (int6
 		p.wifiAfter = 0
 	}
 	scans := slices.Clone(push.WiFi)
-	slices.SortStableFunc(scans, func(a, b PhoneScan) int { return cmp.Compare(a.Time, b.Time) })
+	slices.SortStableFunc(scans, func(a, b history.NearbyScan) int { return cmp.Compare(a.Time, b.Time) })
 	after := p.wifiAfter
 	var found []history.FoundScan
 	type countedScan struct {
