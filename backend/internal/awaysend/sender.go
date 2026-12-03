@@ -61,7 +61,16 @@ CREATE TABLE IF NOT EXISTS away_send (
 	address TEXT NOT NULL,
 	pin     TEXT NOT NULL,
 	key     TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS away_keys (
+	hub   TEXT PRIMARY KEY,
+	key   TEXT NOT NULL,
+	given INTEGER NOT NULL
 );`
+
+// maxKeys is how many hubs' keys the device keeps: the ones given most
+// recently. More than any home network has collecting from one device.
+const maxKeys = 16
 
 // Source has the minutes the device keeps for its hub; see history.Buffer.
 type Source interface {
@@ -99,6 +108,8 @@ type Sender struct {
 	// refused is set once the away port refused the device's key, until the
 	// hub asks again.
 	refused bool
+	// keys has the key each hub gave, by its id.
+	keys map[string]string
 
 	// The state of Run.
 	next     time.Time
@@ -115,9 +126,24 @@ func Open(ctx context.Context, db *sql.DB, source Source, code func() string) (*
 	if _, err := db.ExecContext(ctx, schema); err != nil {
 		return nil, err
 	}
-	s := &Sender{db: db, source: source, code: code}
+	s := &Sender{db: db, source: source, code: code, keys: map[string]string{}}
 	err := db.QueryRowContext(ctx, `SELECT hub, address, pin, key FROM away_send`).Scan(&s.target.hub, &s.target.address, &s.target.pin, &s.target.key)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return nil, err
+	}
+	rows, err := db.QueryContext(ctx, `SELECT hub, key FROM away_keys`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var hubID, key string
+		if err := rows.Scan(&hubID, &key); err != nil {
+			return nil, err
+		}
+		s.keys[hubID] = key
+	}
+	if err := rows.Err(); err != nil {
 		return nil, err
 	}
 	s.asked = s.clock()
@@ -146,11 +172,14 @@ func (s *Sender) Linked(hubID, away string) string {
 	if ok {
 		t.hub = hubID
 	}
-	// The hub gives the key once: it is kept while the same hub leaves it
-	// out, as once the device proved it keeps it, or tells no away port for
-	// a while, as when it is turned off and on again.
-	if !withKey && s.target.hub == hubID {
-		t.hub, t.key = hubID, s.target.key
+	// Each hub gives its key once, so it is kept apart per hub, also while
+	// another hub collects for a while or the hub tells no away port, as
+	// when it is turned off and on again.
+	if withKey {
+		s.keepKey(hubID, t.key)
+	}
+	if ok {
+		t.key = s.keys[hubID]
 	}
 	if t != s.target {
 		s.keep(t, away)
@@ -167,13 +196,34 @@ func (s *Sender) Linked(hubID, away string) string {
 	return hex.EncodeToString(mac.Sum(nil))
 }
 
+// keepKey keeps the key the hub with the id gave, in the database too. The
+// caller holds mu.
+func (s *Sender) keepKey(hubID, key string) {
+	if s.keys[hubID] == key {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	_, err := s.db.ExecContext(ctx, `INSERT OR REPLACE INTO away_keys (hub, key, given) VALUES (?, ?, ?)`, hubID, key, s.clock().Unix())
+	if err == nil {
+		_, err = s.db.ExecContext(ctx, `DELETE FROM away_keys WHERE hub NOT IN (SELECT hub FROM away_keys ORDER BY given DESC LIMIT ?)`, maxKeys)
+	}
+	if err != nil {
+		// Kept as it was, so the proof says none and the hub gives it again.
+		slog.Error("keep the key the hub gave for its away port; it is given again", "error", err)
+		return
+	}
+	s.keys[hubID] = key
+}
+
 // keep makes t where the device sends, in the database too, from what the
 // hub told. The caller holds mu.
 func (s *Sender) keep(t target, away string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	var err error
-	if t == (target{}) {
+	if t.address == "" {
+		t = target{}
 		_, err = s.db.ExecContext(ctx, `DELETE FROM away_send`)
 	} else {
 		_, err = s.db.ExecContext(ctx, `INSERT OR REPLACE INTO away_send (id, hub, address, pin, key) VALUES (1, ?, ?, ?, ?)`, t.hub, t.address, t.pin, t.key)
@@ -192,7 +242,7 @@ func (s *Sender) keep(t target, away string) {
 	case away == "" && before.address != "":
 		slog.Info("the hub has no away port, or this device is not a PC or laptop there, so it sends nothing over the internet")
 	case away != "":
-		slog.Warn("the hub told its away port in a form this device does not read, so it sends nothing over the internet; update both to the same version", "told", away)
+		slog.Warn("the hub told its away port in a form this device does not read, so it sends nothing over the internet; update both to the same version", "address", strings.SplitN(strings.TrimSpace(away), " ", 2)[0])
 	}
 }
 
@@ -321,10 +371,10 @@ func (s *Sender) send(ctx context.Context, t target) error {
 		// sent is too large for the connection; one that found no hub, as
 		// while it is off, says nothing about that.
 		var netErr net.Error
-		if connected.Load() && errors.As(err, &netErr) && netErr.Timeout() && ctx.Err() == nil {
+		if errors.Is(err, errTooLarge) || connected.Load() && errors.As(err, &netErr) && netErr.Timeout() && ctx.Err() == nil {
 			if values := cmp.Or(s.values, hub.ValuesPerAnswer); values > 1 {
 				s.values = values / 2
-				slog.Info("a push to the hub's away port ran out of time; sending fewer values per push", "values", s.values)
+				slog.Info("a push to the hub's away port ran out of time or was too large; sending fewer values per push", "values", s.values)
 			}
 		}
 		if err != nil {
@@ -352,6 +402,9 @@ func (s *Sender) hubAsked() bool {
 	return s.clock().Sub(s.asked) < quietFor
 }
 
+// errTooLarge is a push with more than the hub takes at once.
+var errTooLarge = errors.New("the push is larger than the hub takes at once")
+
 // errWrongKey is a push the hub refused for the device's pairing code or key.
 var errWrongKey = errors.New("the hub does not know this device's pairing code and key; it tells the key again once it reaches the device at home")
 
@@ -377,6 +430,8 @@ func (s *Sender) push(ctx context.Context, client *http.Client, t target, code s
 	case http.StatusOK:
 	case http.StatusForbidden:
 		return hub.DevicePushAnswer{}, errWrongKey
+	case http.StatusRequestEntityTooLarge:
+		return hub.DevicePushAnswer{}, errTooLarge
 	default:
 		return hub.DevicePushAnswer{}, fmt.Errorf("the away port answered %s", response.Status)
 	}

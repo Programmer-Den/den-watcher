@@ -266,8 +266,10 @@ func (a *Agent) get(ctx context.Context, url string, limit int64, answer any) (t
 	if code := a.pairingCode(); code != "" {
 		pairing.SetHeader(request.Header, pairing.CodeHeader, code)
 		// Only when fetching the minutes, which the hub does only while the
-		// device answers, once a minute, so the key goes out rarely and not
-		// to whatever took the device's address after it left.
+		// device answers, once a minute. The key goes along only until the
+		// device proved it keeps it (see Hub.awayHeader), so once that
+		// happened, whatever takes the device's address after it left does
+		// not get it; before, it could, as it could the pairing code.
 		if a.away != nil && url != a.url {
 			if away := a.away(code, a.awayReady.Load()); away != "" {
 				request.Header.Set(AwayHeader, away)

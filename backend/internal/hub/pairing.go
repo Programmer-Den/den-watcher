@@ -129,9 +129,13 @@ func (h *Hub) SetCode(ctx context.Context, id, code string) error {
 	if err := storeCode(context.WithoutCancel(ctx), h.store.DB(), id, code); err != nil {
 		return err
 	}
-	remote.Agent.setPairingCode(code)
-	// Given again, as the owner's way to hand a PC its away key once more.
+	// Given again, as the owner's way to hand a PC its away key once more;
+	// the old code's key is no longer of use.
+	if old := remote.Agent.pairingCode(); old != "" {
+		h.forgetKept(ctx, deviceKey(h.phoneSecret, pairing.Normalize(old)))
+	}
 	h.forgetKept(ctx, deviceKey(h.phoneSecret, pairing.Normalize(code)))
+	remote.Agent.setPairingCode(code)
 	slog.Info("changed the pairing code of another device", "name", remote.ShownName())
 	return nil
 }

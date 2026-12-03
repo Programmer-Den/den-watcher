@@ -161,6 +161,9 @@ func TestTheAwayPortTakesOnlyDevicePushesWithTheKey(t *testing.T) {
 			t.Errorf("push with %s = %d %s, want 403", name, rec.Code, rec.Body)
 		}
 	}
+	if rec := send("AAAA-BBBB", "d1", strings.NewReader(`{"now":1800000000,"minutes":[],"pad":"`+strings.Repeat("x", hub.MaxPushBytes)+`"}`)); rec.Code != http.StatusRequestEntityTooLarge {
+		t.Errorf("push larger than the hub reads = %d, want 413", rec.Code)
+	}
 	if rec := send("AAAA-BBBB", "d1", strings.NewReader(`{"now":`)); rec.Code != http.StatusBadRequest {
 		t.Errorf("push that is no JSON = %d, want 400", rec.Code)
 	}

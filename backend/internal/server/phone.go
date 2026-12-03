@@ -54,6 +54,10 @@ func NewAway(h AwayHub) http.Handler {
 		}
 		var push hub.MinutesAnswer
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, hub.MaxPushBytes)).Decode(&push); err != nil {
+			if tooLarge := (*http.MaxBytesError)(nil); errors.As(err, &tooLarge) {
+				writeJSON(w, http.StatusRequestEntityTooLarge, problemResponse{problemRequest, "the minutes are larger than the hub reads; send fewer values per push"})
+				return
+			}
 			writeJSON(w, http.StatusBadRequest, problemResponse{problemRequest, "the minutes are not valid JSON: " + err.Error()})
 			return
 		}

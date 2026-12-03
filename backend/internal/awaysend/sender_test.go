@@ -167,15 +167,20 @@ func TestTheKeyIsKeptOnceTheHubLeavesItOut(t *testing.T) {
 	}
 	// The hub without an away port for a while, as when it restarts: the
 	// key stays.
-	if none := s.Linked(testHubID, ""); none != "" || s.target.key != testKey || s.target.address != "" {
-		t.Errorf("Linked() without an away port = %q, %+v; want no answer and the key kept", none, s.target)
+	if none := s.Linked(testHubID, ""); none != "" || s.target != (target{}) || s.keys[testHubID] != testKey {
+		t.Errorf("Linked() without an away port = %q, %+v, key %q; want no answer and the key kept", none, s.target, s.keys[testHubID])
 	}
 	if again := s.Linked(testHubID, withoutKey); again != kept {
 		t.Errorf("Linked() once the away port is back = %q, want the proof %q", again, kept)
 	}
-	// Another hub does not get this one's proof or key.
-	if other := s.Linked("fedcba9876543210fedcba9876543210", withoutKey); other != "none" || s.target.key != "" {
+	// Another hub does not get this one's proof or key, and this one's key
+	// stays for when it collects again.
+	const otherHub = "fedcba9876543210fedcba9876543210"
+	if other := s.Linked(otherHub, withoutKey); other != "none" || s.target.key != "" {
 		t.Errorf("Linked() of another hub = %q, key %q; want none and no key", other, s.target.key)
+	}
+	if back := s.Linked(testHubID, withoutKey); back != kept {
+		t.Errorf("Linked() once the first hub collects again = %q, want its proof %q", back, kept)
 	}
 }
 
@@ -195,14 +200,8 @@ func TestWhereToSendIsKeptAndForgotten(t *testing.T) {
 	// the hub gives it once.
 	s.Linked(testHubID, "")
 	again, err = Open(ctx, buffer.DB(), buffer, func() string { return "7KQM-X2RP" })
-	if err != nil || again.target != (target{hub: testHubID, key: testKey}) {
-		t.Errorf("Open() once the hub has no away port = %+v, %v; want only the key", again.target, err)
-	}
-	// Another hub forgets it all.
-	s.Linked("fedcba9876543210fedcba9876543210", "")
-	again, err = Open(ctx, buffer.DB(), buffer, func() string { return "7KQM-X2RP" })
-	if err != nil || again.target != (target{}) {
-		t.Errorf("Open() once another hub collects = %+v, %v; want none", again.target, err)
+	if err != nil || again.target != (target{}) || again.keys[testHubID] != testKey {
+		t.Errorf("Open() once the hub has no away port = %+v, keys %v, %v; want no away port and the key", again.target, again.keys, err)
 	}
 }
 
@@ -418,5 +417,23 @@ func TestAPushThatRunsOutOfTimeSendsFewerValues(t *testing.T) {
 	err := s.send(ctx, target{hub: testHubID, address: "127.0.0.1:1", pin: strings.Fields(told)[1], key: testKey})
 	if err == nil || s.values != 0 {
 		t.Errorf("send() to no hub = %v, values %d; want an error and the values as they were", err, s.values)
+	}
+}
+
+func TestAPushTooLargeForTheHubSendsFewerValues(t *testing.T) {
+	ctx := context.Background()
+	now := time.Unix(1_800_000_000, 0)
+	s, buffer := openSender(t, &now)
+	f, told := startHub(t)
+	addMinutes(t, buffer, now.Add(-time.Hour), 10)
+	s.Linked(testHubID, told)
+	f.mu.Lock()
+	f.status = http.StatusRequestEntityTooLarge
+	f.mu.Unlock()
+
+	now = now.Add(quietFor)
+	s.tick(ctx)
+	if s.values != hub.ValuesPerAnswer/2 || s.failures != 1 {
+		t.Errorf("after a push too large: values %d, %d failures; want %d and 1", s.values, s.failures, hub.ValuesPerAnswer/2)
 	}
 }
