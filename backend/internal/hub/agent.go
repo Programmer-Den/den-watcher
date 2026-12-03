@@ -300,6 +300,11 @@ func (a *Agent) get(ctx context.Context, url string, limit int64, answer any) (t
 	}
 	start := time.Now()
 	response, err := a.client.Do(request)
+	if a.awayKept != nil && url != a.url {
+		// Ready again only with the next answer that tells it, so the key
+		// does not go to whatever answers at the address after a failure.
+		a.awayReady.Store(false)
+	}
 	if err != nil {
 		return 0, fmt.Errorf("ask %s: %w", url, err)
 	}
@@ -319,9 +324,8 @@ func (a *Agent) get(ctx context.Context, url string, limit int64, answer any) (t
 		return 0, &statusError{URL: url, Status: response.Status, Code: response.StatusCode}
 	}
 	if a.awayKept != nil && url != a.url {
-		proof := response.Header.Get(AwayKeptHeader)
-		a.awayReady.Store(proof != "")
-		if proof != "" {
+		if proof := response.Header.Get(AwayKeptHeader); proof != "" {
+			a.awayReady.Store(true)
 			a.awayKept(pairing.Header(request.Header, pairing.CodeHeader), proof)
 		}
 	}

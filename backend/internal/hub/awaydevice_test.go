@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -376,4 +377,42 @@ func toldOf(h *Hub, withKey bool) string {
 		told += " " + hex.EncodeToString(key)
 	}
 	return told
+}
+
+func TestTheKeyIsNotSentAgainAfterAFailedAnswer(t *testing.T) {
+	ctx := context.Background()
+	h := openTestHub(t, openTestStore(t), nil)
+	var mu sync.Mutex
+	var told []string
+	// Ready for the key once, then something else answers at the address.
+	device := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == MinutesPath {
+			mu.Lock()
+			told = append(told, r.Header.Get(AwayHeader))
+			first := len(told) == 1
+			mu.Unlock()
+			if !first {
+				http.Error(w, "something else", http.StatusInternalServerError)
+				return
+			}
+			w.Header().Set(AwayKeptHeader, "none")
+			_, _ = w.Write([]byte(`{"now":1800000000,"minutes":[]}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"cpu":{"usagePercent":12.5,"cores":4}}`))
+	}))
+	t.Cleanup(device.Close)
+	if _, err := h.Add(ctx, "Laptop", strings.TrimPrefix(device.URL, "http://"), KindPC, "7KQM-X2RP"); err != nil {
+		t.Fatalf("Add() error = %v", err)
+	}
+	h.SetAway(Away{Address: "home.example.org:9444", Pin: "pin="})
+	for range 3 {
+		_, _ = askMinutes(ctx, h.Remotes()[0])
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	want := []string{toldOf(h, false), toldOf(h, true), toldOf(h, false)}
+	if !slices.Equal(told, want) {
+		t.Errorf("told %q, want the key only right after the answer that asked for it %q", told, want)
+	}
 }

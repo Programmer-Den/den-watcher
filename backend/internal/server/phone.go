@@ -89,7 +89,7 @@ func wrongCode(w http.ResponseWriter, r *http.Request) {
 // wrongDeviceCode answers a push from a device with a code or key the hub
 // does not know a second late, as wrongCode does.
 func wrongDeviceCode(w http.ResponseWriter, r *http.Request) {
-	answerLate(w, r, "no device on this hub has this pairing code and key; the device is told its key again once the hub reaches it at home")
+	answerLate(w, r, "no PC or laptop on this hub has this pairing code and key; add it on the hub, or give its pairing code again in the Devices dialog")
 }
 
 // answerLate refuses a pairing code a second late, with message.

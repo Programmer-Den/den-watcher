@@ -259,16 +259,16 @@ func (s *Sender) Linked(hubID, away string) string {
 // with a request for the minutes, as when another hub took the link over
 // while it was off. It changes nothing but, when it is the target and proves
 // the key, notes that it asked, so the device does not send to it from away
-// while it fetches at home; so does the target without a readable away port.
+// while it fetches at home.
 func (s *Sender) Asked(hubID, away string) {
 	t, proof, _, ok := parse(away)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if hubID != s.target.hub || s.target.key == "" || ok && !proves(s.target.key, proof, t) {
+	// Only with the proof, as anyone who saw the pairing code and the hub's
+	// id could otherwise keep the device from sending.
+	if !ok || hubID != s.target.hub || s.target.key == "" || !proves(s.target.key, proof, t) {
 		return
 	}
-	// Without an away port, or in a form not read, it still fetches at home,
-	// as Linked counts it.
 	s.asked, s.refused = s.clock(), false
 }
 
@@ -562,7 +562,7 @@ func (s *Sender) hubAsked() bool {
 var errTooLarge = errors.New("the push is larger than the hub takes at once")
 
 // errWrongKey is a push the hub refused for the device's pairing code or key.
-var errWrongKey = errors.New("the hub does not know this device's pairing code and key; it tells the key again once it reaches the device at home")
+var errWrongKey = errors.New("the hub has no PC or laptop with this device's pairing code and key; add it on the hub, or give its pairing code again in the Devices dialog")
 
 // push sends one push to the away port and returns the hub's answer.
 func (s *Sender) push(ctx context.Context, client *http.Client, t target, code string, minutes hub.MinutesAnswer) (hub.DevicePushAnswer, error) {
