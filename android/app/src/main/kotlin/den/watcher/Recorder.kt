@@ -227,6 +227,8 @@ object Recorder {
         }
         val now = System.currentTimeMillis() / 1000
         if (!Away.due(settings.nextAway, now)) {
+            // What the away port last said stays shown until the next push there.
+            tell(settings, address, settings.awayProblem)
             return
         }
         val away = awayUrl ?: return
@@ -238,8 +240,10 @@ object Recorder {
                     Problem.UNREACHABLE -> Problem.AWAY_UNREACHABLE
                     // The code is the one the hub has at home, so its key is not.
                     Problem.NOT_ADDED -> Problem.AWAY_KEY
+                    Problem.REFUSED -> Problem.AWAY_REFUSED
                     else -> problem
                 }
+                settings.awayProblem = settings.problem
                 settings.awayFailures = if (problem == null) 0 else settings.awayFailures + 1
                 settings.nextAway = Away.next(settings.awayFailures, now)
             }
@@ -321,7 +325,7 @@ object Recorder {
                             settings.releasedAt = now
                             settings.releasedUntil = now + minOf(answer.releaseSeconds, Release.MAX_SECONDS)
                         }
-                        takeAway(settings, answer, onUsual = pin.isEmpty() && network != null && network in settings.usualNetworks)
+                        takeAway(settings, answer)
                         if (newest != null && !own) {
                             checkNetwork(context, settings)
                         }
@@ -367,16 +371,9 @@ object Recorder {
         return null
     }
 
-    /**
-     * Keeps the away port the hub told with its answer, when it proves it
-     * with the phone's key, so only the hub the app was set up with can
-     * name it. On the usual network, where the hub answers at its address,
-     * an answer that tells none, or one the key does not prove (as after the
-     * hub lost its database), makes the app forget it; elsewhere another
-     * device may answer at that address, so such an answer changes nothing.
-     */
-    private fun takeAway(settings: Settings, answer: Hub.Answer.Taken, onUsual: Boolean) {
-        val (address, pin) = Away.fromAnswer(answer.away, answer.awayPin, answer.awayProof, settings.hubKey, onUsual) ?: return
+    /** Keeps the away port the hub told with its answer, or forgets it, as Away.fromAnswer says. */
+    private fun takeAway(settings: Settings, answer: Hub.Answer.Taken) {
+        val (address, pin) = Away.fromAnswer(answer.away, answer.awayPin, answer.awayProof, settings.hubKey) ?: return
         settings.awayAddress = address
         settings.awayPin = pin
     }

@@ -190,8 +190,8 @@ type PushAnswer struct {
 	RouteAfter int64 `json:"routeAfter,omitempty"`
 	// Away is where the phone reaches the hub from outside the local
 	// network, with AwayPin, the key its certificate has, and AwayProof,
-	// which proves both with the phone's key; empty while the away port is
-	// off. See Away.
+	// which proves both with the phone's key; Away and AwayPin are empty
+	// while the away port is off, and AwayProof then proves that. See Away.
 	Away      string `json:"away,omitempty"`
 	AwayPin   string `json:"awayPin,omitempty"`
 	AwayProof string `json:"awayProof,omitempty"`

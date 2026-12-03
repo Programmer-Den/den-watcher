@@ -4,6 +4,7 @@ import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.cert.CertificateException
 import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.SSLHandshakeException
 
@@ -125,9 +126,11 @@ object Hub {
                 HTTP_TOO_MANY_REQUESTS -> Answer.Failed(Problem.TOO_MANY)
                 else -> Answer.Failed(Problem.REFUSED)
             }
-        } catch (_: SSLHandshakeException) {
-            // With a pin: something answered at the away port, but without the hub's key.
-            Answer.Failed(if (pin.isEmpty()) Problem.UNREACHABLE else Problem.AWAY_CERTIFICATE)
+        } catch (e: SSLHandshakeException) {
+            // With a pin, a certificate without the hub's key; any other
+            // failed handshake, as a connection closed or reset, did not get
+            // through.
+            Answer.Failed(if (pin.isNotEmpty() && refusedCertificate(e)) Problem.AWAY_CERTIFICATE else Problem.UNREACHABLE)
         } catch (_: IOException) {
             Answer.Failed(Problem.UNREACHABLE)
         } catch (_: org.json.JSONException) {
@@ -136,6 +139,10 @@ object Hub {
             connection.disconnect()
         }
     }
+
+    /** Whether the handshake failed as the certificate was refused, by Away's trust manager. */
+    private fun refusedCertificate(e: Throwable): Boolean =
+        generateSequence<Throwable>(e) { it.cause }.take(10).any { it is CertificateException }
 
     /** The bytes of input, or an IOException when it holds more than limit. */
     private fun readAtMost(input: java.io.InputStream, limit: Int): ByteArray {

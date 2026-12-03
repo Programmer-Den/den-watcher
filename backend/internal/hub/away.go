@@ -36,12 +36,14 @@ func (h *Hub) SetAway(away Away) {
 
 // tellAway adds where the phone reaches the hub from outside to answer,
 // proven with the phone's key, so the app takes it only from its own hub.
+// Without an away port, it proves that there is none, so the app forgets
+// one only when its own hub tells it so.
 func (h *Hub) tellAway(answer *PushAnswer, key []byte) {
-	away := h.away.Load()
-	if away == nil || away.Address == "" {
-		return
+	var away Away
+	if told := h.away.Load(); told != nil {
+		away = *told
 	}
-	answer.Away, answer.AwayPin, answer.AwayProof = away.Address, away.Pin, awayProof(key, *away)
+	answer.Away, answer.AwayPin, answer.AwayProof = away.Address, away.Pin, awayProof(key, away)
 }
 
 // awayProof proves away with the phone's key: the HMAC-SHA256 of

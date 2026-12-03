@@ -50,6 +50,7 @@ class Settings(context: Context) {
             awayPin = ""
             nextAway = 0
             awayFailures = 0
+            awayProblem = null
         }
         hubAddress = address
     }
@@ -119,6 +120,11 @@ class Settings(context: Context) {
     /** Whether the app sends to the away port while the hub's address does not answer: it knows the port and has the phone's key. */
     val sendsFromAway: Boolean
         get() = Away.pushUrl(awayAddress) != null && awayPin.isNotEmpty() && Release.isKey(hubKey)
+
+    /** Why the last push to the away port failed, or null when it worked or none was tried. */
+    var awayProblem: Problem?
+        get() = prefs.getString(AWAY_PROBLEM, null)?.let { runCatching { Problem.valueOf(it) }.getOrNull() }
+        set(value) = prefs.edit().putString(AWAY_PROBLEM, value?.name).apply()
 
     /** How many pushes over the internet failed in a row; see Away.next. */
     var awayFailures: Int
@@ -356,6 +362,7 @@ class Settings(context: Context) {
         const val AWAY_PIN = "awayPin"
         const val NEXT_AWAY = "nextAway"
         const val AWAY_FAILURES = "awayFailures"
+        const val AWAY_PROBLEM = "awayProblem"
         const val PROBLEM = "problem"
         const val LAST_READING = "lastReading"
         const val USUAL_NETWORKS = "usualNetworks"
@@ -423,6 +430,9 @@ enum class Problem {
      * hotel Wi-Fi's sign-in page, answers in its place.
      */
     AWAY_CERTIFICATE,
+
+    /** The hub's away port answered with an error; the push is sent again later. */
+    AWAY_REFUSED,
 
     /** The hub's away port took too many pushes from this address; the next is sent later. */
     TOO_MANY,

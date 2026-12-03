@@ -46,14 +46,14 @@ func TestAPushAnswerTellsTheAwayPortWithAProof(t *testing.T) {
 		t.Fatalf("AddPhone() error = %v", err)
 	}
 	push := Push{Now: time.Now().Unix()}
-	if answer, err := h.Receive(ctx, "7KQM-X2RP", push); err != nil || answer.Away != "" || answer.AwayProof != "" {
-		t.Errorf("Receive() without an away port = %+v, %v; want no away address", answer, err)
+	key := phoneKey(h.phoneSecret, "7KQMX2RP")
+	if answer, err := h.Receive(ctx, "7KQM-X2RP", push); err != nil || answer.Away != "" || answer.AwayProof != awayProof(key, Away{}) {
+		t.Errorf("Receive() without an away port = %+v, %v; want no away address, with the proof of none", answer, err)
 	}
 
 	away := Away{Address: "home.example.org:9444", Pin: "pin="}
 	h.SetAway(away)
 	answer, err := h.Receive(ctx, "7KQM-X2RP", push)
-	key := phoneKey(h.phoneSecret, "7KQMX2RP")
 	if err != nil || answer.Away != away.Address || answer.AwayPin != away.Pin || answer.AwayProof != awayProof(key, away) {
 		t.Errorf("Receive() = %+v, %v; want the away port with its proof", answer, err)
 	}
@@ -72,5 +72,8 @@ func TestTheAwayProofIsTheOneTheAppChecks(t *testing.T) {
 	got := awayProof(key, Away{Address: "home.example.org:9444", Pin: "pin="})
 	if want := "1f55ff2b4564520f89c1ce7404371ed99c664b782ed58e3b7dca32d3a47a5532"; got != want {
 		t.Errorf("awayProof() = %s, want %s", got, want)
+	}
+	if got, want := awayProof(key, Away{}), "e16838218173d46e27e9486140b0a928cebc19ab3f9a0e8b90de3b4e70836ddb"; got != want {
+		t.Errorf("awayProof() of none = %s, want %s", got, want)
 	}
 }

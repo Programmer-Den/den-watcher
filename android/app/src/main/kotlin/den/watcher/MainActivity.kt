@@ -115,5 +115,6 @@ class MainActivity : Screen() {
         Problem.TOO_MANY -> R.string.problem_too_many
         Problem.AWAY_KEY -> R.string.problem_away_key
         Problem.AWAY_CERTIFICATE -> R.string.problem_away_certificate
+        Problem.AWAY_REFUSED -> R.string.problem_away_refused
     }
 }

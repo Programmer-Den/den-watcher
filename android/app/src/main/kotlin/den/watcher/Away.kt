@@ -60,30 +60,30 @@ object Away {
      * with homeProblem (null when the hub took the push), or was not tried
      * at all (tried false), as on mobile data or while it waits (see
      * Hub.waits). Only when the app knows the away port (known), and then:
-     * after a failure on another network than a usual one (onUsual false),
-     * where the hub's address does not answer or another device answers at
-     * it, and without a try, when the phone has a network (online). Never on
-     * a usual network, also not on a metered one: the hub's address should
-     * answer there, so why it did not is shown instead.
+     * when the hub's address does not answer, also on a network that looks
+     * like a usual one (onUsual), as another router may use the same
+     * addresses as the one at home; after another failure only elsewhere,
+     * where another device may answer at the hub's address; and without a
+     * try, when the phone has a network (online) and it is not a usual one,
+     * where the hub's address should be tried instead.
      */
     fun tryAway(tried: Boolean, homeProblem: Problem?, onUsual: Boolean, online: Boolean, known: Boolean): Boolean = when {
         !known -> false
-        onUsual -> false
-        tried -> homeProblem != null
-        else -> online
+        tried -> homeProblem == Problem.UNREACHABLE || homeProblem != null && !onUsual
+        else -> online && !onUsual
     }
 
     /**
      * What the app keeps of the away port told in a push answer as address,
-     * pin and proof, proven with the phone's key: the new address and pin
-     * when the proof is right, ("", "") to forget it on a usual network
-     * (onUsual) when the answer tells none or the key does not prove it, as
-     * after the hub lost its database, and null to keep what it has, as
-     * elsewhere another device may answer at the hub's address.
+     * pin and proof: the new address and pin when the phone's key proves
+     * them, ("", "") to forget it when the key proves the hub has none, and
+     * null to keep what it has, as for an answer without a right proof:
+     * another device may answer at the hub's address.
      */
-    fun fromAnswer(address: String, pin: String, proof: String, key: String, onUsual: Boolean): Pair<String, String>? = when {
-        address.isNotEmpty() && pushUrl(address) != null && isPin(pin) && Release.provesAway(key, address, pin, proof) -> address to pin
-        onUsual -> "" to ""
+    fun fromAnswer(address: String, pin: String, proof: String, key: String): Pair<String, String>? = when {
+        !Release.provesAway(key, address, pin, proof) -> null
+        address.isEmpty() && pin.isEmpty() -> "" to ""
+        pushUrl(address) != null && isPin(pin) -> address to pin
         else -> null
     }
 
