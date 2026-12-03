@@ -104,10 +104,8 @@ type fetcher struct {
 	scans         func() bool
 	scanRetention time.Duration
 	// scansFailing is set while storing the scans fails, so that is logged
-	// once; newestScan is the hub's time of the newest scan it has, zero
-	// until read from the database.
+	// once.
 	scansFailing bool
-	newestScan   time.Time
 
 	// after is the time, on the device's clock, of the newest minute fetched
 	// from the device; zero until a fetch works it out from the database, as
@@ -286,25 +284,13 @@ func (f *fetcher) keepScans(ctx context.Context, answer MinutesAnswer, after int
 	if f.scans == nil || len(answer.WiFi) == 0 || !f.scans() {
 		return
 	}
-	// A scan the hub has already comes again after a restart, when the hub
-	// asks from a few minutes before its newest minute, and may be moved by
-	// a newly measured offset: scans are minutes apart, so one within the
-	// jitter of the newest stored is that one.
-	if f.newestScan.IsZero() {
-		newest, err := f.store.NewestDeviceScan(ctx, f.device)
-		if err != nil {
-			f.scanFailed(err)
-			return
-		}
-		f.newestScan = newest
-	}
 	var found []history.FoundScan
 	for _, scan := range answer.WiFi {
 		if scan.Time <= f.after || scan.Time > after {
 			continue
 		}
 		at := time.Unix(scan.Time+f.offset, 0)
-		if at.After(now.Add(maxClockJitter)) || !at.After(f.newestScan.Add(maxClockJitter)) || f.scanRetention > 0 && at.Before(now.Add(-f.scanRetention)) {
+		if at.After(now.Add(maxClockJitter)) || f.scanRetention > 0 && at.Before(now.Add(-f.scanRetention)) {
 			continue
 		}
 		if cleaned := metrics.CleanNearbyWiFi(&metrics.NearbyWiFi{AccessPoints: scan.AccessPoints}); len(cleaned.AccessPoints) > 0 {
@@ -314,9 +300,6 @@ func (f *fetcher) keepScans(ctx context.Context, answer MinutesAnswer, after int
 	if err := f.store.AddDeviceScans(ctx, f.device, found); err != nil {
 		f.scanFailed(err)
 		return
-	}
-	if len(found) > 0 {
-		f.newestScan = found[len(found)-1].At
 	}
 	f.scansFailing = false
 }

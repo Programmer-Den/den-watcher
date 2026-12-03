@@ -79,19 +79,14 @@ func (s *Store) AddPhoneScans(ctx context.Context, device string, scans []FoundS
 // so its scans are kept apart from the phones', which teach the hub where
 // the access points are.
 func (s *Store) AddDeviceScans(ctx context.Context, device string, scans []FoundScan) error {
+	// A scan the hub has comes again after a restart, when the hub asks from
+	// a few minutes before its newest minute, and may be moved by a newly
+	// measured offset: scans are minutes apart, so one stored within 10
+	// seconds of it is that one.
 	return s.addScans(ctx, `
-		INSERT INTO device_scans (device, time, networks) VALUES (?1, ?2, ?4)
-		ON CONFLICT (device, time) DO NOTHING`, device, scans)
-}
-
-// NewestDeviceScan returns the time of the newest scan of the PC or laptop
-// stored as device, or the Unix epoch when it has none.
-func (s *Store) NewestDeviceScan(ctx context.Context, device string) (time.Time, error) {
-	var newest sql.NullInt64
-	if err := s.db.QueryRowContext(ctx, `SELECT MAX(time) FROM device_scans WHERE device = ?`, device).Scan(&newest); err != nil {
-		return time.Time{}, err
-	}
-	return time.Unix(newest.Int64, 0), nil
+		INSERT INTO device_scans (device, time, networks)
+		SELECT ?1, ?2, ?4 WHERE NOT EXISTS (
+			SELECT 1 FROM device_scans WHERE device = ?1 AND time BETWEEN ?2 - 10 AND ?2 + 10)`, device, scans)
 }
 
 // addScans stores scans with the statement query, which takes the device,
