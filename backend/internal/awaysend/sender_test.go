@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -567,5 +568,25 @@ func TestNoAwayPortIsCountedAgainAfterAPause(t *testing.T) {
 	s.Linked(testHubID, "")
 	if s.target.address == "" {
 		t.Error("the away port was forgotten as the hub told none once before and once after a pause")
+	}
+}
+
+func TestTheKeyOfTheHubSentToIsNeverTrimmed(t *testing.T) {
+	ctx := context.Background()
+	now := time.Unix(1_800_000_000, 0)
+	s, buffer := openSender(t, &now)
+	_, told := startHub(t)
+	s.Linked(testHubID, told)
+
+	// Many hubs give a key later, as the device travels.
+	for i := range maxKeys + 2 {
+		now = now.Add(time.Hour)
+		s.mu.Lock()
+		s.keepKey(fmt.Sprintf("%032x", i+1), fmt.Sprintf("%064x", i+1))
+		s.mu.Unlock()
+	}
+	again, err := Open(ctx, buffer.DB(), buffer, func() string { return "7KQM-X2RP" })
+	if err != nil || again.keys[testHubID] != testKey || len(again.keys) != maxKeys+1 {
+		t.Errorf("Open() after %d more keys = %d keys, the hub's %q, %v; want the hub's kept and %d", maxKeys+2, len(again.keys), again.keys[testHubID], err, maxKeys+1)
 	}
 }

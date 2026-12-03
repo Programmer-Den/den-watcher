@@ -74,7 +74,8 @@ CREATE TABLE IF NOT EXISTS away_keys (
 const missingFor = 5 * time.Minute
 
 // maxKeys is how many hubs' keys the device keeps: the ones given most
-// recently. More than any home network has collecting from one device.
+// recently, and always the one of the hub it sends to. More than any home
+// network has collecting from one device.
 const maxKeys = 16
 
 // Source has the minutes the device keeps for its hub; see history.Buffer.
@@ -263,7 +264,7 @@ func (s *Sender) Asked(hubID, away string) {
 	t, proof, _, ok := parse(away)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if !ok || hubID != s.target.hub || s.target.key == "" || t.address != s.target.address || t.pin != s.target.pin || !proves(s.target.key, proof, t) {
+	if !ok || hubID != s.target.hub || s.target.key == "" || !proves(s.target.key, proof, t) {
 		return
 	}
 	s.asked, s.refused = s.clock(), false
@@ -316,7 +317,7 @@ func (s *Sender) keepKey(hubID, key string) {
 	defer cancel()
 	_, err := s.db.ExecContext(ctx, `INSERT OR REPLACE INTO away_keys (hub, key, given) VALUES (?, ?, ?)`, hubID, key, s.clock().Unix())
 	if err == nil {
-		_, err = s.db.ExecContext(ctx, `DELETE FROM away_keys WHERE hub NOT IN (SELECT hub FROM away_keys ORDER BY given DESC LIMIT ?)`, maxKeys)
+		_, err = s.db.ExecContext(ctx, `DELETE FROM away_keys WHERE hub NOT IN (SELECT hub FROM away_send) AND hub NOT IN (SELECT hub FROM away_keys ORDER BY given DESC LIMIT ?)`, maxKeys)
 	}
 	if err != nil {
 		// Kept as it was, so the proof says none and the hub gives it again.
