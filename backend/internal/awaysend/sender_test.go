@@ -152,8 +152,8 @@ func TestTheKeyIsKeptOnceTheHubLeavesItOut(t *testing.T) {
 	_, told := startHub(t)
 	withoutKey := strings.Join(strings.Fields(told)[:2], " ")
 
-	if kept := s.Linked(testHubID, withoutKey); kept != "" || s.target.key != "" {
-		t.Errorf("Linked() without ever a key = %q, key %q; want no proof and no key", kept, s.target.key)
+	if kept := s.Linked(testHubID, withoutKey); kept != "none" || s.target.key != "" {
+		t.Errorf("Linked() without ever a key = %q, key %q; want none, so the hub gives it", kept, s.target.key)
 	}
 	kept := s.Linked(testHubID, told)
 	key, _ := hex.DecodeString(testKey)
@@ -165,9 +165,17 @@ func TestTheKeyIsKeptOnceTheHubLeavesItOut(t *testing.T) {
 	if again := s.Linked(testHubID, withoutKey); again != kept || s.target.key != testKey {
 		t.Errorf("Linked() once the hub leaves the key out = %q, key %q; want the proof and the key kept", again, s.target.key)
 	}
-	// Another hub that does not give the key gets no proof and no key.
-	if other := s.Linked("fedcba9876543210fedcba9876543210", withoutKey); other != "" || s.target.key != "" {
-		t.Errorf("Linked() of another hub = %q, key %q; want neither", other, s.target.key)
+	// The hub without an away port for a while, as when it restarts: the
+	// key stays.
+	if none := s.Linked(testHubID, ""); none != "" || s.target.key != testKey || s.target.address != "" {
+		t.Errorf("Linked() without an away port = %q, %+v; want no answer and the key kept", none, s.target)
+	}
+	if again := s.Linked(testHubID, withoutKey); again != kept {
+		t.Errorf("Linked() once the away port is back = %q, want the proof %q", again, kept)
+	}
+	// Another hub does not get this one's proof or key.
+	if other := s.Linked("fedcba9876543210fedcba9876543210", withoutKey); other != "none" || s.target.key != "" {
+		t.Errorf("Linked() of another hub = %q, key %q; want none and no key", other, s.target.key)
 	}
 }
 
@@ -183,10 +191,18 @@ func TestWhereToSendIsKeptAndForgotten(t *testing.T) {
 		t.Fatalf("Open() after a restart = %+v, %v; want the away port kept", again.target, err)
 	}
 
+	// Without an away port, the address is forgotten but the key kept, as
+	// the hub gives it once.
 	s.Linked(testHubID, "")
 	again, err = Open(ctx, buffer.DB(), buffer, func() string { return "7KQM-X2RP" })
+	if err != nil || again.target != (target{hub: testHubID, key: testKey}) {
+		t.Errorf("Open() once the hub has no away port = %+v, %v; want only the key", again.target, err)
+	}
+	// Another hub forgets it all.
+	s.Linked("fedcba9876543210fedcba9876543210", "")
+	again, err = Open(ctx, buffer.DB(), buffer, func() string { return "7KQM-X2RP" })
 	if err != nil || again.target != (target{}) {
-		t.Errorf("Open() once the hub has no away port = %+v, %v; want none", again.target, err)
+		t.Errorf("Open() once another hub collects = %+v, %v; want none", again.target, err)
 	}
 }
 

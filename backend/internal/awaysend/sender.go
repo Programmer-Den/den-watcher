@@ -133,8 +133,9 @@ func (s *Sender) clock() time.Time {
 
 // Linked takes what the hub that collects from the device told with a
 // request for the minutes: its id and its hub.AwayHeader, empty when it has
-// no away port. It returns the hub.AwayKeptHeader to answer with, empty while
-// the device has no key from that hub.
+// no away port. It returns the hub.AwayKeptHeader to answer with: the proof
+// that the device keeps the key, "none" while it has none, or empty without
+// an away port.
 func (s *Sender) Linked(hubID, away string) string {
 	t, withKey, ok := parse(away)
 	s.mu.Lock()
@@ -144,16 +145,21 @@ func (s *Sender) Linked(hubID, away string) string {
 	s.refused = false
 	if ok {
 		t.hub = hubID
-		if !withKey && s.target.hub == hubID {
-			// The hub leaves the key out once the device keeps it.
-			t.key = s.target.key
-		}
+	}
+	// The hub gives the key once: it is kept while the same hub leaves it
+	// out, as once the device proved it keeps it, or tells no away port for
+	// a while, as when it is turned off and on again.
+	if !withKey && s.target.hub == hubID {
+		t.hub, t.key = hubID, s.target.key
 	}
 	if t != s.target {
 		s.keep(t, away)
 	}
-	if s.target.key == "" || s.target.hub != hubID {
+	switch {
+	case s.target.address == "" || s.target.hub != hubID:
 		return ""
+	case s.target.key == "":
+		return "none"
 	}
 	key, _ := hex.DecodeString(s.target.key)
 	mac := hmac.New(sha256.New, key)
@@ -167,7 +173,7 @@ func (s *Sender) keep(t target, away string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	var err error
-	if t.address == "" {
+	if t == (target{}) {
 		_, err = s.db.ExecContext(ctx, `DELETE FROM away_send`)
 	} else {
 		_, err = s.db.ExecContext(ctx, `INSERT OR REPLACE INTO away_send (id, hub, address, pin, key) VALUES (1, ?, ?, ?, ?)`, t.hub, t.address, t.pin, t.key)
@@ -177,15 +183,15 @@ func (s *Sender) keep(t target, away string) {
 		slog.Error("keep where the hub's away port is; trying again with the hub's next request", "error", err)
 		return
 	}
+	before := s.target
 	s.target = t
 	switch {
-	case t.address != "" && t.key == "":
-		slog.Warn("the hub has an away port but gave this device's key before and does not give it again, so it sends nothing over the internet; give the device's pairing code again in the hub's Devices dialog")
-	case t.address != "":
+	case t.address != "" && t.key != "" && (t.address != before.address || before.key == ""):
 		slog.Info("the hub has an away port; while the hub cannot reach this device, as away from home, it sends its usage there once an hour", "address", t.address)
-	case away == "":
+	case t.address != "":
+	case away == "" && before.address != "":
 		slog.Info("the hub has no away port, or this device is not a PC or laptop there, so it sends nothing over the internet")
-	default:
+	case away != "":
 		slog.Warn("the hub told its away port in a form this device does not read, so it sends nothing over the internet; update both to the same version", "told", away)
 	}
 }

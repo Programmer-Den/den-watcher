@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptrace"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -93,10 +94,13 @@ type Agent struct {
 	internetTargets func() string
 	// away returns what is sent as AwayHeader for the device's pairing code
 	// with the requests for its minutes; nil, or an empty answer, sends none.
-	away func(code string) string
+	away func(code string, ready bool) string
 	// awayKept takes the AwayKeptHeader of an answer for the minutes, with
 	// the pairing code sent; nil takes none.
 	awayKept func(code, proof string)
+	// awayReady is set while the device answered the last request for its
+	// minutes with AwayKeptHeader, so it takes its key (see Hub.awayHeader).
+	awayReady atomic.Bool
 	// code is the device's pairing code, sent as pairing.CodeHeader; empty
 	// sends none. Guarded by mu, as the page can change it.
 	code string
@@ -265,7 +269,7 @@ func (a *Agent) get(ctx context.Context, url string, limit int64, answer any) (t
 		// device answers, once a minute, so the key goes out rarely and not
 		// to whatever took the device's address after it left.
 		if a.away != nil && url != a.url {
-			if away := a.away(code); away != "" {
+			if away := a.away(code, a.awayReady.Load()); away != "" {
 				request.Header.Set(AwayHeader, away)
 			}
 		}
@@ -313,7 +317,9 @@ func (a *Agent) get(ctx context.Context, url string, limit int64, answer any) (t
 		return 0, &statusError{URL: url, Status: response.Status, Code: response.StatusCode}
 	}
 	if a.awayKept != nil && url != a.url {
-		if proof := response.Header.Get(AwayKeptHeader); proof != "" {
+		proof := response.Header.Get(AwayKeptHeader)
+		a.awayReady.Store(proof != "")
+		if proof != "" && proof != "none" {
 			a.awayKept(pairing.Header(request.Header, pairing.CodeHeader), proof)
 		}
 	}

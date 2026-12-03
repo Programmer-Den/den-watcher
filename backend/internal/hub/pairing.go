@@ -130,6 +130,8 @@ func (h *Hub) SetCode(ctx context.Context, id, code string) error {
 		return err
 	}
 	remote.Agent.setPairingCode(code)
+	// Given again, as the owner's way to hand a PC its away key once more.
+	h.forgetKept(ctx, deviceKey(h.phoneSecret, pairing.Normalize(code)))
 	slog.Info("changed the pairing code of another device", "name", remote.ShownName())
 	return nil
 }

@@ -540,11 +540,11 @@ func (h *Hub) start(device Device, fixed bool, own []netip.Addr) {
 	if !device.ReadByHub() {
 		// Only a PC or laptop sends from away: a server that does not
 		// answer is down, which its pushed minutes would contradict.
-		agent.away = func(code string) string {
+		agent.away = func(code string, ready bool) string {
 			if remote.Kind() != KindPC {
 				return ""
 			}
-			return h.awayHeader(code)
+			return h.awayHeader(code, ready)
 		}
 		agent.awayKept = h.awayKept
 	}

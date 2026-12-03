@@ -36,9 +36,10 @@ const DeviceKeyHeader = "Den-Watcher-Device-Key"
 // PC or laptop on the hub.
 const AwayHeader = "Den-Watcher-Away"
 
-// AwayKeptHeader is sent by a device with its answer for the minutes while it
-// keeps its key: the HMAC-SHA256 with the key of "den-watcher device key
-// kept", in hex, which only the device with the key can make.
+// AwayKeptHeader is sent by a data-only device with its answer for the
+// minutes, once the hub told it AwayHeader: while it keeps its key, the
+// HMAC-SHA256 with the key of "den-watcher device key kept", in hex, which
+// only the device with the key can make, and "none" until it has one.
 const AwayKeptHeader = "Den-Watcher-Away-Kept"
 
 // ErrUnknownDevice is a push to the away port with a pairing code no device
@@ -66,13 +67,19 @@ func deviceKey(secret []byte, code string) []byte {
 }
 
 // awayHeader returns what is sent as AwayHeader to the device with the
-// pairing code, or empty without an away port.
-func (h *Hub) awayHeader(code string) string {
+// pairing code, or empty without an away port. The key goes only to a device
+// that is ready for it, which answered the last request for its minutes with
+// AwayKeptHeader, so not to one that would never use it, such as one with a
+// website of its own or on an older version.
+func (h *Hub) awayHeader(code string, ready bool) string {
 	away := h.away.Load()
 	if away == nil || away.Address == "" || code == "" {
 		return ""
 	}
 	told := away.Address + " " + away.Pin
+	if !ready {
+		return told
+	}
 	key := deviceKey(h.phoneSecret, pairing.Normalize(code))
 	if kept, err := h.keyKept(key); err != nil || !kept {
 		if err != nil {
@@ -113,6 +120,15 @@ func (h *Hub) awayKept(code, proof string) {
 		return
 	}
 	h.keysKept.Store(keyHash(key), true)
+}
+
+// forgetKept forgets that the device with key keeps it, so it is given again.
+func (h *Hub) forgetKept(ctx context.Context, key []byte) {
+	if _, err := h.store.DB().ExecContext(context.WithoutCancel(ctx), `DELETE FROM hub_phone_keys_given WHERE key_hash = ?`, keyHash(key)); err != nil {
+		slog.Error("forget that a device keeps its key", "error", err)
+		return
+	}
+	h.keysKept.Delete(keyHash(key))
 }
 
 // keptProof is the AwayKeptHeader of the device with key.
