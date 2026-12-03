@@ -23,6 +23,9 @@ func TestAPhonePushesFromAwayOnlyWithItsKey(t *testing.T) {
 		"another phone's": hex.EncodeToString(phoneKey(h.phoneSecret, "AAAABBBB")),
 		"cut short":       key[:62],
 	} {
+		if h.AwayKey("7KQM-X2RP", wrong) {
+			t.Errorf("AwayKey() with %s key = true", name)
+		}
 		if _, err := h.ReceiveAway(ctx, "7KQM-X2RP", wrong, push); !errors.Is(err, ErrUnknownPhone) {
 			t.Errorf("ReceiveAway() with %s key error = %v, want ErrUnknownPhone", name, err)
 		}

@@ -105,7 +105,7 @@ services:
       # .env.example.
       AWAY_ADDR: ${AWAY_PORT:+:9444}
       AWAY_PUBLIC_HOST: ${AWAY_PUBLIC_HOST:-}
-      AWAY_PUBLIC_PORT: ${AWAY_PORT:-}
+      AWAY_PUBLIC_PORT: ${AWAY_PUBLIC_PORT:-${AWAY_PORT:-}}
       # Where the add-ons below write what they read.
       ADDONS_DIR: /addons
     volumes:

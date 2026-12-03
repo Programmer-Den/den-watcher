@@ -305,7 +305,7 @@ object Recorder {
                             settings.releasedAt = now
                             settings.releasedUntil = now + minOf(answer.releaseSeconds, Release.MAX_SECONDS)
                         }
-                        takeAway(settings, answer, atHome = pin.isEmpty())
+                        takeAway(settings, answer, onUsual = pin.isEmpty() && network != null && network in settings.usualNetworks)
                         if (newest != null && !own) {
                             checkNetwork(context, settings)
                         }
@@ -354,21 +354,20 @@ object Recorder {
     /**
      * Keeps the away port the hub told with its answer, when it proves it
      * with the phone's key, so only the hub the app was set up with can
-     * name it. A hub at home that tells none has none (any more).
+     * name it. On the usual network, where the hub answers at its address,
+     * an answer that tells none, or one the key does not prove (as after the
+     * hub lost its database), makes the app forget it; elsewhere another
+     * device may answer at that address, so such an answer changes nothing.
      */
-    private fun takeAway(settings: Settings, answer: Hub.Answer.Taken, atHome: Boolean) {
-        if (answer.away.isEmpty()) {
-            if (atHome) {
-                settings.awayAddress = ""
-                settings.awayPin = ""
-            }
-            return
-        }
-        if (Away.pushUrl(answer.away) != null && Away.isPin(answer.awayPin) &&
+    private fun takeAway(settings: Settings, answer: Hub.Answer.Taken, onUsual: Boolean) {
+        val proven = answer.away.isNotEmpty() && Away.pushUrl(answer.away) != null && Away.isPin(answer.awayPin) &&
             Release.provesAway(settings.hubKey, answer.away, answer.awayPin, answer.awayProof)
-        ) {
+        if (proven) {
             settings.awayAddress = answer.away
             settings.awayPin = answer.awayPin
+        } else if (onUsual) {
+            settings.awayAddress = ""
+            settings.awayPin = ""
         }
     }
 

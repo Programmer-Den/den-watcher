@@ -2,10 +2,12 @@ package server
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"testing/iotest"
 
 	"github.com/Programmer-Den/den-watcher/backend/internal/hub"
 	"github.com/Programmer-Den/den-watcher/backend/internal/pairing"
@@ -87,6 +89,10 @@ func TestAPhonePushesWithItsCode(t *testing.T) {
 // awayHub takes a push from away with the code 7KQMX2RP and the key "k1".
 type awayHub struct{ fakeHub }
 
+func (a *awayHub) AwayKey(code, key string) bool {
+	return pairing.Normalize(code) == a.phoneCode && key == "k1"
+}
+
 func (a *awayHub) ReceiveAway(ctx context.Context, code, key string, push hub.Push) (hub.PushAnswer, error) {
 	if key != "k1" {
 		return hub.PushAnswer{}, hub.ErrUnknownPhone
@@ -131,5 +137,16 @@ func TestTheAwayPortTakesOnlyPushesWithTheKey(t *testing.T) {
 	}
 	if len(devices.pushes) != 1 {
 		t.Errorf("%d pushes taken, want 1", len(devices.pushes))
+	}
+
+	// Without the key, the body is not even read: a stranger cannot have the
+	// hub parse a large one.
+	req := httptest.NewRequest(http.MethodPost, hub.PhoneMinutesPath, iotest.ErrReader(errors.New("the body was read")))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set(pairing.CodeHeader, "7KQM-X2RP")
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Errorf("push without the key = %d %s, want 403 before the body is read", rec.Code, rec.Body)
 	}
 }

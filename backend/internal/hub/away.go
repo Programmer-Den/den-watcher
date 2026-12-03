@@ -52,15 +52,22 @@ func awayProof(key []byte, away Away) string {
 	return hex.EncodeToString(mac.Sum(nil))
 }
 
-// ReceiveAway is Receive for a push that came to the away port: it must also
-// carry the phone's key in hex, which the app was given at home; one
-// without it, or with another, is ErrUnknownPhone, so the pairing code
-// alone, which the app shows, is not enough from the internet. A phone's
-// key is never given here.
-func (h *Hub) ReceiveAway(ctx context.Context, code, key string, push Push) (PushAnswer, error) {
+// AwayKey reports whether key, in hex, is the key of the phone with the
+// pairing code, which a push to the away port must carry besides the code:
+// the app was given it at home, so the pairing code alone, which the app
+// shows, is not enough from the internet. It is checked before the push is
+// read, so a stranger cannot have the hub read a large body.
+func (h *Hub) AwayKey(code, key string) bool {
 	got, err := hex.DecodeString(key)
 	want := phoneKey(h.phoneSecret, pairing.Normalize(code))
-	if err != nil || subtle.ConstantTimeCompare(got, want) != 1 {
+	return err == nil && subtle.ConstantTimeCompare(got, want) == 1
+}
+
+// ReceiveAway is Receive for a push that came to the away port: one without
+// the phone's key, or with another (see AwayKey), is ErrUnknownPhone. A
+// phone's key is never given there.
+func (h *Hub) ReceiveAway(ctx context.Context, code, key string, push Push) (PushAnswer, error) {
+	if !h.AwayKey(code, key) {
 		return PushAnswer{}, ErrUnknownPhone
 	}
 	push.NeedKey = false
