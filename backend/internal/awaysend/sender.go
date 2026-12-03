@@ -189,31 +189,20 @@ func (s *Sender) Linked(hubID, away string) string {
 		// In use, so it is not among the keys trimmed when more hubs give one.
 		s.touchKey(hubID, now)
 	}
-	// The hub asked at home, so a key it refused may work again.
-	s.asked = now
-	s.refused = false
 	if ok {
 		t.hub = hubID
 		s.unreadable, s.unproven, s.missing = false, false, time.Time{}
 	} else if away != "" {
 		// Kept as it was, as the hub may be on a newer version whose away
 		// port still takes the pushes.
-		s.asked = now
+		if hubID == s.target.hub || s.target.address == "" {
+			s.asked, s.refused = now, false
+		}
 		if !s.unreadable {
 			s.unreadable = true
 			slog.Warn("the hub told its away port in a form this device does not read; update this device to the hub's version", "address", strings.SplitN(strings.TrimSpace(away), " ", 2)[0])
 		}
 		return ""
-	}
-	// A hub that just started may ask before it set up its away port: only
-	// once it told none for a while is the away port forgotten.
-	if away == "" && s.target.hub == hubID && s.target.address != "" {
-		if s.missing.IsZero() {
-			s.missing = now
-		}
-		if now.Sub(s.missing) < missingFor {
-			return ""
-		}
 	}
 	// Each hub gives its key once, so it is kept apart per hub, also while
 	// another hub collects for a while or the hub tells no away port, as
@@ -224,6 +213,30 @@ func (s *Sender) Linked(hubID, away string) string {
 	if ok {
 		t.key = s.keys[hubID]
 	}
+	// Another hub that collects for a while, as at an office, does not
+	// replace one this device can send to, unless it can be sent to itself:
+	// the first keeps getting the usage from away, as it does not reach the
+	// device, while the other fetches it.
+	if s.target.hub != hubID && s.target.address != "" && s.target.key != "" && t.key == "" {
+		if ok {
+			// So it hands over its key.
+			return "none"
+		}
+		return ""
+	}
+	// A hub that just started may ask before it set up its away port: only
+	// once it told none for a while is the away port forgotten.
+	if away == "" && s.target.hub == hubID && s.target.address != "" {
+		if s.missing.IsZero() {
+			s.missing = now
+		}
+		if now.Sub(s.missing) < missingFor {
+			s.asked, s.refused = now, false
+			return ""
+		}
+	}
+	// The hub asked at home, so a key it refused may work again.
+	s.asked, s.refused = now, false
 	if t != s.target {
 		s.keep(t, away)
 	}
@@ -466,7 +479,7 @@ func (s *Sender) send(ctx context.Context, t target) error {
 	// quick tells whether every push took less than half its time, after
 	// which the values double back, once per send, so a push size that just
 	// failed is not tried again right away.
-	quick := true
+	quick, pushed := true, false
 	for range maxPushesPerSend {
 		// Back home, the hub fetches the rest itself.
 		if s.hubAsked() {
@@ -499,7 +512,7 @@ func (s *Sender) send(ctx context.Context, t target) error {
 		if err != nil {
 			return err
 		}
-		quick = quick && time.Since(began) < timeout/2
+		quick, pushed = quick && time.Since(began) < timeout/2, true
 		next := time.Unix(answer.After, 0)
 		if !more || !next.After(after) {
 			after = next
@@ -507,7 +520,7 @@ func (s *Sender) send(ctx context.Context, t target) error {
 		}
 		after = next
 	}
-	if quick && s.values != 0 {
+	if quick && pushed && s.values != 0 {
 		s.values = min(hub.ValuesPerAnswer, 2*s.values)
 	}
 	// Tells the buffer what the hub has, so it forgets it, reading no

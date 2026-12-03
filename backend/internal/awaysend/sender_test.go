@@ -213,8 +213,8 @@ func TestTheKeyIsKeptOnceTheHubLeavesItOut(t *testing.T) {
 	// Another hub does not get this one's proof or key, and this one's key
 	// stays for when it collects again.
 	const otherHub = "fedcba9876543210fedcba9876543210"
-	if other := s.Linked(otherHub, withoutKey); other != "none" || s.target.key != "" {
-		t.Errorf("Linked() of another hub = %q, key %q; want none and no key", other, s.target.key)
+	if other := s.Linked(otherHub, withoutKey); other != "none" || s.target.hub != testHubID || s.keys[otherHub] != "" {
+		t.Errorf("Linked() of another hub = %q, %+v; want none, so it gives its own key, and the first hub kept", other, s.target)
 	}
 	if back := s.Linked(testHubID, withoutKey); back != kept {
 		t.Errorf("Linked() once the first hub collects again = %q, want its proof %q", back, kept)
@@ -503,5 +503,24 @@ func TestAnUnprovenHeaderDoesNotCountAsTheHubAsking(t *testing.T) {
 	s.Linked(testHubID, "evil.example:443 "+pin+" "+strings.Repeat("0", 64))
 	if !s.asked.Equal(asked) {
 		t.Errorf("asked = %v after an unproven header, want %v as before", s.asked, asked)
+	}
+}
+
+func TestAnotherHubForAWhileKeepsSendingToTheFirst(t *testing.T) {
+	ctx := context.Background()
+	now := time.Unix(1_800_000_000, 0)
+	s, buffer := openSender(t, &now)
+	f, told := startHub(t)
+	addMinutes(t, buffer, now.Add(-time.Hour), 10)
+	s.Linked(testHubID, told)
+
+	// At an office, another hub without an away port collects every minute.
+	for range 15 {
+		now = now.Add(time.Minute)
+		s.Linked("fedcba9876543210fedcba9876543210", "")
+	}
+	s.tick(ctx)
+	if len(f.taken()) != 1 || s.target.hub != testHubID {
+		t.Errorf("sent %d pushes, target %+v; want the first hub sent to, as it does not reach the device", len(f.taken()), s.target)
 	}
 }
