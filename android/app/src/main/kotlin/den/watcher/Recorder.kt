@@ -230,10 +230,8 @@ object Recorder {
         }
         val now = System.currentTimeMillis() / 1000
         if (!Away.due(settings.nextAway, now)) {
-            // What the away port last said stays shown until the next push
-            // there; when that worked, on a network that looks like home, why
-            // the hub's address did not answer is shown, as the hub may be down.
-            tell(settings, address, settings.awayProblem ?: homeProblem.takeIf { onUsual })
+            // What the away port last said stays shown until the next push there.
+            tell(settings, address, Away.shown(homeProblem, settings.awayProblem, onUsual))
             return
         }
         val away = awayUrl ?: return
@@ -241,19 +239,14 @@ object Recorder {
         // Another hub scanned meanwhile starts without an away port.
         synchronized(hubLock) {
             if (settings.hubAddress == address) {
-                settings.problem = when (problem) {
+                settings.awayProblem = when (problem) {
                     Problem.UNREACHABLE -> Problem.AWAY_UNREACHABLE
                     // The code is the one the hub has at home, so its key is not.
                     Problem.NOT_ADDED -> Problem.AWAY_KEY
                     Problem.REFUSED -> Problem.AWAY_REFUSED
                     else -> problem
                 }
-                settings.awayProblem = settings.problem
-                // On a network that looks like home, a hub that answers at
-                // neither address is most likely down, which its own message tells.
-                if (problem != null && onUsual && homeProblem != null) {
-                    settings.problem = homeProblem
-                }
+                settings.problem = Away.shown(homeProblem, settings.awayProblem, onUsual)
                 settings.awayFailures = if (problem == null) 0 else settings.awayFailures + 1
                 settings.nextAway = Away.next(settings.awayFailures, now)
             }

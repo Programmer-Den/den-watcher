@@ -325,7 +325,13 @@ func Run(ctx context.Context) error {
 	var others sync.WaitGroup
 	for _, other := range []*http.Server{statusServer, awayServer} {
 		if other != nil {
-			others.Go(func() { _ = other.Shutdown(shutdownCtx) })
+			others.Go(func() {
+				// A push still arriving after the time is up is cut off, so it
+				// does not reach the database after it is closed.
+				if other.Shutdown(shutdownCtx) != nil {
+					_ = other.Close()
+				}
+			})
 		}
 	}
 	defer others.Wait()

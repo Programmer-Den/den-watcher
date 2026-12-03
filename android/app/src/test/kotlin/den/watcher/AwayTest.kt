@@ -107,4 +107,14 @@ class AwayTest {
         // Not an address or not a pin, even with a proof.
         assertNull(Away.fromAnswer(address, "pin=", "1f55ff2b4564520f89c1ce7404371ed99c664b782ed58e3b7dca32d3a47a5532", key))
     }
+
+    @Test
+    fun showsAtHomeWhyTheHubsAddressFailedAndElsewhereWhatTheAwayPortSaid() {
+        assertEquals(Problem.UNREACHABLE, Away.shown(Problem.UNREACHABLE, Problem.AWAY_UNREACHABLE, onUsual = true))
+        assertEquals(Problem.UNREACHABLE, Away.shown(Problem.UNREACHABLE, null, onUsual = true))
+        assertEquals(Problem.AWAY_UNREACHABLE, Away.shown(Problem.UNREACHABLE, Problem.AWAY_UNREACHABLE, onUsual = false))
+        assertNull(Away.shown(Problem.UNREACHABLE, null, onUsual = false))
+        // Not tried at home, as on mobile data.
+        assertEquals(Problem.AWAY_KEY, Away.shown(null, Problem.AWAY_KEY, onUsual = false))
+    }
 }

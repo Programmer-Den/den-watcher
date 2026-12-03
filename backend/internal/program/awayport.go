@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"strconv"
 	"strings"
@@ -39,18 +40,22 @@ func awaySettings() (addr, public string, err error) {
 	// As a number, so "+443" or "0443" reach the phones as 443.
 	port = strconv.Itoa(n)
 	if !validHost(host) {
-		return "", "", fmt.Errorf("AWAY_PUBLIC_HOST is %q; set it to the name or public IP address the phones reach the hub at from the internet, such as home.example.org, without http:// or a port", host)
+		return "", "", fmt.Errorf("AWAY_PUBLIC_HOST is %q; set it to the name or public IP address the phones reach the hub at from the internet, such as home.example.org, without http:// or a port; not an address of the local network", host)
 	}
 	return addr, net.JoinHostPort(host, port), nil
 }
 
-// validHost reports whether host is an IP address or a DNS name.
+// validHost reports whether host is a public IP address or a DNS name.
 func validHost(host string) bool {
 	if host == "" || len(host) > 253 {
 		return false
 	}
-	if net.ParseIP(host) != nil {
-		return true
+	if addr, err := netip.ParseAddr(host); err == nil {
+		// One of the local network, or none, the phones cannot reach from the internet.
+		return addr.IsGlobalUnicast() && !addr.IsPrivate()
+	}
+	if strings.EqualFold(host, "localhost") {
+		return false
 	}
 	// Digits and dots alone, such as 192.168.1, are no IP address and no
 	// name either.

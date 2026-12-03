@@ -87,6 +87,16 @@ object Away {
         else -> null
     }
 
+    /**
+     * The problem the app shows after the hub's address failed with
+     * homeProblem and the away port last said awayProblem (null when it
+     * took the push): on a network that looks like home (onUsual), why the
+     * hub's address did not answer, as the hub may be down; elsewhere what
+     * the away port said, as the hub's address is not expected to answer.
+     */
+    fun shown(homeProblem: Problem?, awayProblem: Problem?, onUsual: Boolean): Problem? =
+        if (onUsual && homeProblem != null) homeProblem else awayProblem
+
     /** Whether pin is a pin as the hub tells it: the SHA-256 of a public key in Base64. */
     fun isPin(pin: String): Boolean = runCatching { Base64.getDecoder().decode(pin).size == 32 }.getOrDefault(false)
 
