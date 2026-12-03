@@ -55,6 +55,37 @@ object Away {
     fun next(failures: Int, now: Long): Long =
         now + if (failures == 0) EVERY_SECONDS else minOf(RETRY_SECONDS shl minOf(failures - 1, 10), EVERY_SECONDS)
 
+    /**
+     * Whether to send to the away port after the hub's address was tried
+     * with homeProblem (null when the hub took the push), or was not tried
+     * at all (tried false), as on mobile data or while it waits (see
+     * Hub.waits). Only when the app knows the away port (known), and then:
+     * after a failure on another network than a usual one (onUsual false),
+     * where the hub's address does not answer or another device answers at
+     * it, and without a try, when the phone has a network (online). On a
+     * usual network the hub's address should answer, so why it did not is
+     * shown instead.
+     */
+    fun tryAway(tried: Boolean, homeProblem: Problem?, onUsual: Boolean, online: Boolean, known: Boolean): Boolean = when {
+        !known -> false
+        tried -> homeProblem != null && !onUsual
+        else -> online
+    }
+
+    /**
+     * What the app keeps of the away port told in a push answer as address,
+     * pin and proof, proven with the phone's key: the new address and pin
+     * when the proof is right, ("", "") to forget it on a usual network
+     * (onUsual) when the answer tells none or the key does not prove it, as
+     * after the hub lost its database, and null to keep what it has, as
+     * elsewhere another device may answer at the hub's address.
+     */
+    fun fromAnswer(address: String, pin: String, proof: String, key: String, onUsual: Boolean): Pair<String, String>? = when {
+        address.isNotEmpty() && pushUrl(address) != null && isPin(pin) && Release.provesAway(key, address, pin, proof) -> address to pin
+        onUsual -> "" to ""
+        else -> null
+    }
+
     /** Whether pin is a pin as the hub tells it: the SHA-256 of a public key in Base64. */
     fun isPin(pin: String): Boolean = runCatching { Base64.getDecoder().decode(pin).size == 32 }.getOrDefault(false)
 

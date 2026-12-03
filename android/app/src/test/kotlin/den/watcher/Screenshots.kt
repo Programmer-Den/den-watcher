@@ -54,10 +54,11 @@ class Screenshots {
     }
 
     @Test
-    fun away() = shot("20-away") {
+    fun away() = shot("23-away") {
         hubAddress = "192.168.1.20:9393"
         recording = true
         paired = true
+        hubKey = "00".repeat(31) + "01"
         lastPush = LAST_PUSH
         awayAddress = "home.example.org:9444"
         awayPin = "yrs2A2deep3x2QJFwd0nmXuonUzYc96Fb/7G/+YmulQ="

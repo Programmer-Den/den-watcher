@@ -41,19 +41,22 @@ func Listen(addr string, cert *Certificate) (net.Listener, error) {
 }
 
 // NewServer returns the server for the away port, answering with handler
-// at most requestsPerMinute requests of each client a minute, with short
-// time limits, as anyone on the internet can connect. The errors of
+// at most requestsPerMinute requests of each client a minute, with a short
+// time limit for the headers, as anyone on the internet can connect, and a
+// longer one for the push itself; the key is checked before it is read. The errors of
 // connections that fail, such as from scanners that do not speak TLS, are
 // not logged: they would fill the log.
 func NewServer(handler http.Handler) *http.Server {
 	return &http.Server{
 		Handler:           limit(handler, newLimiter(), time.Now),
 		ReadHeaderTimeout: 5 * time.Second,
-		ReadTimeout:       15 * time.Second,
-		WriteTimeout:      15 * time.Second,
-		IdleTimeout:       30 * time.Second,
-		MaxHeaderBytes:    8 << 10,
-		ErrorLog:          log.New(io.Discard, "", 0),
+		// A push of a phone back after days away can be some hundreds of
+		// kilobytes, sent over a slow mobile link.
+		ReadTimeout:    2 * time.Minute,
+		WriteTimeout:   2 * time.Minute,
+		IdleTimeout:    30 * time.Second,
+		MaxHeaderBytes: 8 << 10,
+		ErrorLog:       log.New(io.Discard, "", 0),
 	}
 }
 

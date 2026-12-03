@@ -30,6 +30,7 @@
     <string name="problem_refused">El hub rechazó el uso. ¿Ejecuta Den-Watcher 3.5.0 o posterior?</string>
     <string name="problem_away_unreachable">El hub no responde por internet. ¿Está el teléfono conectado y está el puerto remoto redirigido en el router?</string>
     <string name="problem_too_many">El hub recibió muchos envíos de esta red a la vez; el resto sigue en unos minutos.</string>
+    <string name="problem_away_key">El hub no aceptó la clave de este teléfono por internet. Si el hub se configuró de nuevo, borra los datos de la app y vuelve a añadir el teléfono.</string>
     <string name="battery_title">Batería</string>
     <string name="battery_hint">Algunos móviles detienen las apps en segundo plano para ahorrar batería. Si al hub le faltan horas, deja que Den-Watcher funcione sin restricciones de batería.</string>
     <string name="battery">Ajustes de batería</string>

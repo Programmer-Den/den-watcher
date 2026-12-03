@@ -68,4 +68,38 @@ class AwayTest {
         assertEquals(1_000 + Away.EVERY_SECONDS, Away.next(failures = 4, now = 1_000))
         assertEquals(1_000 + Away.EVERY_SECONDS, Away.next(failures = 100, now = 1_000))
     }
+
+    @Test
+    fun triesTheAwayPortOnlyAwayFromTheUsualNetwork() {
+        // On another Wi-Fi, where the hub's address does not answer or another device answers at it.
+        assertTrue(Away.tryAway(tried = true, homeProblem = Problem.UNREACHABLE, onUsual = false, online = true, known = true))
+        assertTrue(Away.tryAway(tried = true, homeProblem = Problem.NOT_ADDED, onUsual = false, online = true, known = true))
+        assertTrue(Away.tryAway(tried = true, homeProblem = Problem.REFUSED, onUsual = false, online = true, known = true))
+        // On mobile data, or while the hub's address waits on another Wi-Fi.
+        assertTrue(Away.tryAway(tried = false, homeProblem = null, onUsual = false, online = true, known = true))
+        // The hub took the push at its address.
+        assertFalse(Away.tryAway(tried = true, homeProblem = null, onUsual = false, online = true, known = true))
+        // On the usual network, why the hub's address did not answer is shown.
+        assertFalse(Away.tryAway(tried = true, homeProblem = Problem.UNREACHABLE, onUsual = true, online = true, known = true))
+        // Without a network or an away port.
+        assertFalse(Away.tryAway(tried = false, homeProblem = null, onUsual = false, online = false, known = true))
+        assertFalse(Away.tryAway(tried = true, homeProblem = Problem.UNREACHABLE, onUsual = false, online = true, known = false))
+    }
+
+    @Test
+    fun keepsTheAwayPortOnlyWithAProofOfThePhonesKey() {
+        val key = "00".repeat(31) + "01"
+        val address = "home.example.org:9444"
+        // As the hub makes it (awayProof in backend/internal/hub/away.go).
+        val proof = "6152ba2dac2109aa5de5e2cf6d1638327b245c13356e8689ad4c3d2719954acf"
+        assertEquals(address to pin, Away.fromAnswer(address, pin, proof, key, onUsual = false))
+        // Without a right proof, the usual network forgets it; elsewhere nothing changes.
+        assertEquals("" to "", Away.fromAnswer(address, pin, proof, "00".repeat(32), onUsual = true))
+        assertNull(Away.fromAnswer(address, pin, proof, "00".repeat(32), onUsual = false))
+        assertEquals("" to "", Away.fromAnswer("", "", "", key, onUsual = true))
+        assertNull(Away.fromAnswer("", "", "", key, onUsual = false))
+        // Not an address or not a pin, even with a proof.
+        assertNull(Away.fromAnswer("https://$address", pin, proof, key, onUsual = false))
+        assertNull(Away.fromAnswer(address, "pin=", proof, key, onUsual = false))
+    }
 }

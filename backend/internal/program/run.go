@@ -317,15 +317,17 @@ func Run(ctx context.Context) error {
 
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	if statusServer != nil {
-		// The status page has nothing to finish that matters, so an error
-		// here does not stop the website's own shutdown.
-		_ = statusServer.Shutdown(shutdownCtx)
+	// The status page and the away port shut down next to the website, so a
+	// slow request there does not take the website's time to finish. Neither
+	// has anything to finish that matters: a push cut short is sent again by
+	// the phone. So an error there does not stop the website's own shutdown.
+	var others sync.WaitGroup
+	for _, other := range []*http.Server{statusServer, awayServer} {
+		if other != nil {
+			others.Go(func() { _ = other.Shutdown(shutdownCtx) })
+		}
 	}
-	if awayServer != nil {
-		// A push cut short is sent again by the phone.
-		_ = awayServer.Shutdown(shutdownCtx)
-	}
+	defer others.Wait()
 	if err := httpServer.Shutdown(shutdownCtx); err != nil {
 		return err
 	}

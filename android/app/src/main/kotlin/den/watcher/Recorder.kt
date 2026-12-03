@@ -213,31 +213,30 @@ object Recorder {
         val awayUrl = Away.pushUrl(settings.awayAddress)?.takeIf { settings.sendsFromAway }
         val network = Networks.current(context)
         val unmetered = unmetered(context)
-        if (unmetered && !Hub.waits(address, network, settings.usualNetworks, settings.unreachable, System.currentTimeMillis() / 1000)) {
-            val problem = send(context, settings, store, address, url, network, snapshot(), own = false)
-            // On another network, where the hub's address does not answer or
-            // another device answers at it, the away port is tried, and what
-            // it last said stays shown. On the usual one, the hub's address
-            // should answer, so why it did not is shown.
-            val elsewhere = network == null || network !in settings.usualNetworks
-            if (problem == null || awayUrl == null || !elsewhere) {
-                tell(settings, address, problem)
-                return
-            }
-        } else if (awayUrl == null || !online(context)) {
-            tell(settings, address, if (unmetered) Problem.UNREACHABLE else Problem.NOT_HOME)
+        val onUsual = network != null && network in settings.usualNetworks
+        val tried = unmetered && !Hub.waits(address, network, settings.usualNetworks, settings.unreachable, System.currentTimeMillis() / 1000)
+        val homeProblem = if (tried) send(context, settings, store, address, url, network, snapshot(), own = false) else null
+        if (tried && homeProblem == null) {
+            // Home again: a run of failures away is over.
+            settings.awayFailures = 0
+        }
+        if (!Away.tryAway(tried, homeProblem, onUsual, online(context), awayUrl != null)) {
+            tell(settings, address, if (tried) homeProblem else if (unmetered) Problem.UNREACHABLE else Problem.NOT_HOME)
             return
         }
         val now = System.currentTimeMillis() / 1000
         if (!Away.due(settings.nextAway, now)) {
             return
         }
-        val problem = send(context, settings, store, address, awayUrl, null, null, own = false, pin = pin, key = settings.hubKey)
+        val away = awayUrl ?: return
+        val problem = send(context, settings, store, address, away, null, null, own = false, pin = pin, key = settings.hubKey)
         // Another hub scanned meanwhile starts without an away port.
         synchronized(hubLock) {
             if (settings.hubAddress == address) {
                 settings.problem = when (problem) {
                     Problem.UNREACHABLE -> Problem.AWAY_UNREACHABLE
+                    // The code is the one the hub has at home, so its key is not.
+                    Problem.NOT_ADDED -> Problem.AWAY_KEY
                     else -> problem
                 }
                 settings.awayFailures = if (problem == null) 0 else settings.awayFailures + 1
@@ -376,15 +375,9 @@ object Recorder {
      * device may answer at that address, so such an answer changes nothing.
      */
     private fun takeAway(settings: Settings, answer: Hub.Answer.Taken, onUsual: Boolean) {
-        val proven = answer.away.isNotEmpty() && Away.pushUrl(answer.away) != null && Away.isPin(answer.awayPin) &&
-            Release.provesAway(settings.hubKey, answer.away, answer.awayPin, answer.awayProof)
-        if (proven) {
-            settings.awayAddress = answer.away
-            settings.awayPin = answer.awayPin
-        } else if (onUsual) {
-            settings.awayAddress = ""
-            settings.awayPin = ""
-        }
+        val (address, pin) = Away.fromAnswer(answer.away, answer.awayPin, answer.awayProof, settings.hubKey, onUsual) ?: return
+        settings.awayAddress = address
+        settings.awayPin = pin
     }
 
     /**
