@@ -337,3 +337,18 @@ func TestADeviceThatDoesNotAnswerForTheKeyIsNotGivenIt(t *testing.T) {
 		}
 	}
 }
+
+func TestADeviceThatLostItsKeyIsNotGivenItAgainOnItsWord(t *testing.T) {
+	h := openTestHub(t, openTestStore(t), nil)
+	h.SetAway(Away{Address: "home.example.org:9444", Pin: "pin="})
+	key := deviceKey(h.phoneSecret, "7KQMX2RP")
+	h.awayKept("7KQMX2RP", hex.EncodeToString(keptProof(key)))
+	// Whatever answers at the device's address says it has none.
+	h.awayKept("7KQMX2RP", "none")
+	if got := h.awayHeader("7KQMX2RP", true); got != "home.example.org:9444 pin=" {
+		t.Errorf("awayHeader() after a device said it has no key = %q, want still without it", got)
+	}
+	if _, warned := h.keysLost.Load(keyHash(key)); !warned {
+		t.Error("not warned that the device lost its key")
+	}
+}

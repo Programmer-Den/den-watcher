@@ -74,6 +74,7 @@ func (h *Hub) removeRemote(ctx context.Context, remote *Remote, keepHistory bool
 	}
 	if key != nil {
 		h.keysKept.Delete(keyHash(key))
+		h.keysLost.Delete(keyHash(key))
 	}
 	h.remotes = slices.DeleteFunc(h.remotes, func(r *Remote) bool { return r == remote })
 	remote.stop()

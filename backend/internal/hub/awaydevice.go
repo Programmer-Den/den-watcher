@@ -97,7 +97,7 @@ func (h *Hub) keyKept(key []byte) (bool, error) {
 		return true, nil
 	}
 	var kept bool
-	err := h.store.DB().QueryRowContext(h.ctx, `SELECT EXISTS (SELECT 1 FROM hub_phone_keys_given WHERE key_hash = ?)`, hash).Scan(&kept)
+	err := h.store.DB().QueryRowContext(context.WithoutCancel(h.ctx), `SELECT EXISTS (SELECT 1 FROM hub_phone_keys_given WHERE key_hash = ?)`, hash).Scan(&kept)
 	if kept {
 		h.keysKept.Store(hash, true)
 	}
@@ -108,6 +108,16 @@ func (h *Hub) keyKept(key []byte) (bool, error) {
 // proof, its AwayKeptHeader, proves it, so the key is not sent again.
 func (h *Hub) awayKept(code, proof string) {
 	key := deviceKey(h.phoneSecret, pairing.Normalize(code))
+	if proof == "none" {
+		// The key is given only once, so whatever answers at the device's
+		// address cannot ask for it again; the owner gives it again.
+		if kept, err := h.keyKept(key); err == nil && kept {
+			if _, warned := h.keysLost.LoadOrStore(keyHash(key), true); !warned {
+				slog.Warn("a PC no longer has the key for the away port it was given, as after its database was restored, so it cannot send from away; give its pairing code again in the Devices dialog to hand the key over once more")
+			}
+		}
+		return
+	}
 	got, err := hex.DecodeString(proof)
 	if err != nil || !hmac.Equal(got, keptProof(key)) {
 		return
@@ -129,6 +139,7 @@ func (h *Hub) forgetKept(ctx context.Context, key []byte) {
 		return
 	}
 	h.keysKept.Delete(keyHash(key))
+	h.keysLost.Delete(keyHash(key))
 }
 
 // keptProof is the AwayKeptHeader of the device with key.

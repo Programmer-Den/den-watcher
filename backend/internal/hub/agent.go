@@ -321,7 +321,7 @@ func (a *Agent) get(ctx context.Context, url string, limit int64, answer any) (t
 	if a.awayKept != nil && url != a.url {
 		proof := response.Header.Get(AwayKeptHeader)
 		a.awayReady.Store(proof != "")
-		if proof != "" && proof != "none" {
+		if proof != "" {
 			a.awayKept(pairing.Header(request.Header, pairing.CodeHeader), proof)
 		}
 	}

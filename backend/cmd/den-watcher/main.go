@@ -83,8 +83,9 @@
 //	                and data-only devices send their usage to from outside
 //	                the local network, while away from home (default none:
 //	                no away port; not with DATA_ONLY)
-//	AWAY_PUBLIC_HOST  name or public IP address the phones reach the away
-//	                port at from the internet, such as home.example.org
+//	AWAY_PUBLIC_HOST  name or public IP address the phones and laptops reach
+//	                the away port at from the internet, such as
+//	                home.example.org
 //	                (needed with AWAY_ADDR)
 //	AWAY_PUBLIC_PORT  port the away port is reachable on from the internet,
 //	                when it is not the one in AWAY_ADDR (set by compose.yaml)

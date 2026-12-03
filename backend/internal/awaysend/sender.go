@@ -131,19 +131,7 @@ func Open(ctx context.Context, db *sql.DB, source Source, code func() string) (*
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return nil, err
 	}
-	rows, err := db.QueryContext(ctx, `SELECT hub, key FROM away_keys`)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = rows.Close() }()
-	for rows.Next() {
-		var hubID, key string
-		if err := rows.Scan(&hubID, &key); err != nil {
-			return nil, err
-		}
-		s.keys[hubID] = key
-	}
-	if err := rows.Err(); err != nil {
+	if err := s.loadKeys(ctx); err != nil {
 		return nil, err
 	}
 	s.asked = s.clock()
@@ -196,6 +184,28 @@ func (s *Sender) Linked(hubID, away string) string {
 	return hex.EncodeToString(mac.Sum(nil))
 }
 
+// loadKeys reads the keys the hubs gave. The caller holds mu, or Open runs.
+func (s *Sender) loadKeys(ctx context.Context) error {
+	rows, err := s.db.QueryContext(ctx, `SELECT hub, key FROM away_keys`)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = rows.Close() }()
+	keys := map[string]string{}
+	for rows.Next() {
+		var hubID, key string
+		if err := rows.Scan(&hubID, &key); err != nil {
+			return err
+		}
+		keys[hubID] = key
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	s.keys = keys
+	return nil
+}
+
 // keepKey keeps the key the hub with the id gave, in the database too. The
 // caller holds mu.
 func (s *Sender) keepKey(hubID, key string) {
@@ -213,7 +223,11 @@ func (s *Sender) keepKey(hubID, key string) {
 		slog.Error("keep the key the hub gave for its away port; it is given again", "error", err)
 		return
 	}
-	s.keys[hubID] = key
+	// Read back, as the hub given a key longest ago may be gone.
+	if err := s.loadKeys(ctx); err != nil {
+		slog.Error("read the keys the hubs gave", "error", err)
+		s.keys[hubID] = key
+	}
 }
 
 // keep makes t where the device sends, in the database too, from what the
