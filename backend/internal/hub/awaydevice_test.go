@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/Programmer-Den/den-watcher/backend/internal/history"
+	"github.com/Programmer-Den/den-watcher/backend/internal/metrics"
 	"github.com/Programmer-Den/den-watcher/backend/internal/pairing"
 )
 
@@ -103,7 +104,8 @@ func TestADeviceAwayPushesItsMinutes(t *testing.T) {
 	now := time.Now()
 	deviceNow := now.Add(-time.Hour)
 	minute := deviceNow.Truncate(history.SampleInterval)
-	push := MinutesAnswer{Now: deviceNow.Unix(), Minutes: []history.Minute{memoryMinute(minute.Add(-2*time.Minute), 40), memoryMinute(minute.Add(-time.Minute), 41)}}
+	push := MinutesAnswer{Now: deviceNow.Unix(), Minutes: []history.Minute{memoryMinute(minute.Add(-2*time.Minute), 40), memoryMinute(minute.Add(-time.Minute), 41)},
+		WiFi: []history.NearbyScan{{Time: minute.Add(-90 * time.Second).Unix(), AccessPoints: []metrics.NearbyAccessPoint{{ID: "0123456789ab", Box: "0123456789ab", SSID: "Café"}}}}}
 
 	for name, wrong := range map[string]struct{ code, key string }{
 		"no key":                {"7KQM-X2RP", ""},
@@ -127,6 +129,11 @@ func TestADeviceAwayPushesItsMinutes(t *testing.T) {
 	hubMinute := now.Truncate(history.SampleInterval)
 	if got := pushedMinutes(t, store, "laptop"); len(got) != 2 || got[hubMinute.Add(-2*time.Minute).Unix()] != 40 || got[hubMinute.Add(-time.Minute).Unix()] != 41 {
 		t.Errorf("stored minutes = %v, want both at the hub's time", got)
+	}
+	// With the Wi-Fi it heard, so the hub can tell where it was.
+	var scans int
+	if err := store.DB().QueryRow(`SELECT COUNT(*) FROM device_scans WHERE device = 'laptop'`).Scan(&scans); err != nil || scans != 1 {
+		t.Errorf("stored %d scans, %v; want the one pushed", scans, err)
 	}
 
 	tooMany := MinutesAnswer{Now: deviceNow.Unix(), Minutes: make([]history.Minute, MinutesPerAnswer+1)}

@@ -35,6 +35,10 @@ type minutesDevice struct {
 	extras map[string]history.ExtraInfo
 	// broken, when set, answers GET /api/minutes in place of the device.
 	broken http.HandlerFunc
+	// scans are handed out among the minutes to a request with wifi=1, and
+	// wifi tells for each request whether it had it.
+	scans []history.NearbyScan
+	wifi  []bool
 }
 
 func newMinutesDevice(now time.Time, kept int) *minutesDevice {
@@ -83,6 +87,13 @@ func (d *minutesDevice) start(t *testing.T) *Agent {
 					break
 				}
 				answer.Minutes = append(answer.Minutes, m)
+			}
+			wifi := r.URL.Query().Get("wifi") == "1"
+			d.wifi = append(d.wifi, wifi)
+			for _, scan := range d.scans {
+				if wifi && len(answer.Minutes) > 0 && scan.Time > after && scan.Time <= answer.Minutes[len(answer.Minutes)-1].Time {
+					answer.WiFi = append(answer.WiFi, scan)
+				}
 			}
 			_ = json.NewEncoder(w).Encode(answer)
 		default:
@@ -797,5 +808,30 @@ func TestFetcherAsksForFewerValuesWhenTheDeviceAnswersTooSlowly(t *testing.T) {
 
 	if f.fetch(ctx, anyMinute) || f.failing || f.values != ValuesPerAnswer/2 {
 		t.Errorf("fetch() failing %v, values %d; want not failing and %d values next time", f.failing, f.values, ValuesPerAnswer/2)
+	}
+}
+
+func TestFetcherAsksForTheScansOfAPCOnly(t *testing.T) {
+	ctx := context.Background()
+	for _, pc := range []bool{true, false} {
+		store := openTestStore(t)
+		now := time.Now()
+		device := newMinutesDevice(now, 8)
+		for _, m := range device.minutes {
+			device.scans = append(device.scans, history.NearbyScan{Time: m.Time - 10, AccessPoints: []metrics.NearbyAccessPoint{{ID: "0123456789ab", Box: "0123456789ab", SSID: "Den"}}})
+		}
+		agent := device.start(t)
+		if _, err := agent.Collect(ctx); err != nil {
+			t.Fatalf("Collect() error = %v", err)
+		}
+		f := &fetcher{agent: agent, store: store, device: "laptop", maxEntries: history.DefaultMaxEntries, scans: func() bool { return pc }}
+		f.fetch(ctx, anyMinute)
+		var kept int
+		if err := store.DB().QueryRow(`SELECT COUNT(*) FROM device_scans WHERE device = 'laptop'`).Scan(&kept); err != nil {
+			t.Fatal(err)
+		}
+		if len(device.wifi) == 0 || device.wifi[0] != pc || pc != (kept > 0) {
+			t.Errorf("PC %v: asked with wifi=1 %v and kept %d scans; want wifi=1 and scans only for a PC", pc, device.wifi, kept)
+		}
 	}
 }

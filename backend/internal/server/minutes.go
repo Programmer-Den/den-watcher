@@ -35,7 +35,7 @@ type ScanSource interface {
 // just ask more often.
 const valuesWithoutHub = 1_000
 
-// minutesHandler serves GET /api/minutes?after=<unix seconds>[&values=<n>]:
+// minutesHandler serves GET /api/minutes?after=<unix seconds>[&values=<n>][&wifi=1]:
 // the oldest minutes after that time, hub.MinutesPerAnswer at most and
 // hub.ValuesPerAnswer values in all, or fewer when the hub asks for fewer,
 // on this machine's clock, with how the extras among them are described.
@@ -45,6 +45,9 @@ const valuesWithoutHub = 1_000
 // which tells it apart from other hubs. A request without a valid id is not
 // from a hub, so it reads the minutes but deletes none, and the buffer keeps
 // them for its span; it gets valuesWithoutHub values at most per answer.
+// With wifi=1, a hub also gets the scans of the Wi-Fi nearby among the
+// minutes, from a source that keeps them (ScanSource), which may end the
+// minutes earlier.
 func minutesHandler(source MinuteSource) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		now := time.Now().Unix()

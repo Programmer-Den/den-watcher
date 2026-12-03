@@ -35,7 +35,9 @@ type Saver interface {
 	Add(ctx context.Context, device string, at time.Time, values map[string]float64) error
 }
 
-// WiFiSaver keeps what a device's Wi-Fi sees nearby: a Store.
+// WiFiSaver keeps what a device's Wi-Fi sees nearby: a Store, counted into
+// hours, or the Buffer of a device without a history of its own, which
+// writes a scan to its database once every ScanEvery.
 type WiFiSaver interface {
 	AddWiFi(device string, at time.Time, nearby *metrics.NearbyWiFi)
 }

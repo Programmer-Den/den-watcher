@@ -64,10 +64,12 @@ type Buffer struct {
 	// brokenInfo is Store.brokenInfo for the buffer's descriptions.
 	brokenInfo sync.Map
 
-	// scanMu guards lastScan, when the newest scan was kept, and
-	// scanFailing, set while keeping one fails, so that is logged once.
+	// scanMu guards lastScan, when the newest scan was kept, scansRead,
+	// set once that was read from the database, and scanFailing, set while
+	// keeping one fails, so that is logged once.
 	scanMu      sync.Mutex
 	lastScan    time.Time
+	scansRead   bool
 	scanFailing bool
 }
 

@@ -53,10 +53,13 @@ func (b *Buffer) AddWiFi(_ string, at time.Time, nearby *metrics.NearbyWiFi) {
 	defer cancel()
 	// After a restart, from the newest kept, so restarting often keeps no
 	// more of them.
-	if b.lastScan.IsZero() {
+	if !b.scansRead {
 		var newest sql.NullInt64
-		if b.db.QueryRowContext(ctx, `SELECT MAX(time) FROM buffer_scans`).Scan(&newest) == nil && newest.Valid {
-			b.lastScan = time.Unix(newest.Int64, 0)
+		if b.db.QueryRowContext(ctx, `SELECT MAX(time) FROM buffer_scans`).Scan(&newest) == nil {
+			b.scansRead = true
+			if newest.Valid {
+				b.lastScan = time.Unix(newest.Int64, 0)
+			}
 		}
 	}
 	// A few seconds early still counts, as the readings are not exactly

@@ -349,9 +349,10 @@ func (s *Store) DeleteBefore(ctx context.Context, t time.Time) (int64, error) {
 }
 
 // DeletePhoneDataBefore deletes where the phones were and the Wi-Fi they were
-// on and scanned before t, and what the PCs and laptops scanned, which have a retention of their own
-// (PHONE_RETENTION_DAYS, for good by default), in chunks as DeleteBefore
-// does, and the places of the scans the user told nothing of whose newest
+// on and scanned before t, and what the PCs and laptops scanned, which have a
+// retention of their own (PHONE_RETENTION_DAYS, for good by default; the
+// PCs' scans go with their history at the latest, see DeleteBefore), in
+// chunks as DeleteBefore does, and the places of the scans the user told nothing of whose newest
 // scan is older. It returns how many rows were deleted.
 func (s *Store) DeletePhoneDataBefore(ctx context.Context, t time.Time) (int64, error) {
 	connections, err := s.deleteChunks(ctx, "wifi_connections", "device, start", `end_time < ?`, t.UnixMilli())

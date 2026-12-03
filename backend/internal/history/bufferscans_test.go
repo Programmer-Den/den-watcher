@@ -151,6 +151,16 @@ func TestALaptopsScansAreKeptApartAndDeletedWithIt(t *testing.T) {
 	if n := count("device_scans", "laptop"); n != 1 {
 		t.Errorf("%d scans left after the retention, want the newer one", n)
 	}
+	// At the latest with its history.
+	if err := store.AddDeviceScans(ctx, "laptop", found[:1]); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.DeleteBefore(ctx, at.Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	if n := count("device_scans", "laptop"); n != 1 {
+		t.Errorf("%d scans left after the history's retention, want the newer one", n)
+	}
 	if err := store.DeleteDevice(ctx, "laptop"); err != nil {
 		t.Fatal(err)
 	}
