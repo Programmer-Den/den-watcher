@@ -110,6 +110,7 @@ type PositionSource interface {
 	SplitPositionPlace(ctx context.Context, id int64) error
 	KeepPositionPlacesApart(ctx context.Context, a, b int64) error
 	TownWiFi(ctx context.Context, from, to time.Time) (history.TownWiFi, error)
+	DeviceWay(ctx context.Context, device string, from, to time.Time) ([]history.DeviceWayPoint, error)
 }
 
 // positionsResponse is the body of GET /api/wifi/positions. Times are Unix
@@ -169,6 +170,38 @@ func townHandler(source PositionSource, retention time.Duration) http.HandlerFun
 			return
 		}
 		writeJSON(w, http.StatusOK, townResponse{From: from, To: to, TownWiFi: town})
+	}
+}
+
+// deviceWayResponse is the body of GET /api/device/way. Times are Unix
+// seconds.
+type deviceWayResponse struct {
+	From   int64                    `json:"from"`
+	To     int64                    `json:"to"`
+	Points []history.DeviceWayPoint `json:"points"`
+}
+
+// deviceWayHandler serves GET /api/device/way?device=<id>&from=<unix
+// seconds>&to=<unix seconds>: where the scans of the Wi-Fi of a PC or laptop
+// place it, by a phone nearby or the access points placed around town (see
+// history.Store.DeviceWay). The range is limited as for positionsHandler.
+func deviceWayHandler(d Device, source PositionSource, retention time.Duration) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		from, to, ok := scanRange(w, r, retention)
+		if !ok {
+			return
+		}
+		if d.Kind != hub.KindPC {
+			http.Error(w, "only a PC or laptop is placed by the Wi-Fi it hears", http.StatusNotFound)
+			return
+		}
+		points, err := source.DeviceWay(r.Context(), d.ID, time.Unix(from, 0), time.Unix(to, 0))
+		if err != nil {
+			slog.Error("place a PC by the Wi-Fi it heard", "device", d.ID, "error", err)
+			http.Error(w, "could not place the device by the Wi-Fi it heard", http.StatusInternalServerError)
+			return
+		}
+		writeJSON(w, http.StatusOK, deviceWayResponse{From: from, To: to, Points: points})
 	}
 }
 

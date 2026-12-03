@@ -155,8 +155,8 @@ type Site struct {
 	PhoneScans PhoneScanSource
 	// Positions are the places the phones scanned the Wi-Fi networks at,
 	// all phones together, what the user told of them, and the access points
-	// placed around town; nil leaves out /api/wifi/positions and
-	// /api/wifi/town.
+	// placed around town, and the PCs and laptops placed by them; nil leaves
+	// out /api/wifi/positions, /api/wifi/town and /api/device/way.
 	Positions PositionSource
 	// Routers tells which device each router seen on the Wi-Fi is, for GET
 	// /api/wifi; nil tells none.
@@ -301,6 +301,9 @@ func New(site Site) http.Handler {
 	if site.Positions != nil {
 		mux.HandleFunc("GET /api/wifi/positions", positionsHandler(site.Positions, site.PhoneRetention))
 		mux.HandleFunc("GET /api/wifi/town", townHandler(site.Positions, site.PhoneRetention))
+		mux.HandleFunc("GET /api/device/way", forDevice(site.Devices, func(d Device) http.HandlerFunc {
+			return deviceWayHandler(d, site.Positions, site.PhoneRetention)
+		}))
 		mux.HandleFunc("PUT /api/wifi/positions/{id}/name", renamePlace(site.Positions))
 		mux.HandleFunc("PUT /api/wifi/positions/{id}/merged-into", mergePlace(site.Positions))
 		mux.HandleFunc("POST /api/wifi/positions/{id}/apart", keepPlacesApart(site.Positions))

@@ -207,35 +207,12 @@ func (s *spot) at(without *positionPoint, signal float64) (lat, lon, meters floa
 // its GPS tells how far off the Wi-Fi alone is. Nothing leaves the hub.
 func (s *Store) TownWiFi(ctx context.Context, from, to time.Time) (TownWiFi, error) {
 	town := TownWiFi{AccessPoints: []TownAccessPoint{}, Tracks: []TownTrack{}}
-	// The scans of a removed phone whose points are still moving wait, as in
-	// WiFiPositions.
-	learn, err := s.townScans(ctx, `
-		SELECT device, time, networks FROM phone_scans
-		WHERE device NOT IN (SELECT unlinked FROM phone_unlinking) ORDER BY time DESC LIMIT ?`, MaxPositionScans)
+	learned, err := s.learnSpots(ctx)
 	if err != nil {
 		return town, err
 	}
-	learnPoints, err := s.scanPoints(ctx, learn)
-	if err != nil {
-		return town, err
-	}
-	spots := map[string]*spot{}
-	for _, sc := range learn {
-		p, ok := learnPoints[scanKey{sc.device, sc.time}]
-		if !ok {
-			continue
-		}
-		town.Learned++
-		town.LearnedFrom = sc.time
-		for _, n := range sc.networks {
-			sp := spots[n.ID]
-			if sp == nil {
-				sp = &spot{}
-				spots[n.ID] = sp
-			}
-			sp.add(p, n, sc.time)
-		}
-	}
+	spots, learnPoints := learned.spots, learned.points
+	town.Learned, town.LearnedFrom = learned.scans, learned.from
 	for id, sp := range spots {
 		if !sp.placed() {
 			if sp.points < 2 {
@@ -294,6 +271,52 @@ func (s *Store) TownWiFi(ctx context.Context, from, to time.Time) (TownWiFi, err
 		town.Tracks[i].Points = append(town.Tracks[i].Points, point)
 	}
 	return town, nil
+}
+
+// learnedSpots is what the phones' scans with a GPS position taught of the
+// access points around town (see learnSpots).
+type learnedSpots struct {
+	spots  map[string]*spot
+	points map[scanKey]positionPoint
+	// scans is how many scans it learned from, the oldest of them at from.
+	scans int
+	from  int64
+}
+
+// learnSpots learns where the access points around town are from the newest
+// MaxPositionScans scans of all phones that a point of their route places
+// (see placeAt).
+func (s *Store) learnSpots(ctx context.Context) (learnedSpots, error) {
+	// The scans of a removed phone whose points are still moving wait, as in
+	// WiFiPositions.
+	learn, err := s.townScans(ctx, `
+		SELECT device, time, networks FROM phone_scans
+		WHERE device NOT IN (SELECT unlinked FROM phone_unlinking) ORDER BY time DESC LIMIT ?`, MaxPositionScans)
+	if err != nil {
+		return learnedSpots{}, err
+	}
+	points, err := s.scanPoints(ctx, learn)
+	if err != nil {
+		return learnedSpots{}, err
+	}
+	learned := learnedSpots{spots: map[string]*spot{}, points: points}
+	for _, sc := range learn {
+		p, ok := points[scanKey{sc.device, sc.time}]
+		if !ok {
+			continue
+		}
+		learned.scans++
+		learned.from = sc.time
+		for _, n := range sc.networks {
+			sp := learned.spots[n.ID]
+			if sp == nil {
+				sp = &spot{}
+				learned.spots[n.ID] = sp
+			}
+			sp.add(p, n, sc.time)
+		}
+	}
+	return learned, nil
 }
 
 // placeByWiFi places a scan by the placed access points it heard: at their
