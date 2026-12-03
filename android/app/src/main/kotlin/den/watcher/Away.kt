@@ -22,7 +22,10 @@ object Away {
     /** How long after a push over the internet the next one is sent: the usage waits on the phone meanwhile. */
     const val EVERY_SECONDS = 60 * 60L
 
-    /** How long after a push over the internet that failed it is tried again. */
+    /**
+     * How long after a push over the internet that failed it is tried again;
+     * twice as long after each failure in a row, up to EVERY_SECONDS.
+     */
     const val RETRY_SECONDS = 5 * 60L
 
     /** Returns https://host:port/api/phone/minutes for the away port's host:port, or null for anything else. */
@@ -48,8 +51,9 @@ object Away {
      */
     fun due(nextAt: Long, now: Long): Boolean = now >= nextAt || nextAt - now > EVERY_SECONDS
 
-    /** When to push over the internet next, after one at now that the hub took or not. */
-    fun next(taken: Boolean, now: Long): Long = now + if (taken) EVERY_SECONDS else RETRY_SECONDS
+    /** When to push over the internet next, after one at now that came after failures failed ones in a row (0 when it was taken). */
+    fun next(failures: Int, now: Long): Long =
+        now + if (failures == 0) EVERY_SECONDS else minOf(RETRY_SECONDS shl minOf(failures - 1, 10), EVERY_SECONDS)
 
     /** Whether pin is a pin as the hub tells it: the SHA-256 of a public key in Base64. */
     fun isPin(pin: String): Boolean = runCatching { Base64.getDecoder().decode(pin).size == 32 }.getOrDefault(false)

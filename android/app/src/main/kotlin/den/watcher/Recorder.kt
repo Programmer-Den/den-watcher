@@ -215,15 +215,16 @@ object Recorder {
         val unmetered = unmetered(context)
         if (unmetered && !Hub.waits(address, network, settings.usualNetworks, settings.unreachable, System.currentTimeMillis() / 1000)) {
             val problem = send(context, settings, store, address, url, network, snapshot(), own = false)
-            // Where the hub's address does not answer, or another device
-            // answers at it on another network, the away port is tried, and
-            // what it last said stays shown.
+            // On another network, where the hub's address does not answer or
+            // another device answers at it, the away port is tried, and what
+            // it last said stays shown. On the usual one, the hub's address
+            // should answer, so why it did not is shown.
             val elsewhere = network == null || network !in settings.usualNetworks
-            if (problem == null || awayUrl == null || problem != Problem.UNREACHABLE && !elsewhere) {
+            if (problem == null || awayUrl == null || !elsewhere) {
                 tell(settings, address, problem)
                 return
             }
-        } else if (awayUrl == null) {
+        } else if (awayUrl == null || !online(context)) {
             tell(settings, address, if (unmetered) Problem.UNREACHABLE else Problem.NOT_HOME)
             return
         }
@@ -239,7 +240,8 @@ object Recorder {
                     Problem.UNREACHABLE -> Problem.AWAY_UNREACHABLE
                     else -> problem
                 }
-                settings.nextAway = Away.next(problem == null, now)
+                settings.awayFailures = if (problem == null) 0 else settings.awayFailures + 1
+                settings.nextAway = Away.next(settings.awayFailures, now)
             }
         }
     }
@@ -403,9 +405,14 @@ object Recorder {
         }
     }
 
+    /** Whether the phone has a network at all, so a push over the internet can get through. */
+    private fun online(context: Context): Boolean =
+        context.getSystemService(ConnectivityManager::class.java).activeNetwork != null
+
     /**
      * Whether the phone is on a network without a data limit, such as the
-     * home Wi-Fi: only there is the hub tried, so mobile data is not spent.
+     * home Wi-Fi: only there is the hub's address tried, so mobile data is
+     * not spent on it.
      */
     private fun unmetered(context: Context): Boolean {
         val connectivity = context.getSystemService(ConnectivityManager::class.java)

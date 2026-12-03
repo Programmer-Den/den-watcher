@@ -127,4 +127,8 @@ func TestAFullTableOfClientsKeepsNobodyOut(t *testing.T) {
 	if len(l.clients) > maxClients {
 		t.Errorf("%d clients kept, want at most %d", len(l.clients), maxClients)
 	}
+	// A minute later the full table is swept of the clients whose minute is over.
+	if !l.allow(netip.MustParseAddr("203.0.113.6"), now.Add(time.Minute)) || len(l.clients) > 2 {
+		t.Errorf("%d clients kept a minute later, want the 2 of this minute", len(l.clients))
+	}
 }

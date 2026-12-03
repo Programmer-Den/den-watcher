@@ -23,6 +23,12 @@ const (
 	// maxClients is how many clients are kept track of; past it, a new one
 	// takes the place of another, so a full table keeps nobody out.
 	maxClients = 10_000
+	// sweepEvery is how often a full table is swept of the clients whose
+	// minute is over, so a new client while it is full does not walk the
+	// whole table each time; in between, one of evictSample clients makes
+	// room.
+	sweepEvery  = time.Minute
+	evictSample = 8
 )
 
 // Listen listens on addr for the away port, over TLS with cert, with as many
@@ -78,6 +84,8 @@ func clientOf(r *http.Request) netip.Addr {
 type limiter struct {
 	mu      sync.Mutex
 	clients map[netip.Addr]*minute
+	// swept is when the full table was last swept.
+	swept time.Time
 }
 
 type minute struct {
@@ -97,7 +105,7 @@ func (l *limiter) allow(client netip.Addr, now time.Time) bool {
 	m := l.clients[client]
 	if m == nil {
 		if len(l.clients) >= maxClients {
-			l.sweep(now)
+			l.makeRoom(now)
 		}
 		m = &minute{start: now}
 		l.clients[client] = m
@@ -109,18 +117,33 @@ func (l *limiter) allow(client netip.Addr, now time.Time) bool {
 	return m.requests <= requestsPerMinute
 }
 
-// sweep forgets the clients whose minute is over, and when none is, one of
-// them, as Go walks the table from a random place.
-func (l *limiter) sweep(now time.Time) {
+// makeRoom forgets the clients whose minute is over, at most once per
+// sweepEvery, and when that leaves the table full, the one whose minute
+// started first of evictSample, as Go walks the table from a random place.
+func (l *limiter) makeRoom(now time.Time) {
+	if now.Sub(l.swept) >= sweepEvery {
+		l.swept = now
+		for client, m := range l.clients {
+			if now.Sub(m.start) >= time.Minute {
+				delete(l.clients, client)
+			}
+		}
+	}
+	if len(l.clients) < maxClients {
+		return
+	}
+	var (
+		oldest netip.Addr
+		start  time.Time
+		looked int
+	)
 	for client, m := range l.clients {
-		if now.Sub(m.start) >= time.Minute {
-			delete(l.clients, client)
+		if looked == 0 || m.start.Before(start) {
+			oldest, start = client, m.start
+		}
+		if looked++; looked == evictSample {
+			break
 		}
 	}
-	for client := range l.clients {
-		if len(l.clients) < maxClients {
-			return
-		}
-		delete(l.clients, client)
-	}
+	delete(l.clients, oldest)
 }

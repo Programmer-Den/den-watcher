@@ -98,6 +98,8 @@ func TestAwaySettingsRefuseInvalidValues(t *testing.T) {
 		{":9444", "https://home.example.org", ""},
 		{":9444", "home.example.org:9444", ""},
 		{":9444", "-home.example.org", ""},
+		{":9444", "192.168.1", ""},
+		{":9444", "300.1.1.1", ""},
 		{":9444", "home.example.org", "70000"},
 	} {
 		t.Setenv("AWAY_ADDR", tt.addr)

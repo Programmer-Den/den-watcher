@@ -52,6 +52,11 @@ func validHost(host string) bool {
 	if net.ParseIP(host) != nil {
 		return true
 	}
+	// Digits and dots alone, such as 192.168.1, are no IP address and no
+	// name either.
+	if strings.Trim(host, "0123456789.") == "" {
+		return false
+	}
 	for label := range strings.SplitSeq(host, ".") {
 		if label == "" || len(label) > 63 || label[0] == '-' || label[len(label)-1] == '-' {
 			return false

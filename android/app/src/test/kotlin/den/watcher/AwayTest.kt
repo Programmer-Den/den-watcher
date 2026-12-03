@@ -52,12 +52,20 @@ class AwayTest {
     @Test
     fun sendsOnceAnHourAndRetriesSoonerAfterAFailure() {
         assertTrue(Away.due(0, 1_000))
-        val next = Away.next(taken = true, now = 1_000)
+        val next = Away.next(failures = 0, now = 1_000)
         assertEquals(1_000 + Away.EVERY_SECONDS, next)
         assertFalse(Away.due(next, 1_000 + Away.EVERY_SECONDS - 1))
         assertTrue(Away.due(next, next))
-        assertEquals(1_000 + Away.RETRY_SECONDS, Away.next(taken = false, now = 1_000))
         // A clock set back before the push does not hold up the next one.
         assertTrue(Away.due(next, 0))
+    }
+
+    @Test
+    fun waitsLongerAfterEachFailureUpToAnHour() {
+        assertEquals(1_000 + Away.RETRY_SECONDS, Away.next(failures = 1, now = 1_000))
+        assertEquals(1_000 + 2 * Away.RETRY_SECONDS, Away.next(failures = 2, now = 1_000))
+        assertEquals(1_000 + 4 * Away.RETRY_SECONDS, Away.next(failures = 3, now = 1_000))
+        assertEquals(1_000 + Away.EVERY_SECONDS, Away.next(failures = 4, now = 1_000))
+        assertEquals(1_000 + Away.EVERY_SECONDS, Away.next(failures = 100, now = 1_000))
     }
 }

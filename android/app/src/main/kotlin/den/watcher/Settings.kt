@@ -49,6 +49,7 @@ class Settings(context: Context) {
             awayAddress = ""
             awayPin = ""
             nextAway = 0
+            awayFailures = 0
         }
         hubAddress = address
     }
@@ -118,6 +119,11 @@ class Settings(context: Context) {
     /** Whether the app sends to the away port while the hub's address does not answer: it knows the port and has the phone's key. */
     val sendsFromAway: Boolean
         get() = Away.pushUrl(awayAddress) != null && awayPin.isNotEmpty() && Release.isKey(hubKey)
+
+    /** How many pushes over the internet failed in a row; see Away.next. */
+    var awayFailures: Int
+        get() = prefs.getInt(AWAY_FAILURES, 0)
+        set(value) = prefs.edit().putInt(AWAY_FAILURES, value).apply()
 
     /** When to push over the internet next, in Unix seconds; see Away.due. */
     var nextAway: Long
@@ -349,6 +355,7 @@ class Settings(context: Context) {
         const val AWAY_ADDRESS = "awayAddress"
         const val AWAY_PIN = "awayPin"
         const val NEXT_AWAY = "nextAway"
+        const val AWAY_FAILURES = "awayFailures"
         const val PROBLEM = "problem"
         const val LAST_READING = "lastReading"
         const val USUAL_NETWORKS = "usualNetworks"
