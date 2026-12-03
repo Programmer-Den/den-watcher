@@ -73,10 +73,11 @@ jobs:
           echo "installer=$installer" >> "$GITHUB_OUTPUT"
 
       # A tag v1.2.3, or the Release workflow's 1.2.3, builds version 1.2.3.
-      # Anything else builds the program as dev-<commit>, which the update check leaves alone, in an installer of
-      # version 0.0.<run number>, so every newer build can be installed over
-      # an older one. An installer's version holds only numbers, so the
-      # letters of a bugfix release become a fourth number: 1.2.3a is 1.2.3.1,
+      # Anything else builds the program as dev-<commit>, which the update
+      # check leaves alone, in an installer of version 0.0.<run number>, so
+      # every newer build can be installed over an older one. An installer's
+      # version holds only numbers, so the letters of a bugfix release become
+      # a fourth number: 1.2.3a is 1.2.3.1,
       # 1.2.3z is 1.2.3.26, 1.2.3aa 1.2.3.27. That number is also the
       # installer's Bugfix, which keeps an older bugfix from replacing a newer
       # one; it is 0 without letters. A pre-release such as 1.2.3-alpha is an

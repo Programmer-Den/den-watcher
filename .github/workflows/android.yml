@@ -4,11 +4,11 @@ name: Android app
 # which sends a phone's usage to the hub, and the hub app
 # (den-watcher-hub-<version>-android.apk), the phone app plus a hub built from
 # backend/mobile with gomobile bind, and runs their unit tests and Android's
-# lint. Pull
-# requests and main keep the APK as a workflow artifact. The Release workflow
-# builds a release's APKs with this before it makes the draft and attaches
-# them; run by hand on a version tag (v1.2.3 or 1.2.3, or a pre-release such
-# as 1.2.3-alpha), it attaches them to that tag's GitHub release. A release is signed with the key in the repository's
+# lint. Pull requests and main keep the APK as a workflow artifact. The
+# Release workflow builds a release's APKs with this before it makes the
+# draft and attaches them; run by hand on a version tag (v1.2.3 or 1.2.3, or
+# a pre-release such as 1.2.3-alpha), it attaches them to that tag's GitHub
+# release. A release is signed with the key in the repository's
 # secrets (ANDROID_KEYSTORE, base64, with ANDROID_KEYSTORE_PASSWORD,
 # ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD), so each version installs over
 # the one before; everything else with the runner's debug key. The check runs
@@ -68,10 +68,11 @@ jobs:
           echo "app=$app" >> "$GITHUB_OUTPUT"
 
       # As in the other release workflows: a tag v1.2.3, or the Release
-      # workflow's 1.2.3, builds 1.2.3, anything else dev-<commit>. Android installs an update only when its
-      # version code is higher, so a release's code comes from its version,
-      # 1.2.3c as 102030030, and a pre-release's is one less than its
-      # release's; other builds take the run number.
+      # workflow's 1.2.3, builds 1.2.3, anything else dev-<commit>. Android
+      # installs an update only when its version code is higher, so a
+      # release's code comes from its version, 1.2.3c as 102030030, and a
+      # pre-release's is one less than its release's; other builds take the
+      # run number.
       - name: Version
         id: version
         if: steps.changes.outputs.app == 'true'
