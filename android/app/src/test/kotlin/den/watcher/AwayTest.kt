@@ -65,7 +65,8 @@ class AwayTest {
         assertEquals(1_000 + Away.RETRY_SECONDS, Away.next(failures = 1, now = 1_000))
         assertEquals(1_000 + 2 * Away.RETRY_SECONDS, Away.next(failures = 2, now = 1_000))
         assertEquals(1_000 + 4 * Away.RETRY_SECONDS, Away.next(failures = 3, now = 1_000))
-        assertEquals(1_000 + Away.EVERY_SECONDS, Away.next(failures = 4, now = 1_000))
+        assertEquals(1_000 + 8 * Away.RETRY_SECONDS, Away.next(failures = 4, now = 1_000))
+        assertEquals(1_000 + Away.EVERY_SECONDS, Away.next(failures = 5, now = 1_000))
         assertEquals(1_000 + Away.EVERY_SECONDS, Away.next(failures = 100, now = 1_000))
     }
 
