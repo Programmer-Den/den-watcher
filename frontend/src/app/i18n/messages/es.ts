@@ -830,6 +830,27 @@ export const es: Messages = {
   'phoneRoute.noScan':
     'El móvil no buscó redes Wi-Fi en los 5 minutos alrededor de este punto. Las búsquedas de antes de esta actualización solo se guardan por hora.',
   'phoneRoute.scanFailed': 'No se pudieron leer las redes Wi-Fi de este punto.',
+  'deviceWay.title': 'Ubicación por Wi-Fi',
+  'deviceWay.latest': 'última ubicación según las Wi-Fi captadas',
+  'deviceWay.byPhone.one': '{count} por un teléfono cercano',
+  'deviceWay.byPhone.other': '{count} por un teléfono cercano',
+  'deviceWay.byWifi.one': '{count} por el Wi-Fi de la ciudad',
+  'deviceWay.byWifi.other': '{count} por el Wi-Fi de la ciudad',
+  'deviceWay.gaps.one': '{count} sin ubicar',
+  'deviceWay.gaps.other': '{count} sin ubicar',
+  'deviceWay.map': 'Dónde estuvo el dispositivo, en un mapa',
+  'deviceWay.legendPhone': 'Por un teléfono cercano',
+  'deviceWay.legendWifi': 'Por el Wi-Fi de la ciudad',
+  'deviceWay.gap':
+    'Sin ubicar: no había ningún teléfono cerca y ninguna de las redes captadas está ubicada en la ciudad.',
+  'deviceWay.byPhoneDetail':
+    'En la posición de {phone}, que captaba un {alike} % de las mismas Wi-Fi',
+  'deviceWay.byWifiDetail.one': 'Por {count} punto de acceso ubicado en la ciudad',
+  'deviceWay.byWifiDetail.other': 'Por {count} puntos de acceso ubicados en la ciudad',
+  'deviceWay.pickPoint': 'Haz clic en un punto del mapa para ver cómo se ubicó.',
+  'deviceWay.showLatest': 'Mostrar el último punto',
+  'deviceWay.none':
+    'Sin ubicar en este periodo. El dispositivo se ubica cuando había cerca un teléfono con la ruta y el escaneo Wi-Fi, o por los puntos de acceso que los teléfonos ubicaron en la ciudad.',
   'system.model': 'Modelo',
   'system.os': 'Sistema operativo',
   'system.kernel': 'Kernel',

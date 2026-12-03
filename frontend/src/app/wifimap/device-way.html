@@ -1,0 +1,123 @@
+<!-- Left out until the hub has scans of the device's Wi-Fi in the range, as for a PC without the Wi-Fi add-on. -->
+@if (way(); as w) {
+  @if (w.points.length > 0) {
+    <section class="card" aria-labelledby="device-way-title" [class.stale]="connection.lost()">
+      <h3 id="device-way-title">{{ i18n.t('deviceWay.title') }}</h3>
+      @if (latest() >= 0) {
+        <p class="value">{{ time(w.points[latest()].time) }}</p>
+        <p class="detail">{{ i18n.t('deviceWay.latest') }}</p>
+        <p class="detail">
+          {{ i18n.plural(byPhone(), 'deviceWay.byPhone.one', 'deviceWay.byPhone.other') }} ·
+          {{ i18n.plural(byWifi(), 'deviceWay.byWifi.one', 'deviceWay.byWifi.other') }} ·
+          {{ i18n.plural(gaps(), 'deviceWay.gaps.one', 'deviceWay.gaps.other') }}
+        </p>
+        <figure class="map">
+          <app-map-frame [map]="viewport">
+            <svg
+              [appMapZoom]="viewport"
+              [attr.viewBox]="'0 0 ' + viewport.width + ' ' + viewport.height"
+              role="img"
+              [attr.aria-label]="i18n.t('deviceWay.map')"
+            >
+              @for (t of viewport.tiles(); track t.href) {
+                @if (!failedTiles().has(t.href)) {
+                  <image
+                    [attr.href]="t.href"
+                    [attr.x]="t.x"
+                    [attr.y]="t.y"
+                    [attr.width]="t.size"
+                    [attr.height]="t.size"
+                    (error)="tileFailed(t.href)"
+                  />
+                }
+              }
+              @if (drawn()[selected()]; as d) {
+                <circle class="sure" [attr.cx]="d.x" [attr.cy]="d.y" [attr.r]="d.r" />
+              }
+              @for (l of lines(); track $index) {
+                <polyline class="casing" [attr.points]="l" />
+                <polyline class="line" [attr.points]="l" />
+              }
+              @for (i of dots(); track i) {
+                <circle
+                  class="dot"
+                  [class.phone]="w.points[i].by === 'phone'"
+                  [class.latest]="i === latest()"
+                  [class.selected]="i === selected()"
+                  [attr.cx]="drawn()[i]!.x"
+                  [attr.cy]="drawn()[i]!.y"
+                  [attr.r]="i === latest() || i === selected() ? 6 : 3.5"
+                />
+              }
+              <!-- Larger, invisible targets on top, so a dot is easy to hit, also with a finger. -->
+              @for (i of dots(); track i) {
+                <circle
+                  class="hit"
+                  [attr.cx]="drawn()[i]!.x"
+                  [attr.cy]="drawn()[i]!.y"
+                  r="12"
+                  (click)="select(i)"
+                >
+                  <title>{{ time(w.points[i].time) }}</title>
+                </circle>
+              }
+            </svg>
+          </app-map-frame>
+          <figcaption class="detail">{{ i18n.t('phoneRoute.attribution') }}</figcaption>
+        </figure>
+        <div class="legend detail">
+          <span><span class="key phone"></span>{{ i18n.t('deviceWay.legendPhone') }}</span>
+          <span><span class="key"></span>{{ i18n.t('deviceWay.legendWifi') }}</span>
+        </div>
+        <div class="point" aria-live="polite">
+          @if (selectedPoint(); as p) {
+            <div class="point-head">
+              <button
+                type="button"
+                class="step"
+                [disabled]="!canStep(-1)"
+                [attr.aria-label]="i18n.t('phoneRoute.previous')"
+                [title]="i18n.t('phoneRoute.previous')"
+                (click)="step(-1)"
+              >
+                ‹
+              </button>
+              <div class="when">
+                <strong>{{ time(p.time) }}</strong>
+                <span class="detail">{{ how(p) }}</span>
+              </div>
+              <button
+                type="button"
+                class="step"
+                [disabled]="!canStep(1)"
+                [attr.aria-label]="i18n.t('phoneRoute.next')"
+                [title]="i18n.t('phoneRoute.next')"
+                (click)="step(1)"
+              >
+                ›
+              </button>
+              <button
+                type="button"
+                class="step"
+                [attr.aria-label]="i18n.t('phoneRoute.close')"
+                [title]="i18n.t('phoneRoute.close')"
+                (click)="selectedTime.set(null)"
+              >
+                ×
+              </button>
+            </div>
+          } @else {
+            <p class="detail hint">
+              {{ i18n.t('deviceWay.pickPoint') }}
+              <button type="button" class="link" (click)="select(latest())">
+                {{ i18n.t('deviceWay.showLatest') }}
+              </button>
+            </p>
+          }
+        </div>
+      } @else {
+        <p class="detail">{{ i18n.t('deviceWay.none') }}</p>
+      }
+    </section>
+  }
+}
