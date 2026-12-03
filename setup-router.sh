@@ -56,6 +56,10 @@ if [[ "$(setting DATA_ONLY)" =~ ^(1|t|T|true|TRUE|True)$ ]]; then
   if [[ -n "$(setting STATUS_PORT)" ]]; then
     still_set="${still_set:+$still_set, }STATUS_PORT"
   fi
+  # And AWAY_PORT into AWAY_ADDR.
+  if [[ -n "$(setting AWAY_PORT)" ]]; then
+    still_set="${still_set:+$still_set, }AWAY_PORT"
+  fi
   echo "This device only serves its usage to a hub (DATA_ONLY in .env), which shows no router,"
   echo "and does not start while HUB_ROUTERS in .env names one. Set up the router on the hub instead."
   if [[ -n "$still_set" ]]; then

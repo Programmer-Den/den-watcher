@@ -31,6 +31,21 @@ object Release {
         return java.security.MessageDigest.isEqual(expected, runCatching { hex(proof) }.getOrNull() ?: return false)
     }
 
+    /**
+     * Whether proof is the hub's proof, with the phone's key in hex, that
+     * the phone reaches it from outside at the away port address, whose
+     * certificate has the key pin is the SHA-256 of; see Away.
+     */
+    fun provesAway(key: String, address: String, pin: String, proof: String): Boolean {
+        if (!isKey(key)) {
+            return false
+        }
+        val mac = Mac.getInstance("HmacSHA256")
+        mac.init(SecretKeySpec(hex(key), "HmacSHA256"))
+        val expected = mac.doFinal("den-watcher away $address $pin".toByteArray(Charsets.UTF_8))
+        return java.security.MessageDigest.isEqual(expected, runCatching { hex(proof) }.getOrNull() ?: return false)
+    }
+
     private fun hex(text: String): ByteArray {
         require(text.length % 2 == 0)
         return ByteArray(text.length / 2) { text.substring(it * 2, it * 2 + 2).toInt(16).toByte() }

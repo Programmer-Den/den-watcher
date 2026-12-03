@@ -54,6 +54,16 @@ class Screenshots {
     }
 
     @Test
+    fun away() = shot("20-away") {
+        hubAddress = "192.168.1.20:9393"
+        recording = true
+        paired = true
+        lastPush = LAST_PUSH
+        awayAddress = "home.example.org:9444"
+        awayPin = "yrs2A2deep3x2QJFwd0nmXuonUzYc96Fb/7G/+YmulQ="
+    }
+
+    @Test
     fun notAdded() = shot("4-not-added") {
         hubAddress = "192.168.1.20:9393"
         recording = true

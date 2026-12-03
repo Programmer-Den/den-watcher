@@ -46,6 +46,9 @@ class Settings(context: Context) {
             hubKey = ""
             usualNetworks = emptySet()
             otherNetwork = null
+            awayAddress = ""
+            awayPin = ""
+            nextAway = 0
         }
         hubAddress = address
     }
@@ -98,6 +101,24 @@ class Settings(context: Context) {
     var lastPush: Long
         get() = prefs.getLong(LAST_PUSH, 0)
         set(value) = prefs.edit().putLong(LAST_PUSH, value).apply()
+
+    /**
+     * The hub's away port as host:port, which it is reached at from outside
+     * the local network, and the pin of its certificate, as the hub told
+     * them with a proof (see Away); empty while it has none.
+     */
+    var awayAddress: String
+        get() = prefs.getString(AWAY_ADDRESS, "") ?: ""
+        set(value) = prefs.edit().putString(AWAY_ADDRESS, value).apply()
+
+    var awayPin: String
+        get() = prefs.getString(AWAY_PIN, "") ?: ""
+        set(value) = prefs.edit().putString(AWAY_PIN, value).apply()
+
+    /** When to push over the internet next, in Unix seconds; see Away.due. */
+    var nextAway: Long
+        get() = prefs.getLong(NEXT_AWAY, 0)
+        set(value) = prefs.edit().putLong(NEXT_AWAY, value).apply()
 
     /** Why the last push failed, or null when it worked or none was tried. */
     var problem: Problem?
@@ -321,6 +342,9 @@ class Settings(context: Context) {
         const val RELEASED_AT = "releasedAt"
         const val HUB_KEY = "hubKey"
         const val LAST_PUSH = "lastPush"
+        const val AWAY_ADDRESS = "awayAddress"
+        const val AWAY_PIN = "awayPin"
+        const val NEXT_AWAY = "nextAway"
         const val PROBLEM = "problem"
         const val LAST_READING = "lastReading"
         const val USUAL_NETWORKS = "usualNetworks"

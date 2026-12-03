@@ -189,7 +189,11 @@ object Recorder {
      * Sends what the hub does not have yet, with the newest reading, which is
      * made only when it is sent. On a network that is not a usual one, where
      * the hub did not answer lately, it waits (see Hub.waits), so a Wi-Fi at
-     * work does not keep the phone awake at every reading.
+     * work does not keep the phone awake at every reading. Where the hub's
+     * address does not answer, or on mobile data, it sends to the hub's away
+     * port over the internet instead, once it told one, but only once an
+     * hour (see Away), without the newest reading, so the hub does not show
+     * the phone as within reach.
      */
     private fun push(context: Context, settings: Settings, store: Store, snapshot: () -> org.json.JSONObject) {
         val address = settings.hubAddress
@@ -201,16 +205,59 @@ object Recorder {
         // The hub on this device itself, as in the hub app, is reached without
         // any network: none to wait for, to spare or to tell from the usual one.
         val own = HubAddress.onThisDevice(address)
-        if (!own && !unmetered(context)) {
-            settings.problem = Problem.NOT_HOME
+        if (own) {
+            settings.problem = send(context, settings, store, address, url, null, snapshot(), own = true)
             return
         }
-        val network = if (own) null else Networks.current(context)
-        if (Hub.waits(address, network, settings.usualNetworks, settings.unreachable, System.currentTimeMillis() / 1000)) {
-            settings.problem = Problem.UNREACHABLE
+        val pin = settings.awayPin
+        val awayUrl = Away.pushUrl(settings.awayAddress)?.takeIf { pin.isNotEmpty() && Release.isKey(settings.hubKey) }
+        val network = Networks.current(context)
+        val unmetered = unmetered(context)
+        if (unmetered && !Hub.waits(address, network, settings.usualNetworks, settings.unreachable, System.currentTimeMillis() / 1000)) {
+            val problem = send(context, settings, store, address, url, network, snapshot(), own = false)
+            // Where the hub's address does not answer, the away port is tried,
+            // and what it last said stays shown.
+            if (problem != Problem.UNREACHABLE || awayUrl == null) {
+                settings.problem = problem
+                return
+            }
+        } else if (awayUrl == null) {
+            settings.problem = if (unmetered) Problem.UNREACHABLE else Problem.NOT_HOME
             return
         }
-        var newest: org.json.JSONObject? = snapshot()
+        val now = System.currentTimeMillis() / 1000
+        if (!Away.due(settings.nextAway, now)) {
+            return
+        }
+        val problem = send(context, settings, store, address, awayUrl, null, null, own = false, pin = pin, key = settings.hubKey)
+        // Another hub scanned meanwhile starts without an away port.
+        synchronized(hubLock) {
+            if (settings.hubAddress == address) {
+                settings.problem = problem
+                settings.nextAway = Away.next(problem == null, now)
+            }
+        }
+    }
+
+    /**
+     * Sends to url what the hub at address does not have yet, in up to
+     * MAX_PUSHES pushes, the first one with newest when it is not null, and
+     * returns why the last one failed, or null when the hub took them. With a
+     * pin, it goes to the away port (see Hub.push).
+     */
+    private fun send(
+        context: Context,
+        settings: Settings,
+        store: Store,
+        address: String,
+        url: String,
+        network: String?,
+        newestReading: org.json.JSONObject?,
+        own: Boolean,
+        pin: String = "",
+        key: String = "",
+    ): Problem? {
+        var newest = newestReading
         repeat(MAX_PUSHES) {
             val now = System.currentTimeMillis() / 1000
             // The values switched off since they were kept are not sent.
@@ -223,24 +270,25 @@ object Recorder {
             val uses = if (choice.collectsApps) store.uses() else emptyList()
             val connections = if (choice.collectsConnected) store.connections() else emptyList()
             val route = if (choice.collectsRoute) store.routePoints() else emptyList()
-            val needKey = settings.hubKey.isEmpty()
-            val answer = Hub.push(url, settings.code, Push.body(now, newest, minutes, needKey, scans, uses, connections, route))
+            // The key is given only at home, never at the away port.
+            val needKey = settings.hubKey.isEmpty() && pin.isEmpty()
+            val answer = Hub.push(url, settings.code, Push.body(now, newest, minutes, needKey, scans, uses, connections, route), pin, key)
             synchronized(hubLock) {
                 // Another hub was scanned meanwhile, whose pairing starts anew.
                 if (settings.hubAddress != address) {
-                    return
+                    return null
                 }
                 when (answer) {
                     is Hub.Answer.Failed -> {
-                        settings.problem = answer.problem
                         if (answer.problem == Problem.UNREACHABLE && network != null) {
                             settings.unreachable = Hub.place(address, network) to now
                         }
-                        return
+                        return answer.problem
                     }
                     is Hub.Answer.Taken -> {
-                        settings.problem = null
-                        settings.unreachable = null
+                        if (pin.isEmpty()) {
+                            settings.unreachable = null
+                        }
                         settings.lastPush = now
                         // A key is taken only while the app has none, so another
                         // server at the hub's address cannot give its own.
@@ -257,6 +305,7 @@ object Recorder {
                             settings.releasedAt = now
                             settings.releasedUntil = now + minOf(answer.releaseSeconds, Release.MAX_SECONDS)
                         }
+                        takeAway(settings, answer, atHome = pin.isEmpty())
                         if (newest != null && !own) {
                             checkNetwork(context, settings)
                         }
@@ -293,11 +342,33 @@ object Recorder {
                         val moreConnections = connections.size == Push.MAX_CONNECTIONS && answer.connectionsAfter > 0
                         val moreRoute = route.size == Push.MAX_ROUTE && answer.routeAfter > 0
                         if (!moreMinutes && !moreScans && !moreUses && !moreConnections && !moreRoute) {
-                            return
+                            return null
                         }
                     }
                 }
             }
+        }
+        return null
+    }
+
+    /**
+     * Keeps the away port the hub told with its answer, when it proves it
+     * with the phone's key, so only the hub the app was set up with can
+     * name it. A hub at home that tells none has none (any more).
+     */
+    private fun takeAway(settings: Settings, answer: Hub.Answer.Taken, atHome: Boolean) {
+        if (answer.away.isEmpty()) {
+            if (atHome) {
+                settings.awayAddress = ""
+                settings.awayPin = ""
+            }
+            return
+        }
+        if (Away.pushUrl(answer.away) != null && Away.isPin(answer.awayPin) &&
+            Release.provesAway(settings.hubKey, answer.away, answer.awayPin, answer.awayProof)
+        ) {
+            settings.awayAddress = answer.away
+            settings.awayPin = answer.awayPin
         }
     }
 

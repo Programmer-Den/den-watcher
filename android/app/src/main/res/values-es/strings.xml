@@ -20,6 +20,7 @@
     <string name="status_recording">Registra el uso y lo guarda hasta que el hub lo tiene, hasta una semana.</string>
     <string name="status_stopped">Inicia el registro para enviar el uso de este móvil al hub.</string>
     <string name="status_last_push">El hub recibió el uso por última vez el %1$s.</string>
+    <string name="status_away">Fuera de casa, el uso se envía al hub por internet una vez por hora.</string>
     <string name="open_hub">Abrir la página del hub</string>
     <string name="no_browser">No hay navegador para abrir la página.</string>
     <string name="problem_no_address">Escanea el código del hub para enviar el uso.</string>

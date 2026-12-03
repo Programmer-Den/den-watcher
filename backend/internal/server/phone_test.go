@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -80,5 +81,55 @@ func TestAPhonePushesWithItsCode(t *testing.T) {
 	devices.err = hub.ErrPushTooLarge
 	if rec := push(handler, "7KQM-X2RP", `{"now":1800000000,"minutes":[]}`); rec.Code != http.StatusRequestEntityTooLarge {
 		t.Errorf("push with too many minutes = %d, want 413", rec.Code)
+	}
+}
+
+// awayHub takes a push from away with the code 7KQMX2RP and the key "k1".
+type awayHub struct{ fakeHub }
+
+func (a *awayHub) ReceiveAway(ctx context.Context, code, key string, push hub.Push) (hub.PushAnswer, error) {
+	if key != "k1" {
+		return hub.PushAnswer{}, hub.ErrUnknownPhone
+	}
+	return a.Receive(ctx, code, push)
+}
+
+func TestTheAwayPortTakesOnlyPushesWithTheKey(t *testing.T) {
+	delay := wrongCodeDelay
+	wrongCodeDelay = 0
+	t.Cleanup(func() { wrongCodeDelay = delay })
+	devices := &awayHub{fakeHub{phoneCode: "7KQMX2RP"}}
+	handler := NewAway(devices)
+	send := func(method, path, key string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, path, strings.NewReader(`{"now":1800000000,"minutes":[]}`))
+		// From the internet, to a name the hub does not know: the away
+		// port answers all the same.
+		req.RemoteAddr = "203.0.113.5:4000"
+		req.Host = "home.example.org:9444"
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set(pairing.CodeHeader, "7KQM-X2RP")
+		if key != "" {
+			req.Header.Set(hub.KeyHeader, key)
+		}
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		return rec
+	}
+
+	if rec := send(http.MethodPost, hub.PhoneMinutesPath, "k1"); rec.Code != http.StatusOK {
+		t.Errorf("push with the key = %d %s, want 200", rec.Code, rec.Body)
+	}
+	for name, key := range map[string]string{"no key": "", "wrong key": "k2"} {
+		if rec := send(http.MethodPost, hub.PhoneMinutesPath, key); rec.Code != http.StatusForbidden {
+			t.Errorf("push with %s = %d, want 403", name, rec.Code)
+		}
+	}
+	for _, path := range []string{"/", "/api/devices", "/api/metrics", "/api/pairing"} {
+		if rec := send(http.MethodGet, path, "k1"); rec.Code != http.StatusNotFound {
+			t.Errorf("GET %s = %d, want 404: the away port serves only the push", path, rec.Code)
+		}
+	}
+	if len(devices.pushes) != 1 {
+		t.Errorf("%d pushes taken, want 1", len(devices.pushes))
 	}
 }

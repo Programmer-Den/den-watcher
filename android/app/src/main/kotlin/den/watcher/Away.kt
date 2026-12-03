@@ -1,0 +1,95 @@
+package den.watcher
+
+import java.net.URI
+import java.net.URISyntaxException
+import java.security.MessageDigest
+import java.security.cert.CertificateException
+import java.security.cert.X509Certificate
+import java.util.Base64
+import javax.net.ssl.HostnameVerifier
+import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLSocketFactory
+import javax.net.ssl.X509TrustManager
+
+/**
+ * Sending to the hub's away port: over the internet, with HTTPS, while the
+ * hub's address at home does not answer. The hub tells the port and the key
+ * its certificate has with its answers at home (see Release.provesAway), and
+ * the app trusts only a certificate with that key, so no certificate
+ * authority and no other server at the address can stand in for the hub.
+ */
+object Away {
+    /** How long after a push over the internet the next one is sent: the usage waits on the phone meanwhile. */
+    const val EVERY_SECONDS = 60 * 60L
+
+    /** How long after a push over the internet that failed it is tried again. */
+    const val RETRY_SECONDS = 5 * 60L
+
+    /** Returns https://host:port/api/phone/minutes for the away port's host:port, or null for anything else. */
+    fun pushUrl(address: String): String? {
+        if (address.isEmpty() || address.any { it.isWhitespace() || it in "/?#@" }) {
+            return null
+        }
+        val uri = try {
+            URI("https://$address")
+        } catch (_: URISyntaxException) {
+            return null
+        }
+        if (uri.host == null || uri.port !in 1..65535) {
+            return null
+        }
+        return "https://$address${HubAddress.PUSH_PATH}"
+    }
+
+    /**
+     * Whether a push over the internet is due at now, Unix seconds, when the
+     * next was planned for nextAt; also when the clock was set back before
+     * it was planned.
+     */
+    fun due(nextAt: Long, now: Long): Boolean = now >= nextAt || nextAt - now > EVERY_SECONDS
+
+    /** When to push over the internet next, after one at now that the hub took or not. */
+    fun next(taken: Boolean, now: Long): Long = now + if (taken) EVERY_SECONDS else RETRY_SECONDS
+
+    /** Whether pin is a pin as the hub tells it: the SHA-256 of a public key in Base64. */
+    fun isPin(pin: String): Boolean = runCatching { Base64.getDecoder().decode(pin).size == 32 }.getOrDefault(false)
+
+    /** Whether the certificate has the public key pin is the SHA-256 of. */
+    fun matches(certificate: X509Certificate, pin: String): Boolean {
+        val want = runCatching { Base64.getDecoder().decode(pin) }.getOrNull() ?: return false
+        val have = MessageDigest.getInstance("SHA-256").digest(certificate.publicKey.encoded)
+        return want.size == 32 && MessageDigest.isEqual(have, want)
+    }
+
+    /** Connections that trust only a certificate with the key pin is the SHA-256 of. */
+    fun socketFactory(pin: String): SSLSocketFactory {
+        val context = SSLContext.getInstance("TLS")
+        context.init(null, arrayOf(PinnedTrust(pin)), null)
+        return context.socketFactory
+    }
+
+    /**
+     * Checks the name the same way: by the key of the certificate the
+     * connection got, as the hub's own certificate names no host. The
+     * trust manager refused any other already; this checks once more.
+     */
+    fun hostnameVerifier(pin: String): HostnameVerifier = HostnameVerifier { _, session ->
+        val certificate = runCatching { session.peerCertificates.firstOrNull() }.getOrNull()
+        certificate is X509Certificate && matches(certificate, pin)
+    }
+
+    private class PinnedTrust(private val pin: String) : X509TrustManager {
+        override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) {
+            throw CertificateException("the app takes no clients")
+        }
+
+        override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) {
+            val leaf = chain?.firstOrNull() ?: throw CertificateException("no certificate")
+            if (!matches(leaf, pin)) {
+                throw CertificateException("not the hub's certificate")
+            }
+        }
+
+        override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
+    }
+}

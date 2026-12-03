@@ -65,6 +65,9 @@ class MainActivity : Screen() {
             val day = DateFormat.getMediumDateFormat(this).format(java.util.Date(lastPush * 1000))
             lines += getString(R.string.status_last_push, "$day $time")
         }
+        if (settings.awayAddress.isNotEmpty()) {
+            lines += getString(R.string.status_away)
+        }
         status.text = lines.joinToString("\n")
         problemLine.text = problem?.let { getString(problemText(it)) }
         problemLine.setTextColor(if (recording) color else getColor(R.color.on_surface_variant))
