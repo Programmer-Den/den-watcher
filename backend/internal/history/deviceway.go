@@ -13,7 +13,8 @@ const (
 	// laptop's for the phone's GPS position to place the laptop.
 	PhoneNearby = 5 * time.Minute
 	// MinAlikePercent is how alike the access points a phone and a laptop
-	// heard must be at least, as a share of all either heard, for the
+	// heard must be at least, as the share of those the one that heard fewer
+	// heard that the other heard too, for the
 	// phone's position to place the laptop: then they were in one place.
 	MinAlikePercent = 60
 )
@@ -62,10 +63,13 @@ func (s *Store) DeviceWay(ctx context.Context, device string, from, to time.Time
 		return nil, err
 	}
 	near := PhoneNearby / time.Second
+	// Only those within PhoneNearby of one of the laptop's, however many
+	// the phones made meanwhile.
 	phones, err := s.townScans(ctx, `
-		SELECT device, time, networks FROM phone_scans
-		WHERE time >= ? AND time <= ? AND device NOT IN (SELECT unlinked FROM phone_unlinking)
-		ORDER BY time DESC LIMIT ?`, scans[0].time-int64(near), scans[len(scans)-1].time+int64(near), MaxPositionScans)
+		SELECT p.device, p.time, p.networks FROM phone_scans p
+		WHERE p.time >= ?2 AND p.time <= ?3 AND p.device NOT IN (SELECT unlinked FROM phone_unlinking)
+		AND EXISTS (SELECT 1 FROM device_scans d WHERE d.device = ?1 AND d.time >= ?4 AND d.time < ?5 AND d.time BETWEEN p.time - ?6 AND p.time + ?6)
+		ORDER BY p.time DESC`, device, scans[0].time-int64(near), scans[len(scans)-1].time+int64(near), from.Unix(), to.Unix(), int64(near))
 	if err != nil {
 		return nil, err
 	}
@@ -116,7 +120,9 @@ func phoneNearby(sc townScan, phones []townScan, gps map[scanKey]positionPoint) 
 				shared++
 			}
 		}
-		alike := float64(shared) / float64(len(heard)+len(ph.networks)-shared) * 100
+		// Of the fewer heard, as one radio hears more than the other, such
+		// as a phone on 6 GHz too or weak ones further off.
+		alike := float64(shared) / float64(min(len(heard), len(ph.networks))) * 100
 		apart := max(ph.time-sc.time, sc.time-ph.time)
 		if alike >= MinAlikePercent && (alike > bestAlike || alike == bestAlike && apart < bestApart) {
 			best, phone, bestAlike, bestApart = p, ph.device, alike, apart

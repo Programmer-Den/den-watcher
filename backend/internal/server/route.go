@@ -191,6 +191,10 @@ func deviceWayHandler(d Device, source PositionSource, retention time.Duration) 
 		if !ok {
 			return
 		}
+		if r.URL.Query().Get("device") == "" {
+			http.Error(w, "device must name the PC or laptop", http.StatusBadRequest)
+			return
+		}
 		if d.Kind != hub.KindPC {
 			http.Error(w, "only a PC or laptop is placed by the Wi-Fi it hears", http.StatusNotFound)
 			return

@@ -75,3 +75,34 @@ func TestAPhoneNearbyHearingOtherNetworksDoesNotPlaceTheLaptop(t *testing.T) {
 		t.Errorf("DeviceWay() = %+v, %v; want not placed by the phone", way, err)
 	}
 }
+
+func TestTheClosestPhoneInTimeOfTheEquallyAlikePlacesTheLaptop(t *testing.T) {
+	ctx := context.Background()
+	store := openTestStore(t)
+	at := time.Date(2026, 11, 5, 10, 0, 0, 0, time.UTC)
+	found := []metrics.NearbyAccessPoint{ap("a", 90), ap("b", 50)}
+	for _, c := range []struct {
+		phone string
+		apart time.Duration
+		lat   float64
+	}{{"far", -4 * time.Minute, 53.50}, {"close", time.Minute, 53.60}, {"outside", -PhoneNearby - time.Second, 53.70}} {
+		if err := store.AddRoutePoints(ctx, c.phone, []RoutePoint{routePoint(at.Add(c.apart), c.lat, 9.953, 12)}); err != nil {
+			t.Fatal(err)
+		}
+		if err := store.AddPhoneScans(ctx, c.phone, []FoundScan{{At: at.Add(c.apart), Found: found}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := store.AddDeviceScans(ctx, "laptop", []FoundScan{{At: at, Found: found}}); err != nil {
+		t.Fatal(err)
+	}
+	way, err := store.DeviceWay(ctx, "laptop", at.Add(-time.Hour), at.Add(time.Hour))
+	if err != nil || len(way) != 1 || way[0].Phone != "close" || way[0].Lat != 53.6 {
+		t.Errorf("DeviceWay() = %+v, %v; want placed by the phone closest in time", way, err)
+	}
+	// One just outside the window is no phone nearby.
+	way, err = store.DeviceWay(ctx, "laptop", at.Add(-time.Hour), at.Add(time.Hour))
+	if err != nil || way[0].Phone == "outside" {
+		t.Errorf("DeviceWay() = %+v, %v; want the phone outside the window left out", way, err)
+	}
+}
