@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"mime"
 	"net/http"
 	"time"
@@ -19,7 +20,7 @@ type AwayHub interface {
 	AwayKey(code, key string) bool
 	ReceiveAway(ctx context.Context, code, key string, push hub.Push) (hub.PushAnswer, error)
 	DeviceKey(code, key string) bool
-	ReceiveDevice(ctx context.Context, code, key string, push hub.MinutesAnswer) (hub.DevicePushAnswer, error)
+	ReceiveDevice(ctx context.Context, code, key string, push hub.MinutesAnswer, received time.Time) (hub.DevicePushAnswer, error)
 }
 
 // NewAway returns the handler for the away port: POST /api/phone/minutes
@@ -39,6 +40,9 @@ func NewAway(h AwayHub) http.Handler {
 		push(w, r)
 	})
 	mux.HandleFunc("POST "+hub.DeviceMinutesPath, func(w http.ResponseWriter, r *http.Request) {
+		// Before the body is read, so a slow upload does not count as the
+		// device's clock being behind.
+		received := time.Now()
 		code, key := pairing.Header(r.Header, pairing.CodeHeader), r.Header.Get(hub.DeviceKeyHeader)
 		if !h.DeviceKey(code, key) {
 			wrongDeviceCode(w, r)
@@ -53,7 +57,7 @@ func NewAway(h AwayHub) http.Handler {
 			writeJSON(w, http.StatusBadRequest, problemResponse{problemRequest, "the minutes are not valid JSON: " + err.Error()})
 			return
 		}
-		answer, err := h.ReceiveDevice(r.Context(), code, key, push)
+		answer, err := h.ReceiveDevice(r.Context(), code, key, push, received)
 		switch {
 		case err == nil:
 			writeJSON(w, http.StatusOK, answer)
@@ -61,8 +65,12 @@ func NewAway(h AwayHub) http.Handler {
 			wrongDeviceCode(w, r)
 		case errors.Is(err, hub.ErrDevicePushTooLarge):
 			writeJSON(w, http.StatusRequestEntityTooLarge, problemResponse{problemRequest, err.Error()})
+		case errors.Is(err, context.Canceled):
+			// The device went away; it sends them again.
+			http.Error(w, "the request was cancelled", http.StatusServiceUnavailable)
 		default:
-			writeProblem(w, err)
+			slog.Error("store the minutes a device sent from away", "error", err)
+			http.Error(w, "could not store the minutes; the device sends them again", http.StatusInternalServerError)
 		}
 	})
 	return mux

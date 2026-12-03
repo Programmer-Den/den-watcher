@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 	"testing/iotest"
+	"time"
 
 	"github.com/Programmer-Den/den-watcher/backend/internal/hub"
 	"github.com/Programmer-Den/den-watcher/backend/internal/pairing"
@@ -109,7 +110,7 @@ func (a *awayHub) DeviceKey(code, key string) bool {
 	return pairing.Normalize(code) == "AAAABBBB" && key == "d1"
 }
 
-func (a *awayHub) ReceiveDevice(_ context.Context, code, key string, push hub.MinutesAnswer) (hub.DevicePushAnswer, error) {
+func (a *awayHub) ReceiveDevice(_ context.Context, code, key string, push hub.MinutesAnswer, _ time.Time) (hub.DevicePushAnswer, error) {
 	if !a.DeviceKey(code, key) {
 		return hub.DevicePushAnswer{}, hub.ErrUnknownDevice
 	}

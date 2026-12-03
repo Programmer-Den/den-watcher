@@ -83,7 +83,7 @@ func startHub(t *testing.T) (*fakeHub, string) {
 func openSender(t *testing.T, now *time.Time) (*Sender, *history.Buffer) {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "device.db")
-	buffer, err := history.OpenBuffer(context.Background(), path, 48*time.Hour)
+	buffer, err := history.OpenBuffer(context.Background(), path, 72*time.Hour)
 	if err != nil {
 		t.Fatalf("OpenBuffer() error = %v", err)
 	}
@@ -263,5 +263,54 @@ func TestSendsOnlyToTheHubsOwnCertificate(t *testing.T) {
 	})
 	if left, _, err := buffer.Since(ctx, "", time.Unix(0, 0), 1000, 100_000); err != nil || len(left) != 10 {
 		t.Errorf("the buffer kept %d minutes, %v; want all 10 when nothing reached the hub", len(left), err)
+	}
+}
+
+func TestARefusedKeyForgetsTheAwayPort(t *testing.T) {
+	ctx := context.Background()
+	now := time.Unix(1_800_000_000, 0)
+	s, buffer := openSender(t, &now)
+	f, told := startHub(t)
+	addMinutes(t, buffer, now.Add(-time.Hour), 10)
+	s.Linked(testHubID, told)
+	// The hub no longer knows the device, as after it was removed there.
+	f.mu.Lock()
+	f.status = http.StatusForbidden
+	f.mu.Unlock()
+
+	now = now.Add(quietFor)
+	s.tick(ctx)
+	if s.target != (target{}) {
+		t.Errorf("target after a refused key = %+v, want none", s.target)
+	}
+	again, err := Open(ctx, buffer.DB(), buffer, func() string { return "7KQM-X2RP" })
+	if err != nil || again.target != (target{}) {
+		t.Errorf("Open() after a refused key = %+v, %v; want none kept", again.target, err)
+	}
+}
+
+func TestALongSendTellsTheBufferWhatTheHubHas(t *testing.T) {
+	ctx := context.Background()
+	now := time.Unix(1_800_000_000, 0)
+	s, buffer := openSender(t, &now)
+	f, told := startHub(t)
+	n := maxPushesPerSend*hub.MinutesPerAnswer + 30
+	addMinutes(t, buffer, now.Add(-time.Duration(n)*time.Minute), n)
+	s.Linked(testHubID, told)
+
+	now = now.Add(quietFor)
+	s.tick(ctx)
+	pushes := f.taken()
+	if len(pushes) != maxPushesPerSend {
+		t.Fatalf("sent %d pushes, want %d at most", len(pushes), maxPushesPerSend)
+	}
+	last := pushes[len(pushes)-1].Minutes
+	if fetched, err := buffer.Fetched(ctx, testHubID); err != nil || fetched.Unix() != last[len(last)-1].Time {
+		t.Errorf("Fetched() = %v, %v; want the newest minute of the last push", fetched, err)
+	}
+	now = now.Add(every)
+	s.tick(ctx)
+	if pushes := f.taken(); len(pushes) != maxPushesPerSend+1 || len(pushes[maxPushesPerSend].Minutes) != 30 {
+		t.Errorf("the next send sent %d pushes, want one with the 30 minutes left", len(pushes)-maxPushesPerSend)
 	}
 }

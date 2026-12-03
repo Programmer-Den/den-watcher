@@ -5,6 +5,7 @@ package awaysend
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"crypto/tls"
@@ -93,6 +94,10 @@ type Sender struct {
 	// The state of Run.
 	next     time.Time
 	failures int
+	// values is how many values one push has at most; zero is
+	// hub.ValuesPerAnswer. It halves after a push ran out of time, as over a
+	// slow connection, and doubles back after one that took less than half.
+	values int
 }
 
 // Open returns a Sender that keeps where it sends in db, with what the hub
@@ -136,7 +141,11 @@ func (s *Sender) Linked(hubID, away string) {
 	var err error
 	if t.address == "" {
 		_, err = s.db.ExecContext(ctx, `DELETE FROM away_send`)
-		slog.Info("the hub has no away port, so this device sends nothing over the internet")
+		if away == "" {
+			slog.Info("the hub has no away port, so this device sends nothing over the internet")
+		} else {
+			slog.Warn("the hub told its away port in a form this device does not read, so it sends nothing over the internet; update both to the same version", "told", away)
+		}
 	} else {
 		_, err = s.db.ExecContext(ctx, `INSERT OR REPLACE INTO away_send (id, hub, address, pin, key) VALUES (1, ?, ?, ?, ?)`, t.hub, t.address, t.pin, t.key)
 		slog.Info("the hub has an away port; while the hub cannot reach this device, as away from home, it sends its usage there once an hour", "address", t.address)
@@ -202,6 +211,12 @@ func (s *Sender) tick(ctx context.Context) {
 	if ctx.Err() != nil {
 		return
 	}
+	if errors.Is(err, errWrongKey) {
+		// The hub no longer collects from this device, as when it was
+		// removed, or lost its database: it tells the away port again once
+		// it reaches the device at home.
+		s.forget(t)
+	}
 	if err != nil {
 		s.failures++
 		wait := min(every, retry<<min(s.failures-1, 8))
@@ -215,6 +230,21 @@ func (s *Sender) tick(ctx context.Context) {
 		slog.Info("sending this device's usage to the hub's away port works again", "address", t.address)
 	}
 	s.failures, s.next = 0, now.Add(every)
+}
+
+// forget forgets t, unless the hub told another meanwhile.
+func (s *Sender) forget(t target) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.target != t {
+		return
+	}
+	s.target = target{}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM away_send`); err != nil {
+		slog.Error("forget the hub's away port", "error", err)
+	}
 }
 
 // send pushes the minutes the hub does not have yet to its away port, two
@@ -233,7 +263,7 @@ func (s *Sender) send(ctx context.Context, t target) error {
 	for range maxPushesPerSend {
 		// Asking after a time tells the buffer that the hub has everything up
 		// to it, as when the hub asks itself.
-		minutes, more, err := s.source.Since(ctx, t.hub, after, hub.MinutesPerAnswer, hub.ValuesPerAnswer)
+		minutes, more, err := s.source.Since(ctx, t.hub, after, hub.MinutesPerAnswer, cmp.Or(s.values, hub.ValuesPerAnswer))
 		if err != nil {
 			return err
 		}
@@ -241,19 +271,31 @@ func (s *Sender) send(ctx context.Context, t target) error {
 		if err != nil {
 			return err
 		}
+		began := time.Now()
 		answer, err := s.push(ctx, client, t, code, hub.MinutesAnswer{Now: s.clock().Unix(), Minutes: minutes, More: more, Extras: extras})
+		var netErr net.Error
+		if errors.As(err, &netErr) && netErr.Timeout() && ctx.Err() == nil {
+			if values := cmp.Or(s.values, hub.ValuesPerAnswer); values > 1 {
+				s.values = values / 2
+				slog.Info("a push to the hub's away port ran out of time; sending fewer values per push", "values", s.values)
+			}
+		}
 		if err != nil {
 			return err
 		}
+		if s.values != 0 && time.Since(began) < requestTimeout/2 {
+			s.values = min(hub.ValuesPerAnswer, 2*s.values)
+		}
 		next := time.Unix(answer.After, 0)
 		if !more || !next.After(after) {
-			// Tells the buffer what the hub has, so it forgets it.
-			_, _, err := s.source.Since(ctx, t.hub, next, 1, 1)
-			return err
+			after = next
+			break
 		}
 		after = next
 	}
-	return nil
+	// Tells the buffer what the hub has, so it forgets it.
+	_, _, err = s.source.Since(ctx, t.hub, after, 1, 1)
+	return err
 }
 
 // errWrongKey is a push the hub refused for the device's pairing code or key.

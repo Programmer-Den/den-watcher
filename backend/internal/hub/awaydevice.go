@@ -25,8 +25,8 @@ const DeviceMinutesPath = "/api/device/minutes"
 // device know it.
 const DeviceKeyHeader = "Den-Watcher-Device-Key"
 
-// AwayHeader is sent to a device with every request a hub makes once it has
-// an away port and the device's pairing code: "<address> <pin> <key>", where
+// AwayHeader is sent to a PC or laptop with every request a hub makes once it
+// has an away port and the device's pairing code: "<address> <pin> <key>", where
 // the device reaches the hub from outside the local network (see Away) and
 // the device's key in hex. A request without it tells that the hub has no
 // away port.
@@ -75,10 +75,13 @@ func (h *Hub) DeviceKey(code, key string) bool {
 	return err == nil && subtle.ConstantTimeCompare(got, want) == 1
 }
 
-// ReceiveDevice stores the minutes a device away from home pushed to the away
-// port with its pairing code and key, as the hub stores the ones it fetches,
-// and returns the device's time of the newest minute the hub has.
-func (h *Hub) ReceiveDevice(ctx context.Context, code, key string, push MinutesAnswer) (DevicePushAnswer, error) {
+// ReceiveDevice stores the minutes a PC or laptop away from home pushed to
+// the away port with its pairing code and key, as the hub stores the ones it
+// fetches, and returns the device's time of the newest minute the hub has.
+// received is when the push arrived, before its body was read, which its
+// clock is measured against, so a slow upload does not count as the clocks
+// being further apart.
+func (h *Hub) ReceiveDevice(ctx context.Context, code, key string, push MinutesAnswer, received time.Time) (DevicePushAnswer, error) {
 	if !h.DeviceKey(code, key) {
 		return DevicePushAnswer{}, ErrUnknownDevice
 	}
@@ -95,19 +98,19 @@ func (h *Hub) ReceiveDevice(ctx context.Context, code, key string, push MinutesA
 	if remote == nil {
 		return DevicePushAnswer{}, ErrUnknownDevice
 	}
-	after, err := remote.pushed.receive(ctx, push, time.Now())
+	after, err := remote.pushed.receive(ctx, push, received)
 	return DevicePushAnswer{After: after}, err
 }
 
-// deviceWith returns the device with the pairing code, other than a phone,
-// whose minutes the hub fetches, or nil. The caller holds mu.
+// deviceWith returns the PC or laptop with the pairing code whose minutes the
+// hub fetches, or nil. The caller holds mu.
 func (h *Hub) deviceWith(code string) *Remote {
 	if code == "" {
 		return nil
 	}
 	var found *Remote
 	for _, r := range h.remotes {
-		if r.pushed != nil && subtle.ConstantTimeCompare([]byte(r.Agent.pairingCode()), []byte(code)) == 1 {
+		if r.pushed != nil && r.Kind() == KindPC && subtle.ConstantTimeCompare([]byte(r.Agent.pairingCode()), []byte(code)) == 1 {
 			found = r
 		}
 	}

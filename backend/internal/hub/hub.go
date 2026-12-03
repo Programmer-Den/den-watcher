@@ -499,9 +499,6 @@ func (h *Hub) start(device Device, fixed bool, own []netip.Addr) {
 	agent.pagePort = h.pagePort
 	agent.hubID = h.id
 	agent.internetTargets = h.InternetTargets
-	if !device.ReadByHub() {
-		agent.away = h.awayHeader
-	}
 	agent.maxEntries = h.historyEntries
 	if !device.ReadByHub() || device.Phone {
 		code, err := readCode(h.ctx, h.store.DB(), device.ID)
@@ -536,6 +533,16 @@ func (h *Hub) start(device Device, fixed bool, own []netip.Addr) {
 		kind:     kind,
 		name:     device.Name,
 		phone:    pushed,
+	}
+	if !device.ReadByHub() {
+		// Only a PC or laptop sends from away: a server that does not
+		// answer is down, which its pushed minutes would contradict.
+		agent.away = func(code string) string {
+			if remote.Kind() != KindPC {
+				return ""
+			}
+			return h.awayHeader(code)
+		}
 	}
 	recorder := &history.Recorder{Store: h.store, Recent: recent, Device: device.ID, Collector: watched, MaxEntries: h.historyEntries, WiFi: h.store}
 	// A router or check keeps no minutes to fetch; the hub stores the

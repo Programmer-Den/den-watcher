@@ -1,6 +1,7 @@
 package server
 
 import (
+	"crypto/subtle"
 	"net"
 	"net/http"
 	"net/netip"
@@ -30,8 +31,10 @@ type hubLink struct {
 	// internet takes the targets of the internet check the linked hub tells;
 	// nil takes none.
 	internet InternetFollower
-	// away takes where the linked hub's away port is; nil takes none.
+	// away takes where the linked hub's away port is, from a request with
+	// this device's pairing code, which code returns; nil takes none.
 	away AwayFollower
+	code func() string
 
 	mu    sync.Mutex
 	url   string
@@ -50,7 +53,10 @@ func (l *hubLink) remember(next http.HandlerFunc) http.HandlerFunc {
 				if targets := pairing.Header(r.Header, hub.InternetTargetsHeader); targets != "" && l.internet != nil {
 					l.internet.FollowHub(targets)
 				}
-				if l.away != nil {
+				// Only with the pairing code, not just a hub id that was
+				// paired, which is easier to come by: the device would send
+				// its usage, code and key wherever the header names.
+				if l.away != nil && l.code != nil && ownCode(r, l.code()) {
 					l.away.Linked(id, r.Header.Get(hub.AwayHeader))
 				}
 			}
@@ -87,6 +93,12 @@ type AwayFollower interface {
 	// Linked takes the id of the hub that asked and its hub.AwayHeader,
 	// empty when it has no away port.
 	Linked(hubID, away string)
+}
+
+// ownCode reports whether a request carries the pairing code code.
+func ownCode(r *http.Request, code string) bool {
+	given := pairing.Normalize(pairing.Header(r.Header, pairing.CodeHeader))
+	return code != "" && subtle.ConstantTimeCompare([]byte(given), []byte(pairing.Normalize(code))) == 1
 }
 
 // hubURL builds the hub's page address from a request, if it is from a hub.
