@@ -673,13 +673,14 @@ func (f *fetcher) receive(ctx context.Context, answer MinutesAnswer, now time.Ti
 		f.after = max(f.after, now.Add(-f.retention).Unix()-f.offset)
 	}
 	minutes, after := f.clean(answer)
-	f.keepScans(ctx, answer, after, now)
 	if err := f.describe(ctx, answer.Extras, minutes); err != nil {
 		return 0, err
 	}
 	if err := f.store.AddMinutes(ctx, f.device, minutes); err != nil {
 		return 0, err
 	}
+	// Only with the minutes, so a retry does not store them twice.
+	f.keepScans(ctx, answer, after, now)
 	f.after = after
 	return after, nil
 }

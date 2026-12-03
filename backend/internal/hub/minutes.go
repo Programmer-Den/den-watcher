@@ -19,7 +19,8 @@ import (
 
 // MinutesPath is where a device serves the averages it keeps of its own
 // usage, one per minute, for the hub to fetch: GET /api/minutes?after=<unix
-// seconds>[&values=<n>], answered with a MinutesAnswer.
+// seconds>[&values=<n>][&wifi=1], answered with a MinutesAnswer; wifi=1
+// asks for the scans of the Wi-Fi nearby among the minutes too.
 const MinutesPath = "/api/minutes"
 
 // MinutesPerAnswer is how many minutes a device sends at most per answer:
@@ -228,12 +229,13 @@ func (f *fetcher) fetch(ctx context.Context, minute time.Time) bool {
 		previous := f.after
 		if err == nil {
 			minutes, after := f.clean(answer)
-			f.keepScans(ctx, answer, after, time.Now())
 			err = f.describe(ctx, answer.Extras, minutes)
 			if err == nil {
 				err = f.store.AddMinutes(ctx, f.device, minutes)
 			}
 			if err == nil {
+				// Only with the minutes, so a retry does not store them twice.
+				f.keepScans(ctx, answer, after, time.Now())
 				f.after = after
 			}
 		}

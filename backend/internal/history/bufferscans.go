@@ -125,7 +125,8 @@ func (b *Buffer) scansAmong(ctx context.Context, after time.Time, minutes []Minu
 		}
 		spread := make([]NearbyScan, 0, ScansPerAnswer)
 		for i := range ScansPerAnswer {
-			spread = append(spread, all[i*len(all)/ScansPerAnswer])
+			// Both ends among them, the newest closest to the minute.
+			spread = append(spread, all[i*(len(all)-1)/(ScansPerAnswer-1)])
 		}
 		return spread, minutes[:first+1], len(minutes) > first+1, nil
 	}

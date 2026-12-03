@@ -3,6 +3,7 @@ package hub
 import (
 	"context"
 	"encoding/hex"
+	"errors"
 	"testing"
 	"time"
 
@@ -56,7 +57,7 @@ func scanKept(t *testing.T, store *history.Store, device string, at int64) bool 
 func TestADevicePushWithTooManyScansIsRefused(t *testing.T) {
 	h := openTestHub(t, openTestStore(t), nil)
 	push := MinutesAnswer{Now: time.Now().Unix(), WiFi: make([]history.NearbyScan, history.ScansPerAnswer+1)}
-	if _, err := h.ReceiveDevice(context.Background(), "7KQMX2RP", hex.EncodeToString(deviceKey(h.phoneSecret, "7KQMX2RP")), push, time.Now()); err != ErrDevicePushTooLarge {
+	if _, err := h.ReceiveDevice(context.Background(), "7KQMX2RP", hex.EncodeToString(deviceKey(h.phoneSecret, "7KQMX2RP")), push, time.Now()); !errors.Is(err, ErrDevicePushTooLarge) {
 		t.Errorf("ReceiveDevice() with %d scans = %v, want %v", len(push.WiFi), err, ErrDevicePushTooLarge)
 	}
 }

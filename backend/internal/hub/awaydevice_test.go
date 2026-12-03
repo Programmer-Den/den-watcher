@@ -104,8 +104,11 @@ func TestADeviceAwayPushesItsMinutes(t *testing.T) {
 	now := time.Now()
 	deviceNow := now.Add(-time.Hour)
 	minute := deviceNow.Truncate(history.SampleInterval)
-	push := MinutesAnswer{Now: deviceNow.Unix(), Minutes: []history.Minute{memoryMinute(minute.Add(-2*time.Minute), 40), memoryMinute(minute.Add(-time.Minute), 41)},
-		WiFi: []history.NearbyScan{{Time: minute.Add(-90 * time.Second).Unix(), AccessPoints: []metrics.NearbyAccessPoint{{ID: "0123456789ab", Box: "0123456789ab", SSID: "Café"}}}}}
+	push := MinutesAnswer{
+		Now:     deviceNow.Unix(),
+		Minutes: []history.Minute{memoryMinute(minute.Add(-2*time.Minute), 40), memoryMinute(minute.Add(-time.Minute), 41)},
+		WiFi:    []history.NearbyScan{{Time: minute.Add(-90 * time.Second).Unix(), AccessPoints: []metrics.NearbyAccessPoint{{ID: "0123456789ab", Box: "0123456789ab", SSID: "Café"}}}},
+	}
 
 	for name, wrong := range map[string]struct{ code, key string }{
 		"no key":                {"7KQM-X2RP", ""},
