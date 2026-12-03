@@ -35,6 +35,15 @@ func TestAPCsScansAmongItsMinutesAreKept(t *testing.T) {
 		}
 	}
 
+	// After a restart the hub gets them again, moved by a newly measured
+	// offset, and keeps them once.
+	again := &fetcher{store: store, device: "laptop", after: now.Unix() - 600, offset: 31, scans: func() bool { return true }}
+	again.keepScans(ctx, answer, now.Unix()-120, now)
+	var n int
+	if err := store.DB().QueryRow(`SELECT COUNT(*) FROM device_scans WHERE device = 'laptop'`).Scan(&n); err != nil || n != 1 {
+		t.Errorf("%d scans after the same came again, %v; want 1", n, err)
+	}
+
 	// A server's are not kept: it does not move.
 	pc = false
 	f.device = "server"

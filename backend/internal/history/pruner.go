@@ -53,10 +53,10 @@ func (p *Pruner) prune(ctx context.Context) {
 	}
 	deleted, err = p.Store.DeletePhoneDataBefore(ctx, time.Now().Add(-p.PhoneRetention))
 	if err != nil {
-		slog.Error("delete old routes and Wi-Fi of the phones", "error", err)
+		slog.Error("delete old routes and Wi-Fi of the phones and the scans of the PCs", "error", err)
 		return
 	}
 	if deleted > 0 {
-		slog.Info("deleted old routes and Wi-Fi of the phones", "rows", deleted)
+		slog.Info("deleted old routes and Wi-Fi of the phones and the scans of the PCs", "rows", deleted)
 	}
 }

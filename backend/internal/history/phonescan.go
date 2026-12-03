@@ -84,6 +84,16 @@ func (s *Store) AddDeviceScans(ctx context.Context, device string, scans []Found
 		ON CONFLICT (device, time) DO NOTHING`, device, scans)
 }
 
+// NewestDeviceScan returns the time of the newest scan of the PC or laptop
+// stored as device, or the Unix epoch when it has none.
+func (s *Store) NewestDeviceScan(ctx context.Context, device string) (time.Time, error) {
+	var newest sql.NullInt64
+	if err := s.db.QueryRowContext(ctx, `SELECT MAX(time) FROM device_scans WHERE device = ?`, device).Scan(&newest); err != nil {
+		return time.Time{}, err
+	}
+	return time.Unix(newest.Int64, 0), nil
+}
+
 // addScans stores scans with the statement query, which takes the device,
 // the time in seconds and in milliseconds and the networks as JSON.
 func (s *Store) addScans(ctx context.Context, query, device string, scans []FoundScan) error {
