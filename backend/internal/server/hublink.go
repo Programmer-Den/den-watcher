@@ -53,15 +53,30 @@ func (l *hubLink) remember(next http.HandlerFunc) http.HandlerFunc {
 				if targets := pairing.Header(r.Header, hub.InternetTargetsHeader); targets != "" && l.internet != nil {
 					l.internet.FollowHub(targets)
 				}
-				// Only with the pairing code, not just a hub id that was
-				// paired, which is easier to come by: the device would send
-				// its usage, code and key wherever the header names.
-				if l.away != nil && l.code != nil && ownCode(r, l.code()) {
-					l.away.Linked(id, r.Header.Get(hub.AwayHeader))
-				}
 			}
 		}
 		next(w, r)
+	}
+}
+
+// followAway passes the request on, then gives the away port the linked hub
+// tells with a request for the minutes (see hub.AwayHeader) to away. Only
+// with the pairing code, not just a hub id that was paired, which is easier
+// to come by: the device would send its usage, code and key wherever the
+// header names. After the answer, so keeping it does not hold the hub up.
+func (l *hubLink) followAway(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		next(w, r)
+		if l.away == nil || l.code == nil || !ownCode(r, l.code()) {
+			return
+		}
+		id := hubAsking(r)
+		l.mu.Lock()
+		linked := id != "" && id == l.id
+		l.mu.Unlock()
+		if linked {
+			l.away.Linked(id, r.Header.Get(hub.AwayHeader))
+		}
 	}
 }
 

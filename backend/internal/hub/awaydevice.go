@@ -25,8 +25,9 @@ const DeviceMinutesPath = "/api/device/minutes"
 // device know it.
 const DeviceKeyHeader = "Den-Watcher-Device-Key"
 
-// AwayHeader is sent to a PC or laptop with every request a hub makes once it
-// has an away port and the device's pairing code: "<address> <pin> <key>", where
+// AwayHeader is sent to a PC or laptop with every request for its minutes
+// (see MinutesPath) once the hub has an away port and the device's pairing
+// code: "<address> <pin> <key>", where
 // the device reaches the hub from outside the local network (see Away) and
 // the device's key in hex. A request without it tells that the hub has no
 // away port.

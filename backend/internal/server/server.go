@@ -347,7 +347,7 @@ func NewDataOnly(collector metrics.Source, minutes MinuteSource, paired Pairing,
 	}
 	mux.HandleFunc("GET /api/metrics", pairedOnly(paired, false, link.remember(metricsHandler(Device{ID: hub.LocalID, Metrics: collector}))))
 	if minutes != nil {
-		mux.HandleFunc("GET "+hub.MinutesPath, pairedOnly(paired, false, minutesHandler(minutes)))
+		mux.HandleFunc("GET "+hub.MinutesPath, pairedOnly(paired, false, link.followAway(minutesHandler(minutes))))
 	}
 	mux.HandleFunc("GET /api/hub", link.handler)
 	if paired != nil {

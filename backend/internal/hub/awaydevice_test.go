@@ -16,7 +16,7 @@ import (
 )
 
 // startAwayDevice starts a device with the pairing code 7KQMX2RP that
-// records the hub.AwayHeader of the last request with it.
+// records the hub.AwayHeader of the last request for its minutes.
 func startAwayDevice(t *testing.T) (string, func() string) {
 	t.Helper()
 	var mu sync.Mutex
@@ -27,13 +27,21 @@ func startAwayDevice(t *testing.T) (string, func() string) {
 			http.Error(w, "needed", http.StatusForbidden)
 			return
 		}
-		mu.Lock()
-		told = r.Header.Get(AwayHeader)
-		mu.Unlock()
+		if r.URL.Path == MinutesPath {
+			mu.Lock()
+			told = r.Header.Get(AwayHeader)
+			mu.Unlock()
+			_, _ = w.Write([]byte(`{"now":1800000000,"minutes":[]}`))
+			return
+		}
+		if r.Header.Get(AwayHeader) != "" {
+			t.Error("the away port was told with a reading, want it only with the minutes")
+		}
 		_, _ = w.Write([]byte(`{"cpu":{"usagePercent":12.5,"cores":4}}`))
 	}))
 	t.Cleanup(device.Close)
 	return strings.TrimPrefix(device.URL, "http://"), func() string {
+		t.Helper()
 		mu.Lock()
 		defer mu.Unlock()
 		return told
@@ -48,13 +56,13 @@ func TestADeviceIsToldTheAwayPortWithItsKey(t *testing.T) {
 		t.Fatalf("Add() error = %v", err)
 	}
 	remote := h.Remotes()[0]
-	if _, err := remote.watched.Collect(ctx); err != nil || told() != "" {
-		t.Errorf("Collect() without an away port = %v, told %q; want nothing told", err, told())
+	if _, err := askMinutes(ctx, remote); err != nil || told() != "" {
+		t.Errorf("asking for the minutes without an away port = %v, told %q; want nothing told", err, told())
 	}
 
 	h.SetAway(Away{Address: "home.example.org:9444", Pin: "pin="})
-	if _, err := remote.watched.Collect(ctx); err != nil {
-		t.Fatalf("Collect() error = %v", err)
+	if _, err := askMinutes(ctx, remote); err != nil {
+		t.Fatalf("asking for the minutes: %v", err)
 	}
 	key := hex.EncodeToString(deviceKey(h.phoneSecret, "7KQMX2RP"))
 	if want := "home.example.org:9444 pin= " + key; told() != want {
@@ -160,8 +168,8 @@ func TestOnlyAPCOrLaptopSendsFromAway(t *testing.T) {
 	}
 	h.SetAway(Away{Address: "home.example.org:9444", Pin: "pin="})
 	remote := h.Remotes()[0]
-	if _, err := remote.watched.Collect(ctx); err != nil || told() != "" {
-		t.Errorf("Collect() of a server = %v, told %q; want nothing told", err, told())
+	if _, err := askMinutes(ctx, remote); err != nil || told() != "" {
+		t.Errorf("asking a server for its minutes = %v, told %q; want nothing told", err, told())
 	}
 	key := hex.EncodeToString(deviceKey(h.phoneSecret, "7KQMX2RP"))
 	push := MinutesAnswer{Now: time.Now().Unix(), Minutes: []history.Minute{memoryMinute(time.Now().Add(-time.Minute), 40)}}
@@ -172,7 +180,28 @@ func TestOnlyAPCOrLaptopSendsFromAway(t *testing.T) {
 	if err := h.SetKind(ctx, remote.ID, KindPC); err != nil {
 		t.Fatalf("SetKind() error = %v", err)
 	}
-	if _, err := remote.watched.Collect(ctx); err != nil || told() == "" {
-		t.Errorf("Collect() once a PC = %v, told %q; want the away port", err, told())
+	if _, err := askMinutes(ctx, remote); err != nil || told() == "" {
+		t.Errorf("asking once a PC = %v, told %q; want the away port", err, told())
+	}
+}
+
+// askMinutes asks the device for its minutes as the hub does every minute.
+func askMinutes(ctx context.Context, remote *Remote) (MinutesAnswer, error) {
+	var answer MinutesAnswer
+	_, err := remote.Agent.get(ctx, remote.Agent.minutesURL+"?after=1", maxMinutesBytes, &answer)
+	return answer, err
+}
+
+func TestAReadingDoesNotTellTheAwayPort(t *testing.T) {
+	ctx := context.Background()
+	h := openTestHub(t, openTestStore(t), nil)
+	address, _ := startAwayDevice(t)
+	if _, err := h.Add(ctx, "Laptop", address, KindPC, "7KQM-X2RP"); err != nil {
+		t.Fatalf("Add() error = %v", err)
+	}
+	h.SetAway(Away{Address: "home.example.org:9444", Pin: "pin="})
+	// The device fails the test when a reading carries it.
+	if _, err := h.Remotes()[0].watched.Collect(ctx); err != nil {
+		t.Fatalf("Collect() error = %v", err)
 	}
 }

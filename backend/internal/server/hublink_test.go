@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Programmer-Den/den-watcher/backend/internal/history"
 	"github.com/Programmer-Den/den-watcher/backend/internal/hub"
 	"github.com/Programmer-Den/den-watcher/backend/internal/pairing"
 )
@@ -145,9 +146,9 @@ func TestOnlyTheLinkedHubsAwayPortIsFollowedWithTheCode(t *testing.T) {
 	away := &fakeAwayFollower{}
 	// Both hubs were paired before, so they are answered without the code.
 	paired := &fakePairing{code: "7KQM-X2RP", paired: map[string]bool{testHubID: true, otherHubID: true}}
-	handler := NewDataOnly(fakeCollector{}, nil, paired, nil, nil, away)
-	ask := func(id, code, told string) {
-		req := httptest.NewRequest(http.MethodGet, "/api/metrics", nil)
+	handler := NewDataOnly(fakeCollector{}, &fakeMinutes{minutes: []history.Minute{}}, paired, nil, nil, away)
+	ask := func(path, id, code, told string) {
+		req := httptest.NewRequest(http.MethodGet, path, nil)
 		req.RemoteAddr = "192.168.1.20:5000"
 		req.Host = "192.168.1.9:9393"
 		req.Header.Set(hub.PagePortHeader, "9393")
@@ -160,13 +161,16 @@ func TestOnlyTheLinkedHubsAwayPortIsFollowedWithTheCode(t *testing.T) {
 		}
 		handler.ServeHTTP(httptest.NewRecorder(), req)
 	}
-	ask(testHubID, "7KQMX2RP", "home.example.org:9444 pin= key")
-	ask(otherHubID, "7KQMX2RP", "evil.example:443 pin= key")
+	const minutes = "/api/minutes?after=1"
+	// The readings link the hub, but only the minutes tell the away port.
+	ask("/api/metrics", testHubID, "7KQMX2RP", "")
+	ask(minutes, testHubID, "7KQMX2RP", "home.example.org:9444 pin= key")
+	ask(minutes, otherHubID, "7KQMX2RP", "evil.example:443 pin= key")
 	// The linked hub's id without the code, as anyone who saw it could send.
-	ask(testHubID, "", "evil.example:443 pin= key")
-	ask(testHubID, "AAAABBBB", "evil.example:443 pin= key")
+	ask(minutes, testHubID, "", "evil.example:443 pin= key")
+	ask(minutes, testHubID, "AAAABBBB", "evil.example:443 pin= key")
 	// The linked hub without an away port, so the device forgets it.
-	ask(testHubID, "7kqm-x2rp", "")
+	ask(minutes, testHubID, "7kqm-x2rp", "")
 	want := []string{testHubID + " home.example.org:9444 pin= key", testHubID + " "}
 	if !slices.Equal(away.linked, want) {
 		t.Errorf("followed %q, want only the linked hub's with the code %q", away.linked, want)
@@ -175,13 +179,15 @@ func TestOnlyTheLinkedHubsAwayPortIsFollowedWithTheCode(t *testing.T) {
 
 func TestNoAwayPortIsFollowedWithoutPairing(t *testing.T) {
 	away := &fakeAwayFollower{}
-	handler := NewDataOnly(fakeCollector{}, nil, nil, nil, nil, away)
-	req := httptest.NewRequest(http.MethodGet, "/api/metrics", nil)
-	req.RemoteAddr = "192.168.1.20:5000"
-	req.Header.Set(hub.PagePortHeader, "9393")
-	req.Header.Set(hub.HubIDHeader, testHubID)
-	req.Header.Set(hub.AwayHeader, "evil.example:443 pin= key")
-	handler.ServeHTTP(httptest.NewRecorder(), req)
+	handler := NewDataOnly(fakeCollector{}, &fakeMinutes{minutes: []history.Minute{}}, nil, nil, nil, away)
+	for _, path := range []string{"/api/metrics", "/api/minutes?after=1"} {
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		req.RemoteAddr = "192.168.1.20:5000"
+		req.Header.Set(hub.PagePortHeader, "9393")
+		req.Header.Set(hub.HubIDHeader, testHubID)
+		req.Header.Set(hub.AwayHeader, "evil.example:443 pin= key")
+		handler.ServeHTTP(httptest.NewRecorder(), req)
+	}
 	if len(away.linked) != 0 {
 		t.Errorf("followed %q without a pairing code, want nothing", away.linked)
 	}

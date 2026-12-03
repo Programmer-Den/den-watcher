@@ -19,9 +19,11 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/http/httptrace"
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/Programmer-Den/den-watcher/backend/internal/history"
@@ -31,8 +33,8 @@ import (
 
 const (
 	// quietFor is how long the hub must not have asked before the device
-	// sends to its away port. It asks every 5 seconds, so a device the hub
-	// reaches at home never sends; one switched on away from home sends
+	// sends to its away port. It asks for the minutes every minute, so a
+	// device the hub reaches at home never sends; one switched on away from home sends
 	// this long after it started.
 	quietFor = 10 * time.Minute
 	// every is how often the device sends while away, as phones do.
@@ -136,7 +138,7 @@ func (s *Sender) Linked(hubID, away string) {
 		return
 	}
 	s.target = t
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	var err error
 	if t.address == "" {
@@ -272,9 +274,14 @@ func (s *Sender) send(ctx context.Context, t target) error {
 			return err
 		}
 		began := time.Now()
-		answer, err := s.push(ctx, client, t, code, hub.MinutesAnswer{Now: s.clock().Unix(), Minutes: minutes, More: more, Extras: extras})
+		var connected atomic.Bool
+		traced := httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{GotConn: func(httptrace.GotConnInfo) { connected.Store(true) }})
+		answer, err := s.push(traced, client, t, code, hub.MinutesAnswer{Now: s.clock().Unix(), Minutes: minutes, More: more, Extras: extras})
+		// Only a push that reached the hub and ran out of time while it was
+		// sent is too large for the connection; one that found no hub, as
+		// while it is off, says nothing about that.
 		var netErr net.Error
-		if errors.As(err, &netErr) && netErr.Timeout() && ctx.Err() == nil {
+		if connected.Load() && errors.As(err, &netErr) && netErr.Timeout() && ctx.Err() == nil {
 			if values := cmp.Or(s.values, hub.ValuesPerAnswer); values > 1 {
 				s.values = values / 2
 				slog.Info("a push to the hub's away port ran out of time; sending fewer values per push", "values", s.values)
