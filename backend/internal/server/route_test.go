@@ -118,6 +118,8 @@ func TestServesThePhonesScanNearAPoint(t *testing.T) {
 // fakePositions has one place and keeps what it was asked for.
 type fakePositions struct {
 	from, to time.Time
+	// device is the one DeviceWay was asked for.
+	device string
 	// changes are the changes to places asked for, err what they return.
 	changes []string
 	err     error
@@ -318,5 +320,39 @@ func TestDeletesAStretchOfAPhonesRouteWithThePassword(t *testing.T) {
 	}
 	if latest := log.entries[0]; latest.Action != changelog.ActionDeleteRoute || latest.Device != "pixel" || latest.Detail != "86400-172800" {
 		t.Errorf("the change log's newest change = %+v, want the day of pixel deleted", latest)
+	}
+}
+
+func (f *fakePositions) DeviceWay(_ context.Context, device string, from, to time.Time) ([]history.DeviceWayPoint, error) {
+	f.from, f.to = from, to
+	f.device = device
+	return []history.DeviceWayPoint{{Time: 100, By: history.PlacedByPhone, Lat: 53.57, Lon: 9.95, Meters: 15, Phone: "pixel", Alike: 80, Known: 2}}, f.err
+}
+
+func TestServesWhereTheWiFiPlacesALaptop(t *testing.T) {
+	source := &fakePositions{}
+	devices := []Device{{ID: "laptop", Kind: hub.KindPC}, {ID: "server", Kind: hub.KindServer}}
+	handler := New(Site{Devices: DeviceList(devices), Files: site, Positions: source, PhoneRetention: 30 * 24 * time.Hour})
+	rec := get(handler, "/api/device/way?device=laptop&from=0&to=1", "192.168.1.20:5000")
+	var got deviceWayResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil || rec.Code != http.StatusOK || len(got.Points) != 1 || got.Points[0].Phone != "pixel" {
+		t.Fatalf("GET /api/device/way = %d %s, %v", rec.Code, rec.Body, err)
+	}
+	if want := time.Now().Add(-30 * 24 * time.Hour).Unix(); got.From < want-5 || source.device != "laptop" || source.from.Unix() != got.From {
+		t.Errorf("asked for %q from %d, answered from %d; want the laptop from the retention", source.device, source.from.Unix(), got.From)
+	}
+	for path, want := range map[string]int{
+		"/api/device/way?device=server&from=0&to=1": http.StatusNotFound,
+		"/api/device/way?device=nobody&from=0&to=1": http.StatusNotFound,
+		"/api/device/way?device=laptop&from=x&to=1": http.StatusBadRequest,
+		"/api/device/way?from=0&to=1":               http.StatusBadRequest,
+	} {
+		if rec := get(handler, path, "192.168.1.20:5000"); rec.Code != want {
+			t.Errorf("GET %s = %d, want %d", path, rec.Code, want)
+		}
+	}
+	source.err = errors.New("disk full")
+	if rec := get(handler, "/api/device/way?device=laptop&from=0&to=1", "192.168.1.20:5000"); rec.Code != http.StatusInternalServerError {
+		t.Errorf("status of a failed read = %d, want 500", rec.Code)
 	}
 }
