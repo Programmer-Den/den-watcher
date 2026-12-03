@@ -4,10 +4,11 @@ name: Android app
 # which sends a phone's usage to the hub, and the hub app
 # (den-watcher-hub-<version>-android.apk), the phone app plus a hub built from
 # backend/mobile with gomobile bind, and runs their unit tests and Android's
-# lint. Pull
-# requests and main keep the APK as a workflow artifact; a version tag (v1.2.3
-# or 1.2.3, or a pre-release such as 1.2.3-alpha) also attaches it to that
-# GitHub release. A release is signed with the key in the repository's
+# lint. Pull requests and main keep the APK as a workflow artifact. The
+# Release workflow builds a release's APKs with this before it makes the
+# draft and attaches them; run by hand on a version tag (v1.2.3 or 1.2.3, or
+# a pre-release such as 1.2.3-alpha), it attaches them to that tag's GitHub
+# release. A release is signed with the key in the repository's
 # secrets (ANDROID_KEYSTORE, base64, with ANDROID_KEYSTORE_PASSWORD,
 # ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD), so each version installs over
 # the one before; everything else with the runner's debug key. The check runs
@@ -20,18 +21,23 @@ on:
   push:
     branches:
       - main
-    # A release tag, with or without the v: v1.2.3 or 1.2.3, or 1.2.3-alpha.
-    tags:
-      - 'v*.*.*'
-      - '[0-9]*.[0-9]*.[0-9]*'
     paths-ignore: ['**.md', 'docs/**', 'LICENSE*', '.claude/**']
+  # Run by hand on a release tag to build its files again and attach them.
   workflow_dispatch:
+  # The Release workflow builds a release's files with this and attaches them
+  # to the draft release itself (the release job here is only for a tag).
+  workflow_call:
+    inputs:
+      version:
+        description: The release version to build, such as 4.0.34
+        type: string
+        required: true
 
 permissions:
   contents: read
 
 concurrency:
-  group: android-${{ github.ref }}
+  group: android-${{ inputs.version || github.ref }}
   # Only cancel superseded PR runs; let pushes to main and tags finish.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
@@ -61,20 +67,28 @@ jobs:
           fi
           echo "app=$app" >> "$GITHUB_OUTPUT"
 
-      # As in the other release workflows: a tag v1.2.3 builds version 1.2.3,
-      # anything else dev-<commit>. Android installs an update only when its
-      # version code is higher, so a release's code comes from its version,
-      # 1.2.3c as 102030030, and a pre-release's is one less than its
-      # release's; other builds take the run number.
+      # As in the other release workflows: a tag v1.2.3, or the Release
+      # workflow's 1.2.3, builds 1.2.3, anything else dev-<commit>. Android
+      # installs an update only when its version code is higher, so a
+      # release's code comes from its version, 1.2.3c as 102030030, and a
+      # pre-release's is one less than its release's; other builds take the
+      # run number.
       - name: Version
         id: version
         if: steps.changes.outputs.app == 'true'
+        env:
+          # Set when the Release workflow builds a release.
+          RELEASE: ${{ inputs.version }}
         run: |
           set -euo pipefail
-          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
-            version="${GITHUB_REF_NAME#v}"
+          tag="$RELEASE"
+          if [[ -z "$tag" && "$GITHUB_REF_TYPE" == tag ]]; then
+            tag="$GITHUB_REF_NAME"
+          fi
+          if [[ -n "$tag" ]]; then
+            version="${tag#v}"
             if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([a-z]*|-[a-z]+(\.?[0-9]+)?)$ ]]; then
-              echo "Tag $GITHUB_REF_NAME is not a release version; use v<major>.<minor>.<patch>, such as v1.2.3, with letters for bugfixes, such as 1.2.3a, or a word and maybe a number after a dash for a pre-release, such as 1.2.3-alpha or 1.2.3-rc1 (the v is optional)." >&2
+              echo "Tag $tag is not a release version; use v<major>.<minor>.<patch>, such as v1.2.3, with letters for bugfixes, such as 1.2.3a, or a word and maybe a number after a dash for a pre-release, such as 1.2.3-alpha or 1.2.3-rc1 (the v is optional)." >&2
               exit 1
             fi
             [[ "$version" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)([a-z]*)(-.*)?$ ]]
@@ -103,7 +117,7 @@ jobs:
       # Only a release needs the key; without it, it would be signed with a
       # debug key that differs on every runner and could not be updated.
       - name: Release key
-        if: github.ref_type == 'tag'
+        if: github.ref_type == 'tag' || inputs.version
         env:
           ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}

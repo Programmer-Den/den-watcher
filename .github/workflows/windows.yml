@@ -2,33 +2,40 @@ name: Windows installer
 
 # Builds the Windows programs (the service and the tray icon) and runs the
 # Windows-only tests on every pull request. The installers
-# (den-watcher-<version>-x64.msi and -arm64.msi) are built on main, on
-# version tags, and on pull requests that change the installer or a program
+# (den-watcher-<version>-x64.msi and -arm64.msi) are built on main, for
+# releases, and on pull requests that change the installer or a program
 # it installs or the code they run as services (windows/, this workflow,
 # backend/go.mod and go.sum, backend/cmd, backend/internal/addons,
 # winservice, pdh or metrics/addons*.go); that job also checks on a Windows
 # machine that the x64 one installs, starts the service, the add-ons and the
 # tray icon and keeps its options across an update
 # (windows/check-installer.ps1), which takes a few minutes. Main keeps the
-# installers as a workflow artifact; a version tag (v1.2.3 or 1.2.3, or a
-# pre-release such as 1.2.3-alpha) also attaches them to that GitHub release.
+# installers as a workflow artifact. The Release workflow builds a release's
+# installers with this before it makes the draft and attaches them; run by
+# hand on a version tag (v1.2.3 or 1.2.3, or a pre-release such as
+# 1.2.3-alpha), it attaches them to that tag's GitHub release.
 on:
   pull_request:
   push:
     branches:
       - main
-    # A release tag, with or without the v: v1.2.3 or 1.2.3, or 1.2.3-alpha.
-    tags:
-      - 'v*.*.*'
-      - '[0-9]*.[0-9]*.[0-9]*'
     paths-ignore: ['**.md', 'docs/**', 'LICENSE*', '.claude/**']
+  # Run by hand on a release tag to build its files again and attach them.
   workflow_dispatch:
+  # The Release workflow builds a release's files with this and attaches them
+  # to the draft release itself (the release job here is only for a tag).
+  workflow_call:
+    inputs:
+      version:
+        description: The release version to build, such as 4.0.34
+        type: string
+        required: true
 
 permissions:
   contents: read
 
 concurrency:
-  group: windows-${{ github.ref }}
+  group: windows-${{ inputs.version || github.ref }}
   # Only cancel superseded PR runs; let pushes to main and tags finish.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
@@ -65,11 +72,12 @@ jobs:
           fi
           echo "installer=$installer" >> "$GITHUB_OUTPUT"
 
-      # A tag v1.2.3 builds version 1.2.3. Anything else builds the program as
-      # dev-<commit>, which the update check leaves alone, in an installer of
-      # version 0.0.<run number>, so every newer build can be installed over
-      # an older one. An installer's version holds only numbers, so the
-      # letters of a bugfix release become a fourth number: 1.2.3a is 1.2.3.1,
+      # A tag v1.2.3, or the Release workflow's 1.2.3, builds version 1.2.3.
+      # Anything else builds the program as dev-<commit>, which the update
+      # check leaves alone, in an installer of version 0.0.<run number>, so
+      # every newer build can be installed over an older one. An installer's
+      # version holds only numbers, so the letters of a bugfix release become
+      # a fourth number: 1.2.3a is 1.2.3.1,
       # 1.2.3z is 1.2.3.26, 1.2.3aa 1.2.3.27. That number is also the
       # installer's Bugfix, which keeps an older bugfix from replacing a newer
       # one; it is 0 without letters. A pre-release such as 1.2.3-alpha is an
@@ -77,12 +85,19 @@ jobs:
       # installed over it.
       - name: Version
         id: version
+        env:
+          # Set when the Release workflow builds a release.
+          RELEASE: ${{ inputs.version }}
         run: |
           set -euo pipefail
-          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
-            version="${GITHUB_REF_NAME#v}"
+          tag="$RELEASE"
+          if [[ -z "$tag" && "$GITHUB_REF_TYPE" == tag ]]; then
+            tag="$GITHUB_REF_NAME"
+          fi
+          if [[ -n "$tag" ]]; then
+            version="${tag#v}"
             if [[ ! "$version" =~ ^([0-9]+\.[0-9]+\.[0-9]+)([a-z]*|-[a-z]+(\.?[0-9]+)?)$ ]]; then
-              echo "Tag $GITHUB_REF_NAME is not a version the installer accepts; use v<major>.<minor>.<patch>, such as v1.2.3, with letters for bugfixes, such as 1.2.3a, or a word and maybe a number after a dash for a pre-release, such as 1.2.3-alpha or 1.2.3-rc1 (the v is optional)." >&2
+              echo "Tag $tag is not a version the installer accepts; use v<major>.<minor>.<patch>, such as v1.2.3, with letters for bugfixes, such as 1.2.3a, or a word and maybe a number after a dash for a pre-release, such as 1.2.3-alpha or 1.2.3-rc1 (the v is optional)." >&2
               exit 1
             fi
             msi_version="${BASH_REMATCH[1]}"

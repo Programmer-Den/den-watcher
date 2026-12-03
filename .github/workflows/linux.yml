@@ -5,25 +5,32 @@ name: Linux archives
 # a systemd service, the add-ons with their services, and install.sh) and checks on a machine with systemd that
 # the amd64 one installs, keeps its settings across an update and uninstalls
 # (linux/check-install.sh). Pull requests and main keep the archives as a
-# workflow artifact; a version tag (v1.2.3 or 1.2.3, or a pre-release such
-# as 1.2.3-alpha) also attaches them to that GitHub release.
+# workflow artifact. The Release workflow builds a release's archives with
+# this before it makes the draft and attaches them; run by hand on a version
+# tag (v1.2.3 or 1.2.3, or a pre-release such as 1.2.3-alpha), it attaches
+# them to that tag's GitHub release.
 on:
   pull_request:
   push:
     branches:
       - main
-    # A release tag, with or without the v: v1.2.3 or 1.2.3, or 1.2.3-alpha.
-    tags:
-      - 'v*.*.*'
-      - '[0-9]*.[0-9]*.[0-9]*'
     paths-ignore: ['**.md', 'docs/**', 'LICENSE*', '.claude/**']
+  # Run by hand on a release tag to build its files again and attach them.
   workflow_dispatch:
+  # The Release workflow builds a release's files with this and attaches them
+  # to the draft release itself (the release job here is only for a tag).
+  workflow_call:
+    inputs:
+      version:
+        description: The release version to build, such as 4.0.34
+        type: string
+        required: true
 
 permissions:
   contents: read
 
 concurrency:
-  group: linux-${{ github.ref }}
+  group: linux-${{ inputs.version || github.ref }}
   # Only cancel superseded PR runs; let pushes to main and tags finish.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
@@ -36,17 +43,25 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # A tag v1.2.3 builds version 1.2.3; anything else dev-<commit>, which
-      # the update check leaves alone. A tag that is no release version, such
-      # as v1.2, fails, as in the other release workflows.
+      # A tag v1.2.3, or the Release workflow's 1.2.3, builds version 1.2.3;
+      # anything else dev-<commit>, which the update check leaves alone. A tag
+      # that is no release version, such as v1.2, fails, as in the other
+      # release workflows.
       - name: Version
         id: version
+        env:
+          # Set when the Release workflow builds a release.
+          RELEASE: ${{ inputs.version }}
         run: |
           set -euo pipefail
-          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
-            version="${GITHUB_REF_NAME#v}"
+          tag="$RELEASE"
+          if [[ -z "$tag" && "$GITHUB_REF_TYPE" == tag ]]; then
+            tag="$GITHUB_REF_NAME"
+          fi
+          if [[ -n "$tag" ]]; then
+            version="${tag#v}"
             if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([a-z]*|-[a-z]+(\.?[0-9]+)?)$ ]]; then
-              echo "Tag $GITHUB_REF_NAME is not a release version; use v<major>.<minor>.<patch>, such as v1.2.3, with letters for bugfixes, such as 1.2.3a, or a word and maybe a number after a dash for a pre-release, such as 1.2.3-alpha or 1.2.3-rc1 (the v is optional)." >&2
+              echo "Tag $tag is not a release version; use v<major>.<minor>.<patch>, such as v1.2.3, with letters for bugfixes, such as 1.2.3a, or a word and maybe a number after a dash for a pre-release, such as 1.2.3-alpha or 1.2.3-rc1 (the v is optional)." >&2
               exit 1
             fi
           else

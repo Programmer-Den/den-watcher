@@ -10,11 +10,16 @@ name: Release
 # counted. The notes are docs/releases/<version>.md, or GitHub's notes grouped
 # by label (.github/release.yml) when there is no such file.
 #
-# By default the release is left as a draft with its tag on main's commit.
-# Publishing it on GitHub pushes the tag, which starts the Docker, Linux,
-# Windows, Android and demo workflows as before. With *Publish* ticked the
-# workflow publishes it itself and starts those workflows on the tag, since a
-# tag the workflow token makes starts no workflow.
+# Before the release exists, the same run builds its files with the Linux,
+# Windows and Android workflows (workflow_call): the Linux archives, the
+# Windows installers and the Android apps. The release is only made when all
+# of them are built, with the files attached, so a draft is complete and can
+# be checked before it is published. By default it is left as a draft with
+# its tag on main's commit. Publishing it on GitHub pushes the tag, which
+# starts the Docker and demo workflows: the image tags, :latest among them,
+# and the demo at the root wait for the published release. With *Publish*
+# ticked the workflow publishes it itself and starts those two on the tag,
+# since a tag the workflow token makes starts no workflow.
 on:
   workflow_dispatch:
     inputs:
@@ -35,15 +40,15 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release:
-    name: Prepare the release
+  version:
+    name: Count the version
     runs-on: ubuntu-latest
     permissions:
-      # Creates the release and its tag.
-      contents: write
-      # Starts the build workflows on the tag when it publishes.
-      actions: write
+      contents: read
       pull-requests: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
     steps:
       - name: Only from main
         if: github.ref != 'refs/heads/main'
@@ -108,7 +113,8 @@ jobs:
             done
             version="${noted:-$counted}"
           fi
-          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([a-z]*|-[0-9A-Za-z.]+)$ ]]; then
+          # The same versions the build workflows take.
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([a-z]*|-[a-z]+(\.?[0-9]+)?)$ ]]; then
             echo "$version is not a release version; use <major>.<minor>.<patch>, such as 4.0.34, with letters for bugfixes, such as 4.0.33e, or a word after a dash for a pre-release, such as 4.1.0-rc1." >&2
             exit 1
           fi
@@ -141,15 +147,83 @@ jobs:
             echo "prerelease=$prerelease"
           } >> "$GITHUB_OUTPUT"
 
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-notes
+          path: ${{ runner.temp }}/notes.md
+          retention-days: 1
+
+  # The release's files, built from the same commit as the release.
+  linux:
+    name: Linux
+    needs: version
+    uses: ./.github/workflows/linux.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+    permissions:
+      # The most its jobs ask for; the job that attaches to a tag's release
+      # does not run here.
+      contents: write
+
+  windows:
+    name: Windows
+    needs: version
+    uses: ./.github/workflows/windows.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+    permissions:
+      contents: write
+
+  android:
+    name: Android
+    needs: version
+    uses: ./.github/workflows/android.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+    permissions:
+      contents: write
+    # The release key that signs the APKs.
+    secrets: inherit
+
+  release:
+    name: Create the release
+    needs: [version, linux, windows, android]
+    runs-on: ubuntu-latest
+    permissions:
+      # Creates the release and its tag.
+      contents: write
+      # Starts the Docker and demo workflows on the tag when it publishes.
+      actions: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-notes
+          path: notes
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: den-watcher-${{ needs.version.outputs.version }}-*
+          path: files
+          merge-multiple: true
+
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          VERSION: ${{ steps.version.outputs.version }}
-          PRERELEASE: ${{ steps.version.outputs.prerelease }}
+          VERSION: ${{ needs.version.outputs.version }}
+          PRERELEASE: ${{ needs.version.outputs.prerelease }}
           PUBLISH: ${{ inputs.publish }}
         run: |
           set -euo pipefail
+          shopt -s nullglob
+          for kind in tar.gz msi apk; do
+            found=(files/*."$kind")
+            if ((${#found[@]} == 0)); then
+              echo "No .$kind file was built for $VERSION." >&2
+              exit 1
+            fi
+          done
+          files=(files/*.tar.gz files/*.msi files/*.apk)
           # A draft of the same version from an earlier run is replaced.
           if draft="$(gh release view "$VERSION" --json isDraft --jq .isDraft 2> /dev/null)"; then
             if [[ "$draft" != true ]]; then
@@ -161,12 +235,12 @@ jobs:
           flags=()
           [[ "$PUBLISH" == true ]] || flags+=(--draft)
           [[ "$PRERELEASE" == true ]] && flags+=(--prerelease)
-          url="$(gh release create "$VERSION" --target "$GITHUB_SHA" --title "$VERSION" --notes-file "$RUNNER_TEMP/notes.md" "${flags[@]}")"
+          url="$(gh release create "$VERSION" --target "$GITHUB_SHA" --title "$VERSION" --notes-file notes/notes.md "${flags[@]}" "${files[@]}")"
           if [[ "$PUBLISH" != true ]]; then
-            echo "Draft release: $url. Publish it there to start the builds." >> "$GITHUB_STEP_SUMMARY"
+            echo "Draft release with its Linux, Windows and Android files: $url. Publishing it there starts the Docker image and the demo." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          for workflow in docker.yml linux.yml windows.yml android.yml demo.yml; do
+          for workflow in docker.yml demo.yml; do
             gh workflow run "$workflow" --ref "$VERSION"
           done
-          echo "Published $url and started the Docker, Linux, Windows, Android and demo workflows on $VERSION." >> "$GITHUB_STEP_SUMMARY"
+          echo "Published $url with its Linux, Windows and Android files and started the Docker and demo workflows on $VERSION." >> "$GITHUB_STEP_SUMMARY"
