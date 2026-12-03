@@ -59,24 +59,25 @@ func (l *hubLink) remember(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-// followAway passes the request on, then gives the away port the linked hub
-// tells with a request for the minutes (see hub.AwayHeader) to away. Only
-// with the pairing code, not just a hub id that was paired, which is easier
-// to come by: the device would send its usage, code and key wherever the
-// header names. After the answer, so keeping it does not hold the hub up.
+// followAway gives the away port the linked hub tells with a request for the
+// minutes (see hub.AwayHeader) to away, and answers with whether the device
+// keeps its key (hub.AwayKeptHeader). Only with the pairing code, not just a
+// hub id that was paired, which is easier to come by: the device would send
+// its usage, code and key wherever the header names.
 func (l *hubLink) followAway(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		if l.away != nil && l.code != nil && ownCode(r, l.code()) {
+			id := hubAsking(r)
+			l.mu.Lock()
+			linked := id != "" && id == l.id
+			l.mu.Unlock()
+			if linked {
+				if kept := l.away.Linked(id, r.Header.Get(hub.AwayHeader)); kept != "" {
+					w.Header().Set(hub.AwayKeptHeader, kept)
+				}
+			}
+		}
 		next(w, r)
-		if l.away == nil || l.code == nil || !ownCode(r, l.code()) {
-			return
-		}
-		id := hubAsking(r)
-		l.mu.Lock()
-		linked := id != "" && id == l.id
-		l.mu.Unlock()
-		if linked {
-			l.away.Linked(id, r.Header.Get(hub.AwayHeader))
-		}
 	}
 }
 
@@ -106,8 +107,9 @@ type InternetFollower interface {
 // collects from it while that hub cannot reach it; see awaysend.Sender.
 type AwayFollower interface {
 	// Linked takes the id of the hub that asked and its hub.AwayHeader,
-	// empty when it has no away port.
-	Linked(hubID, away string)
+	// empty when it has no away port, and returns the hub.AwayKeptHeader to
+	// answer with, or empty.
+	Linked(hubID, away string) string
 }
 
 // ownCode reports whether a request carries the pairing code code.

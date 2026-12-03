@@ -205,3 +205,78 @@ func TestAReadingDoesNotTellTheAwayPort(t *testing.T) {
 		t.Fatalf("Collect() error = %v", err)
 	}
 }
+
+func TestTheKeyIsSentUntilTheDeviceProvesItKeepsIt(t *testing.T) {
+	ctx := context.Background()
+	store := openTestStore(t)
+	h := openTestHub(t, store, nil)
+	var mu sync.Mutex
+	var told []string
+	proof := "00"
+	device := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == MinutesPath {
+			mu.Lock()
+			told = append(told, r.Header.Get(AwayHeader))
+			w.Header().Set(AwayKeptHeader, proof)
+			mu.Unlock()
+			_, _ = w.Write([]byte(`{"now":1800000000,"minutes":[]}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"cpu":{"usagePercent":12.5,"cores":4}}`))
+	}))
+	t.Cleanup(device.Close)
+	if _, err := h.Add(ctx, "Laptop", strings.TrimPrefix(device.URL, "http://"), KindPC, "7KQM-X2RP"); err != nil {
+		t.Fatalf("Add() error = %v", err)
+	}
+	h.SetAway(Away{Address: "home.example.org:9444", Pin: "pin="})
+	remote := h.Remotes()[0]
+	key := deviceKey(h.phoneSecret, "7KQMX2RP")
+	last := func() string {
+		mu.Lock()
+		defer mu.Unlock()
+		return told[len(told)-1]
+	}
+	withKey := "home.example.org:9444 pin= " + hex.EncodeToString(key)
+
+	// A wrong proof, as from whatever answers at the address, keeps it sent.
+	for range 2 {
+		if _, err := askMinutes(ctx, remote); err != nil {
+			t.Fatalf("asking for the minutes: %v", err)
+		}
+	}
+	if last() != withKey {
+		t.Fatalf("told %q after a wrong proof, want the key %q", last(), withKey)
+	}
+
+	mu.Lock()
+	proof = hex.EncodeToString(keptProof(key))
+	mu.Unlock()
+	for range 2 {
+		if _, err := askMinutes(ctx, remote); err != nil {
+			t.Fatalf("asking for the minutes: %v", err)
+		}
+	}
+	if want := "home.example.org:9444 pin="; last() != want {
+		t.Errorf("told %q once the device proved it keeps the key, want %q without it", last(), want)
+	}
+	// After a restart too.
+	again := openTestHub(t, store, nil)
+	if got := again.awayHeader("7KQMX2RP"); got != "" {
+		t.Errorf("awayHeader() without an away port = %q", got)
+	}
+	again.SetAway(Away{Address: "home.example.org:9444", Pin: "pin="})
+	if got := again.awayHeader("7KQMX2RP"); got != "home.example.org:9444 pin=" {
+		t.Errorf("awayHeader() after a restart = %q, want it without the key", got)
+	}
+
+	// Removed and added again, it is given the key again.
+	if err := h.Remove(ctx, "laptop", true); err != nil {
+		t.Fatalf("Remove() error = %v", err)
+	}
+	if err := h.waitRemoved(ctx, "laptop", time.Minute); err != nil {
+		t.Fatalf("waitRemoved() error = %v", err)
+	}
+	if got := h.awayHeader("7KQMX2RP"); got != withKey {
+		t.Errorf("awayHeader() once removed = %q, want the key again", got)
+	}
+}

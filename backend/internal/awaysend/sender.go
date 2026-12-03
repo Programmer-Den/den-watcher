@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"crypto/hmac"
 	"crypto/sha256"
 	"crypto/tls"
 	"database/sql"
@@ -87,11 +88,17 @@ type Sender struct {
 	code func() string
 	// now returns the time; nil means time.Now.
 	now func() time.Time
+	// timeout, when set, is how long one push may take instead of
+	// requestTimeout, for tests.
+	timeout time.Duration
 
 	mu     sync.Mutex
 	target target
 	// asked is when the hub last asked, or the device started.
 	asked time.Time
+	// refused is set once the away port refused the device's key, until the
+	// hub asks again.
+	refused bool
 
 	// The state of Run.
 	next     time.Time
@@ -125,58 +132,90 @@ func (s *Sender) clock() time.Time {
 }
 
 // Linked takes what the hub that collects from the device told with a
-// request: its id and its hub.AwayHeader, empty when it has no away port.
-func (s *Sender) Linked(hubID, away string) {
-	t, ok := parse(away)
-	if ok {
-		t.hub = hubID
-	}
+// request for the minutes: its id and its hub.AwayHeader, empty when it has
+// no away port. It returns the hub.AwayKeptHeader to answer with, empty while
+// the device has no key from that hub.
+func (s *Sender) Linked(hubID, away string) string {
+	t, withKey, ok := parse(away)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.asked = s.clock()
-	if t == s.target {
-		return
+	// The hub asked at home, so a key it refused may work again.
+	s.refused = false
+	if ok {
+		t.hub = hubID
+		if !withKey && s.target.hub == hubID {
+			// The hub leaves the key out once the device keeps it.
+			t.key = s.target.key
+		}
 	}
-	s.target = t
+	if t != s.target {
+		s.keep(t, away)
+	}
+	if s.target.key == "" || s.target.hub != hubID {
+		return ""
+	}
+	key, _ := hex.DecodeString(s.target.key)
+	mac := hmac.New(sha256.New, key)
+	mac.Write([]byte("den-watcher device key kept"))
+	return hex.EncodeToString(mac.Sum(nil))
+}
+
+// keep makes t where the device sends, in the database too, from what the
+// hub told. The caller holds mu.
+func (s *Sender) keep(t target, away string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	var err error
 	if t.address == "" {
 		_, err = s.db.ExecContext(ctx, `DELETE FROM away_send`)
-		if away == "" {
-			slog.Info("the hub has no away port, so this device sends nothing over the internet")
-		} else {
-			slog.Warn("the hub told its away port in a form this device does not read, so it sends nothing over the internet; update both to the same version", "told", away)
-		}
 	} else {
 		_, err = s.db.ExecContext(ctx, `INSERT OR REPLACE INTO away_send (id, hub, address, pin, key) VALUES (1, ?, ?, ?, ?)`, t.hub, t.address, t.pin, t.key)
-		slog.Info("the hub has an away port; while the hub cannot reach this device, as away from home, it sends its usage there once an hour", "address", t.address)
 	}
 	if err != nil {
-		slog.Error("keep where the hub's away port is; it is told again with the hub's next request", "error", err)
+		// Kept as it was, so the next request tries again.
+		slog.Error("keep where the hub's away port is; trying again with the hub's next request", "error", err)
+		return
+	}
+	s.target = t
+	switch {
+	case t.address != "" && t.key == "":
+		slog.Warn("the hub has an away port but gave this device's key before and does not give it again, so it sends nothing over the internet; give the device's pairing code again in the hub's Devices dialog")
+	case t.address != "":
+		slog.Info("the hub has an away port; while the hub cannot reach this device, as away from home, it sends its usage there once an hour", "address", t.address)
+	case away == "":
+		slog.Info("the hub has no away port, or this device is not a PC or laptop there, so it sends nothing over the internet")
+	default:
+		slog.Warn("the hub told its away port in a form this device does not read, so it sends nothing over the internet; update both to the same version", "told", away)
 	}
 }
 
-// parse reads a hub.AwayHeader: "<host:port> <pin> <key>".
-func parse(away string) (target, bool) {
+// parse reads a hub.AwayHeader: "<host:port> <pin> [<key>]", and tells
+// whether it has the key.
+func parse(away string) (target, bool, bool) {
 	fields := strings.Fields(away)
-	if len(fields) != 3 {
-		return target{}, false
+	if len(fields) != 2 && len(fields) != 3 {
+		return target{}, false, false
 	}
 	_, port, err := net.SplitHostPort(fields[0])
 	if err != nil {
-		return target{}, false
+		return target{}, false, false
 	}
 	if n, err := strconv.Atoi(port); err != nil || n < 1 || n > 65535 {
-		return target{}, false
+		return target{}, false, false
 	}
 	if pin, err := base64.StdEncoding.DecodeString(fields[1]); err != nil || len(pin) != sha256.Size {
-		return target{}, false
+		return target{}, false, false
+	}
+	t := target{address: fields[0], pin: fields[1]}
+	if len(fields) == 2 {
+		return t, false, true
 	}
 	if key, err := hex.DecodeString(fields[2]); err != nil || len(key) != sha256.Size {
-		return target{}, false
+		return target{}, false, false
 	}
-	return target{address: fields[0], pin: fields[1], key: fields[2]}, true
+	t.key = fields[2]
+	return t, true, true
 }
 
 // Run sends whenever it is time, until ctx is done.
@@ -197,10 +236,10 @@ func (s *Sender) Run(ctx context.Context) {
 // once an hour, and sooner again after it failed.
 func (s *Sender) tick(ctx context.Context) {
 	s.mu.Lock()
-	t, asked := s.target, s.asked
+	t, asked, refused := s.target, s.asked, s.refused
 	s.mu.Unlock()
 	now := s.clock()
-	if t.address == "" || now.Sub(asked) < quietFor {
+	if t.address == "" || t.key == "" || refused || now.Sub(asked) < quietFor {
 		// At home, the hub fetches the minutes itself; once it stops, the
 		// device sends after quietFor.
 		s.next, s.failures = time.Time{}, 0
@@ -214,10 +253,15 @@ func (s *Sender) tick(ctx context.Context) {
 		return
 	}
 	if errors.Is(err, errWrongKey) {
-		// The hub no longer collects from this device, as when it was
-		// removed, or lost its database: it tells the away port again once
-		// it reaches the device at home.
-		s.forget(t)
+		// The hub no longer takes this device, as when it was removed there
+		// or is no PC or laptop there any more: nothing is sent until the
+		// hub reaches it at home again.
+		s.mu.Lock()
+		s.refused = true
+		s.mu.Unlock()
+		slog.Warn("the hub's away port refused this device; it sends nothing more until the hub reaches it at home", "address", t.address)
+		s.failures, s.next = 0, time.Time{}
+		return
 	}
 	if err != nil {
 		s.failures++
@@ -234,21 +278,6 @@ func (s *Sender) tick(ctx context.Context) {
 	s.failures, s.next = 0, now.Add(every)
 }
 
-// forget forgets t, unless the hub told another meanwhile.
-func (s *Sender) forget(t target) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.target != t {
-		return
-	}
-	s.target = target{}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	if _, err := s.db.ExecContext(ctx, `DELETE FROM away_send`); err != nil {
-		slog.Error("forget the hub's away port", "error", err)
-	}
-}
-
 // send pushes the minutes the hub does not have yet to its away port, two
 // hours at a time.
 func (s *Sender) send(ctx context.Context, t target) error {
@@ -260,9 +289,14 @@ func (s *Sender) send(ctx context.Context, t target) error {
 	if err != nil {
 		return err
 	}
-	client := newClient(t.pin)
+	timeout := cmp.Or(s.timeout, requestTimeout)
+	client := newClient(t.pin, timeout)
 	defer client.CloseIdleConnections()
 	for range maxPushesPerSend {
+		// Back home, the hub fetches the rest itself.
+		if s.hubAsked() {
+			break
+		}
 		// Asking after a time tells the buffer that the hub has everything up
 		// to it, as when the hub asks itself.
 		minutes, more, err := s.source.Since(ctx, t.hub, after, hub.MinutesPerAnswer, cmp.Or(s.values, hub.ValuesPerAnswer))
@@ -290,7 +324,7 @@ func (s *Sender) send(ctx context.Context, t target) error {
 		if err != nil {
 			return err
 		}
-		if s.values != 0 && time.Since(began) < requestTimeout/2 {
+		if s.values != 0 && time.Since(began) < timeout/2 {
 			s.values = min(hub.ValuesPerAnswer, 2*s.values)
 		}
 		next := time.Unix(answer.After, 0)
@@ -303,6 +337,13 @@ func (s *Sender) send(ctx context.Context, t target) error {
 	// Tells the buffer what the hub has, so it forgets it.
 	_, _, err = s.source.Since(ctx, t.hub, after, 1, 1)
 	return err
+}
+
+// hubAsked reports whether the hub asked within quietFor.
+func (s *Sender) hubAsked() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.clock().Sub(s.asked) < quietFor
 }
 
 // errWrongKey is a push the hub refused for the device's pairing code or key.
@@ -346,9 +387,9 @@ var errNotTheHub = errors.New("the certificate of the away port is not the hub's
 
 // newClient returns a client that trusts only a certificate whose public key
 // has the pin, the hub's own, which no certificate authority signed.
-func newClient(pin string) *http.Client {
+func newClient(pin string, timeout time.Duration) *http.Client {
 	return &http.Client{
-		Timeout: requestTimeout,
+		Timeout: timeout,
 		Transport: &http.Transport{
 			Proxy:             http.ProxyFromEnvironment,
 			ForceAttemptHTTP2: true,

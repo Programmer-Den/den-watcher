@@ -94,6 +94,9 @@ type Agent struct {
 	// away returns what is sent as AwayHeader for the device's pairing code
 	// with the requests for its minutes; nil, or an empty answer, sends none.
 	away func(code string) string
+	// awayKept takes the AwayKeptHeader of an answer for the minutes, with
+	// the pairing code sent; nil takes none.
+	awayKept func(code, proof string)
 	// code is the device's pairing code, sent as pairing.CodeHeader; empty
 	// sends none. Guarded by mu, as the page can change it.
 	code string
@@ -308,6 +311,11 @@ func (a *Agent) get(ctx context.Context, url string, limit int64, answer any) (t
 	}
 	if response.StatusCode != http.StatusOK {
 		return 0, &statusError{URL: url, Status: response.Status, Code: response.StatusCode}
+	}
+	if a.awayKept != nil && url != a.url {
+		if proof := response.Header.Get(AwayKeptHeader); proof != "" {
+			a.awayKept(pairing.Header(request.Header, pairing.CodeHeader), proof)
+		}
 	}
 	body := &io.LimitedReader{R: response.Body, N: limit}
 	if err := json.NewDecoder(body).Decode(answer); err != nil {

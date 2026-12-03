@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log/slog"
 	"sync"
 	"time"
 
@@ -27,11 +28,18 @@ const DeviceKeyHeader = "Den-Watcher-Device-Key"
 
 // AwayHeader is sent to a PC or laptop with every request for its minutes
 // (see MinutesPath) once the hub has an away port and the device's pairing
-// code: "<address> <pin> <key>", where
-// the device reaches the hub from outside the local network (see Away) and
-// the device's key in hex. A request without it tells that the hub has no
-// away port.
+// code: "<address> <pin> <key>", where the device reaches the hub from
+// outside the local network (see Away), and the device's key in hex, which is
+// left out once the device proved with AwayKeptHeader that it keeps it, so
+// whatever answers at the device's address later cannot pick it up. A request
+// without it tells that the hub has no away port, or that the device is not a
+// PC or laptop on the hub.
 const AwayHeader = "Den-Watcher-Away"
+
+// AwayKeptHeader is sent by a device with its answer for the minutes while it
+// keeps its key: the HMAC-SHA256 with the key of "den-watcher device key
+// kept", in hex, which only the device with the key can make.
+const AwayKeptHeader = "Den-Watcher-Away-Kept"
 
 // ErrUnknownDevice is a push to the away port with a pairing code no device
 // on the hub has, or with a wrong key.
@@ -64,7 +72,54 @@ func (h *Hub) awayHeader(code string) string {
 	if away == nil || away.Address == "" || code == "" {
 		return ""
 	}
-	return away.Address + " " + away.Pin + " " + hex.EncodeToString(deviceKey(h.phoneSecret, pairing.Normalize(code)))
+	told := away.Address + " " + away.Pin
+	key := deviceKey(h.phoneSecret, pairing.Normalize(code))
+	if kept, err := h.keyKept(key); err != nil || !kept {
+		if err != nil {
+			slog.Error("read whether a device keeps its key; sending it", "error", err)
+		}
+		told += " " + hex.EncodeToString(key)
+	}
+	return told
+}
+
+// keyKept reports whether the device with key proved that it keeps it.
+func (h *Hub) keyKept(key []byte) (bool, error) {
+	hash := keyHash(key)
+	if _, ok := h.keysKept.Load(hash); ok {
+		return true, nil
+	}
+	var kept bool
+	err := h.store.DB().QueryRowContext(h.ctx, `SELECT EXISTS (SELECT 1 FROM hub_phone_keys_given WHERE key_hash = ?)`, hash).Scan(&kept)
+	if kept {
+		h.keysKept.Store(hash, true)
+	}
+	return kept, err
+}
+
+// awayKept notes that the device with the pairing code keeps its key, when
+// proof, its AwayKeptHeader, proves it, so the key is not sent again.
+func (h *Hub) awayKept(code, proof string) {
+	key := deviceKey(h.phoneSecret, pairing.Normalize(code))
+	got, err := hex.DecodeString(proof)
+	if err != nil || !hmac.Equal(got, keptProof(key)) {
+		return
+	}
+	if kept, err := h.keyKept(key); err != nil || kept {
+		return
+	}
+	if _, err := giveKey(context.WithoutCancel(h.ctx), h.store.DB(), key); err != nil {
+		slog.Error("note that a device keeps its key; it is sent again", "error", err)
+		return
+	}
+	h.keysKept.Store(keyHash(key), true)
+}
+
+// keptProof is the AwayKeptHeader of the device with key.
+func keptProof(key []byte) []byte {
+	mac := hmac.New(sha256.New, key)
+	mac.Write([]byte("den-watcher device key kept"))
+	return mac.Sum(nil)
 }
 
 // DeviceKey reports whether key, in hex, is the key of the device with the

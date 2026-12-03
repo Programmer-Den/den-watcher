@@ -60,6 +60,9 @@ type Hub struct {
 	// away is where the phones and devices reach the hub from outside; see
 	// SetAway.
 	away atomic.Pointer[Away]
+	// keysKept has the hashes of the devices' keys they proved they keep
+	// (see awayKept), as read from hub_phone_keys_given.
+	keysKept sync.Map
 	// suggester works out which device the page offers to add.
 	suggester suggester
 	// ctx ends every recorder when the program stops.
@@ -543,6 +546,7 @@ func (h *Hub) start(device Device, fixed bool, own []netip.Addr) {
 			}
 			return h.awayHeader(code)
 		}
+		agent.awayKept = h.awayKept
 	}
 	recorder := &history.Recorder{Store: h.store, Recent: recent, Device: device.ID, Collector: watched, MaxEntries: h.historyEntries, WiFi: h.store}
 	// A router or check keeps no minutes to fetch; the hub stores the

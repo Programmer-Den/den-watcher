@@ -138,8 +138,12 @@ func TestHubLinkOnlyForThisMachine(t *testing.T) {
 
 type fakeAwayFollower struct{ linked []string }
 
-func (f *fakeAwayFollower) Linked(hubID, away string) {
+func (f *fakeAwayFollower) Linked(hubID, away string) string {
 	f.linked = append(f.linked, hubID+" "+away)
+	if away == "" {
+		return ""
+	}
+	return "proof"
 }
 
 func TestOnlyTheLinkedHubsAwayPortIsFollowedWithTheCode(t *testing.T) {
@@ -147,7 +151,7 @@ func TestOnlyTheLinkedHubsAwayPortIsFollowedWithTheCode(t *testing.T) {
 	// Both hubs were paired before, so they are answered without the code.
 	paired := &fakePairing{code: "7KQM-X2RP", paired: map[string]bool{testHubID: true, otherHubID: true}}
 	handler := NewDataOnly(fakeCollector{}, &fakeMinutes{minutes: []history.Minute{}}, paired, nil, nil, away)
-	ask := func(path, id, code, told string) {
+	ask := func(path, id, code, told string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(http.MethodGet, path, nil)
 		req.RemoteAddr = "192.168.1.20:5000"
 		req.Host = "192.168.1.9:9393"
@@ -159,12 +163,16 @@ func TestOnlyTheLinkedHubsAwayPortIsFollowedWithTheCode(t *testing.T) {
 		if told != "" {
 			req.Header.Set(hub.AwayHeader, told)
 		}
-		handler.ServeHTTP(httptest.NewRecorder(), req)
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		return rec
 	}
 	const minutes = "/api/minutes?after=1"
 	// The readings link the hub, but only the minutes tell the away port.
 	ask("/api/metrics", testHubID, "7KQMX2RP", "")
-	ask(minutes, testHubID, "7KQMX2RP", "home.example.org:9444 pin= key")
+	if rec := ask(minutes, testHubID, "7KQMX2RP", "home.example.org:9444 pin= key"); rec.Header().Get(hub.AwayKeptHeader) != "proof" {
+		t.Errorf("answer %d with %s %q, want the proof that the key is kept", rec.Code, hub.AwayKeptHeader, rec.Header().Get(hub.AwayKeptHeader))
+	}
 	ask(minutes, otherHubID, "7KQMX2RP", "evil.example:443 pin= key")
 	// The linked hub's id without the code, as anyone who saw it could send.
 	ask(minutes, testHubID, "", "evil.example:443 pin= key")
