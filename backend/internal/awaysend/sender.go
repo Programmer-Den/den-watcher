@@ -117,8 +117,12 @@ type Sender struct {
 	// missing is since when the hub tells no away port, while the device
 	// still knows one; zero while it tells one.
 	missing time.Time
-	// unreadable is set once a header that cannot be read was logged.
-	unreadable bool
+	// unreadable is set once a header that cannot be read was logged, and
+	// unproven once one without the hub's proof was.
+	unreadable, unproven bool
+	// keepFailing is set while keeping what the hub told fails, so that is
+	// logged once.
+	keepFailing bool
 
 	// The state of Run.
 	next     time.Time
@@ -160,16 +164,32 @@ func (s *Sender) clock() time.Time {
 // that the device keeps the key, "none" while it has none, or empty without
 // an away port.
 func (s *Sender) Linked(hubID, away string) string {
-	t, withKey, ok := parse(away)
+	t, proof, withKey, ok := parse(away)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.clock()
 	s.asked = now
 	// The hub asked at home, so a key it refused may work again.
 	s.refused = false
+	// Only the hub that gave the key can prove where to send; anyone who saw
+	// the pairing code and the hub's id could tell another address, which
+	// the device would send its usage and key to. A hub gives the same key
+	// again, as after its owner gave the pairing code again; another key
+	// would be anyone's but the hub's. Without a key yet there is nothing to
+	// check with, and nothing is sent without one either.
+	if held := s.keys[hubID]; ok && (held != "" || withKey) {
+		with := cmp.Or(held, t.key)
+		if withKey && t.key != with || !proves(with, proof, t) {
+			if !s.unproven {
+				s.unproven = true
+				slog.Warn("a request with the hub's id told an away port without the hub's proof; ignored", "address", t.address)
+			}
+			return ""
+		}
+	}
 	if ok {
 		t.hub = hubID
-		s.unreadable, s.missing = false, time.Time{}
+		s.unreadable, s.unproven, s.missing = false, false, time.Time{}
 	} else if away != "" && !s.unreadable {
 		s.unreadable = true
 		slog.Warn("the hub told its away port in a form this device does not read, so it sends nothing over the internet; update both to the same version", "address", strings.SplitN(strings.TrimSpace(away), " ", 2)[0])
@@ -202,8 +222,8 @@ func (s *Sender) Linked(hubID, away string) string {
 	case s.target.key == "":
 		return "none"
 	}
-	key, _ := hex.DecodeString(s.target.key)
-	mac := hmac.New(sha256.New, key)
+	held, _ := hex.DecodeString(s.target.key)
+	mac := hmac.New(sha256.New, held)
 	mac.Write([]byte("den-watcher device key kept"))
 	return hex.EncodeToString(mac.Sum(nil))
 }
@@ -268,9 +288,13 @@ func (s *Sender) keep(t target, away string) {
 	}
 	if err != nil {
 		// Kept as it was, so the next request tries again.
-		slog.Error("keep where the hub's away port is; trying again with the hub's next request", "error", err)
+		if !s.keepFailing {
+			s.keepFailing = true
+			slog.Error("keep where the hub's away port is; trying again with the hub's next requests", "error", err)
+		}
 		return
 	}
+	s.keepFailing = false
 	before := s.target
 	s.target = t
 	switch {
@@ -282,32 +306,49 @@ func (s *Sender) keep(t target, away string) {
 	}
 }
 
-// parse reads a hub.AwayHeader: "<host:port> <pin> [<key>]", and tells
-// whether it has the key.
-func parse(away string) (target, bool, bool) {
+// parse reads a hub.AwayHeader: "<host:port> <pin> <proof> [<key>]", and
+// tells whether it has the key.
+func parse(away string) (target, string, bool, bool) {
 	fields := strings.Fields(away)
-	if len(fields) != 2 && len(fields) != 3 {
-		return target{}, false, false
+	if len(fields) != 3 && len(fields) != 4 {
+		return target{}, "", false, false
 	}
 	_, port, err := net.SplitHostPort(fields[0])
 	if err != nil {
-		return target{}, false, false
+		return target{}, "", false, false
 	}
 	if n, err := strconv.Atoi(port); err != nil || n < 1 || n > 65535 {
-		return target{}, false, false
+		return target{}, "", false, false
 	}
 	if pin, err := base64.StdEncoding.DecodeString(fields[1]); err != nil || len(pin) != sha256.Size {
-		return target{}, false, false
+		return target{}, "", false, false
+	}
+	if proof, err := hex.DecodeString(fields[2]); err != nil || len(proof) != sha256.Size {
+		return target{}, "", false, false
 	}
 	t := target{address: fields[0], pin: fields[1]}
-	if len(fields) == 2 {
-		return t, false, true
+	if len(fields) == 3 {
+		return t, fields[2], false, true
 	}
-	if key, err := hex.DecodeString(fields[2]); err != nil || len(key) != sha256.Size {
-		return target{}, false, false
+	if key, err := hex.DecodeString(fields[3]); err != nil || len(key) != sha256.Size {
+		return target{}, "", false, false
 	}
-	t.key = fields[2]
-	return t, true, true
+	t.key = fields[3]
+	return t, fields[2], true, true
+}
+
+// proves reports whether proof is the hub's proof of t's address and pin
+// with key, both in hex: the HMAC-SHA256 of "den-watcher away <address>
+// <pin>", as for phones.
+func proves(key, proof string, t target) bool {
+	k, err := hex.DecodeString(key)
+	got, err2 := hex.DecodeString(proof)
+	if err != nil || err2 != nil || len(k) == 0 {
+		return false
+	}
+	mac := hmac.New(sha256.New, k)
+	mac.Write(fmt.Appendf(nil, "den-watcher away %s %s", t.address, t.pin))
+	return hmac.Equal(got, mac.Sum(nil))
 }
 
 // Run sends whenever it is time, until ctx is done.
@@ -384,6 +425,10 @@ func (s *Sender) send(ctx context.Context, t target) error {
 	timeout := cmp.Or(s.timeout, requestTimeout)
 	client := newClient(t.pin, timeout)
 	defer client.CloseIdleConnections()
+	// quick tells whether every push took less than half its time, after
+	// which the values double back, once per send, so a push size that just
+	// failed is not tried again right away.
+	quick := true
 	for range maxPushesPerSend {
 		// Back home, the hub fetches the rest itself.
 		if s.hubAsked() {
@@ -416,9 +461,7 @@ func (s *Sender) send(ctx context.Context, t target) error {
 		if err != nil {
 			return err
 		}
-		if s.values != 0 && time.Since(began) < timeout/2 {
-			s.values = min(hub.ValuesPerAnswer, 2*s.values)
-		}
+		quick = quick && time.Since(began) < timeout/2
 		next := time.Unix(answer.After, 0)
 		if !more || !next.After(after) {
 			after = next
@@ -426,8 +469,12 @@ func (s *Sender) send(ctx context.Context, t target) error {
 		}
 		after = next
 	}
-	// Tells the buffer what the hub has, so it forgets it.
-	_, _, err = s.source.Since(ctx, t.hub, after, 1, 1)
+	if quick && s.values != 0 {
+		s.values = min(hub.ValuesPerAnswer, 2*s.values)
+	}
+	// Tells the buffer what the hub has, so it forgets it, reading no
+	// minute, so none counts as handed out that was not.
+	_, _, err = s.source.Since(ctx, t.hub, after, 0, 1)
 	return err
 }
 

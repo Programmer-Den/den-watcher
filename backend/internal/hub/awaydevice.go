@@ -28,12 +28,14 @@ const DeviceKeyHeader = "Den-Watcher-Device-Key"
 
 // AwayHeader is sent to a PC or laptop with every request for its minutes
 // (see MinutesPath) once the hub has an away port and the device's pairing
-// code: "<address> <pin> <key>", where the device reaches the hub from
-// outside the local network (see Away), and the device's key in hex, which is
-// left out once the device proved with AwayKeptHeader that it keeps it, so
-// whatever answers at the device's address later cannot pick it up. A request
-// without it tells that the hub has no away port, or that the device is not a
-// PC or laptop on the hub.
+// code: "<address> <pin> <proof> [<key>]", where the device reaches the hub
+// from outside the local network (see Away), proven with the device's key as
+// a phone's answer is (see awayProof), and the device's key in hex. The key
+// goes only to a device ready for it and is left out once the device proved
+// with AwayKeptHeader that it keeps it, so whatever answers at the device's
+// address later cannot pick it up; the device takes an address and pin then
+// only with the proof. A request without it tells that the hub has no away
+// port, or that the device is not a PC or laptop on the hub.
 const AwayHeader = "Den-Watcher-Away"
 
 // AwayKeptHeader is sent by a data-only device with its answer for the
@@ -76,11 +78,13 @@ func (h *Hub) awayHeader(code string, ready bool) string {
 	if away == nil || away.Address == "" || code == "" {
 		return ""
 	}
-	told := away.Address + " " + away.Pin
+	key := deviceKey(h.phoneSecret, pairing.Normalize(code))
+	// Proven with the key, as for phones, so only the hub can tell the
+	// device where to send once it keeps the key.
+	told := away.Address + " " + away.Pin + " " + awayProof(key, *away)
 	if !ready {
 		return told
 	}
-	key := deviceKey(h.phoneSecret, pairing.Normalize(code))
 	kept, err := h.keyKept(key)
 	if err != nil {
 		// Not sent while that is not known: it may be kept, and the key

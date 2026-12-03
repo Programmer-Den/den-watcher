@@ -91,7 +91,16 @@ func startHub(t *testing.T) (*fakeHub, string) {
 	server := httptest.NewTLSServer(f)
 	t.Cleanup(server.Close)
 	sum := sha256.Sum256(server.Certificate().RawSubjectPublicKeyInfo)
-	return f, strings.TrimPrefix(server.URL, "https://") + " " + base64.StdEncoding.EncodeToString(sum[:]) + " " + testKey
+	address, pin := strings.TrimPrefix(server.URL, "https://"), base64.StdEncoding.EncodeToString(sum[:])
+	return f, address + " " + pin + " " + proofOf(testKey, address, pin) + " " + testKey
+}
+
+// proofOf is what the hub proves address and pin with, with key.
+func proofOf(key, address, pin string) string {
+	k, _ := hex.DecodeString(key)
+	mac := hmac.New(sha256.New, k)
+	mac.Write([]byte("den-watcher away " + address + " " + pin))
+	return hex.EncodeToString(mac.Sum(nil))
 }
 
 // openSender opens a Sender over a buffer of minutes, at the time now
@@ -125,24 +134,50 @@ func addMinutes(t *testing.T, buffer *history.Buffer, from time.Time, n int) {
 
 func TestParseTakesOnlyAWholeAwayHeader(t *testing.T) {
 	pin := base64.StdEncoding.EncodeToString(make([]byte, 32))
-	if got, withKey, ok := parse("home.example.org:9444 " + pin + " " + testKey); !ok || !withKey || got.address != "home.example.org:9444" || got.pin != pin || got.key != testKey {
-		t.Errorf("parse() = %+v, %v, %v; want the address, pin and key", got, withKey, ok)
+	proof := proofOf(testKey, "home.example.org:9444", pin)
+	if got, gotProof, withKey, ok := parse("home.example.org:9444 " + pin + " " + proof + " " + testKey); !ok || !withKey || gotProof != proof || got.address != "home.example.org:9444" || got.pin != pin || got.key != testKey {
+		t.Errorf("parse() = %+v, %q, %v, %v; want the address, pin, proof and key", got, gotProof, withKey, ok)
 	}
-	if got, withKey, ok := parse("home.example.org:9444 " + pin); !ok || withKey || got.key != "" {
-		t.Errorf("parse() without the key = %+v, %v, %v; want the address and pin", got, withKey, ok)
+	if got, gotProof, withKey, ok := parse("home.example.org:9444 " + pin + " " + proof); !ok || withKey || gotProof != proof || got.key != "" {
+		t.Errorf("parse() without the key = %+v, %q, %v, %v; want the address, pin and proof", got, gotProof, withKey, ok)
 	}
 	for _, away := range []string{
 		"",
-		"home.example.org:9444",
-		"home.example.org " + pin + " " + testKey,
-		"home.example.org:0 " + pin + " " + testKey,
-		"home.example.org:9444 short= " + testKey,
-		"home.example.org:9444 " + pin + " " + testKey[:62],
-		"home.example.org:9444 " + pin + " " + testKey + " more",
+		"home.example.org:9444 " + pin,
+		"home.example.org " + pin + " " + proof + " " + testKey,
+		"home.example.org:0 " + pin + " " + proof + " " + testKey,
+		"home.example.org:9444 short= " + proof + " " + testKey,
+		"home.example.org:9444 " + pin + " " + proof[:62],
+		"home.example.org:9444 " + pin + " " + proof + " " + testKey[:62],
+		"home.example.org:9444 " + pin + " " + proof + " " + testKey + " more",
 	} {
-		if _, _, ok := parse(away); ok {
+		if _, _, _, ok := parse(away); ok {
 			t.Errorf("parse(%q) = ok, want refused", away)
 		}
+	}
+}
+
+func TestOnlyTheHubsProofChangesWhereToSend(t *testing.T) {
+	now := time.Unix(1_800_000_000, 0)
+	s, _ := openSender(t, &now)
+	_, told := startHub(t)
+	s.Linked(testHubID, told)
+	want := s.target
+	pin := base64.StdEncoding.EncodeToString(make([]byte, 32))
+	otherKey := strings.Repeat("ab", 32)
+	for name, away := range map[string]string{
+		"no proof":        "evil.example:443 " + pin + " " + strings.Repeat("0", 64),
+		"another's proof": "evil.example:443 " + pin + " " + proofOf(otherKey, "evil.example:443", pin),
+		"another key":     "evil.example:443 " + pin + " " + proofOf(otherKey, "evil.example:443", pin) + " " + otherKey,
+	} {
+		if got := s.Linked(testHubID, away); got != "" || s.target != want || s.keys[testHubID] != testKey {
+			t.Errorf("Linked() with %s = %q, %+v, key %q; want nothing changed", name, got, s.target, s.keys[testHubID])
+		}
+	}
+	// The hub's own proof of a new address is taken.
+	moved := "home.example.org:9444 " + pin + " " + proofOf(testKey, "home.example.org:9444", pin)
+	if s.Linked(testHubID, moved); s.target.address != "home.example.org:9444" || s.target.key != testKey {
+		t.Errorf("target after the hub's proof = %+v, want the new address with the key", s.target)
 	}
 }
 
@@ -150,7 +185,7 @@ func TestTheKeyIsKeptOnceTheHubLeavesItOut(t *testing.T) {
 	now := time.Unix(1_800_000_000, 0)
 	s, _ := openSender(t, &now)
 	_, told := startHub(t)
-	withoutKey := strings.Join(strings.Fields(told)[:2], " ")
+	withoutKey := strings.Join(strings.Fields(told)[:3], " ")
 
 	if kept := s.Linked(testHubID, withoutKey); kept != "none" || s.target.key != "" {
 		t.Errorf("Linked() without ever a key = %q, key %q; want none, so the hub gives it", kept, s.target.key)

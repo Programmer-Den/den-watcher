@@ -66,14 +66,14 @@ func TestADeviceIsToldTheAwayPortWithItsKey(t *testing.T) {
 
 	h.SetAway(Away{Address: "home.example.org:9444", Pin: "pin="})
 	// First without the key, until the device answers that it takes one.
-	if _, err := askMinutes(ctx, remote); err != nil || told() != "home.example.org:9444 pin=" {
+	if _, err := askMinutes(ctx, remote); err != nil || told() != toldOf(h, false) {
 		t.Fatalf("asking for the minutes = %v, told %q; want the away port without the key", err, told())
 	}
 	if _, err := askMinutes(ctx, remote); err != nil {
 		t.Fatalf("asking for the minutes: %v", err)
 	}
 	key := hex.EncodeToString(deviceKey(h.phoneSecret, "7KQMX2RP"))
-	if want := "home.example.org:9444 pin= " + key; told() != want {
+	if want := toldOf(h, true); told() != want || !strings.HasSuffix(want, key) {
 		t.Errorf("told %q, want %q", told(), want)
 	}
 	if key == hex.EncodeToString(phoneKey(h.phoneSecret, "7KQMX2RP")) {
@@ -244,7 +244,7 @@ func TestTheKeyIsSentUntilTheDeviceProvesItKeepsIt(t *testing.T) {
 		defer mu.Unlock()
 		return told[len(told)-1]
 	}
-	withKey := "home.example.org:9444 pin= " + hex.EncodeToString(key)
+	withKey := toldOf(h, true)
 
 	// A wrong proof, as from whatever answers at the address, keeps it sent.
 	for range 2 {
@@ -264,7 +264,7 @@ func TestTheKeyIsSentUntilTheDeviceProvesItKeepsIt(t *testing.T) {
 			t.Fatalf("asking for the minutes: %v", err)
 		}
 	}
-	if want := "home.example.org:9444 pin="; last() != want {
+	if want := toldOf(h, false); last() != want {
 		t.Errorf("told %q once the device proved it keeps the key, want %q without it", last(), want)
 	}
 	// After a restart too.
@@ -273,7 +273,7 @@ func TestTheKeyIsSentUntilTheDeviceProvesItKeepsIt(t *testing.T) {
 		t.Errorf("awayHeader() without an away port = %q", got)
 	}
 	again.SetAway(Away{Address: "home.example.org:9444", Pin: "pin="})
-	if got := again.awayHeader("7KQMX2RP", true); got != "home.example.org:9444 pin=" {
+	if got := again.awayHeader("7KQMX2RP", true); got != toldOf(again, false) {
 		t.Errorf("awayHeader() after a restart = %q, want it without the key", got)
 	}
 
@@ -332,7 +332,7 @@ func TestADeviceThatDoesNotAnswerForTheKeyIsNotGivenIt(t *testing.T) {
 	mu.Lock()
 	defer mu.Unlock()
 	for _, got := range told {
-		if got != "" && got != "home.example.org:9444 pin=" {
+		if got != "" && got != toldOf(h, false) {
 			t.Errorf("told %q, want never the key", got)
 		}
 	}
@@ -349,7 +349,7 @@ func TestADeviceThatLostItsKeyIsNotGivenItAgainOnItsWord(t *testing.T) {
 	h.awayKept("7KQMX2RP", hex.EncodeToString(keptProof(key)))
 	// Whatever answers at the device's address says it has none.
 	h.awayKept("7KQMX2RP", "none")
-	if got := h.awayHeader("7KQMX2RP", true); got != "home.example.org:9444 pin=" {
+	if got := h.awayHeader("7KQMX2RP", true); got != toldOf(h, false) {
 		t.Errorf("awayHeader() after a device said it has no key = %q, want still without it", got)
 	}
 	if _, warned := h.keysLost.Load(keyHash(key)); !warned {
@@ -365,4 +365,15 @@ func TestAProofForARemovedDeviceIsNotNoted(t *testing.T) {
 	if kept, err := h.keyKept(key); err != nil || kept {
 		t.Errorf("keyKept() after a proof of no device = %v, %v; want false", kept, err)
 	}
+}
+
+// toldOf is the AwayHeader h tells the device with the code 7KQMX2RP at
+// home.example.org:9444 with the pin "pin=", with its key or without.
+func toldOf(h *Hub, withKey bool) string {
+	key := deviceKey(h.phoneSecret, "7KQMX2RP")
+	told := "home.example.org:9444 pin= " + awayProof(key, Away{Address: "home.example.org:9444", Pin: "pin="})
+	if withKey {
+		told += " " + hex.EncodeToString(key)
+	}
+	return told
 }
