@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptrace"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -91,6 +92,15 @@ type Agent struct {
 	// internetTargets returns what is sent as InternetTargetsHeader; nil, or
 	// an empty answer, sends none.
 	internetTargets func() string
+	// away returns what is sent as AwayHeader for the device's pairing code
+	// with the requests for its minutes; nil, or an empty answer, sends none.
+	away func(code string, ready bool) string
+	// awayKept takes the AwayKeptHeader of an answer for the minutes, with
+	// the pairing code sent; nil takes none.
+	awayKept func(code, proof string)
+	// awayReady is set while the device answered the last request for its
+	// minutes with AwayKeptHeader, so it takes its key (see Hub.awayHeader).
+	awayReady atomic.Bool
 	// code is the device's pairing code, sent as pairing.CodeHeader; empty
 	// sends none. Guarded by mu, as the page can change it.
 	code string
@@ -255,6 +265,16 @@ func (a *Agent) get(ctx context.Context, url string, limit int64, answer any) (t
 	}
 	if code := a.pairingCode(); code != "" {
 		pairing.SetHeader(request.Header, pairing.CodeHeader, code)
+		// Only when fetching the minutes, which the hub does only while the
+		// device answers, once a minute. The key goes along only until the
+		// device proved it keeps it (see Hub.awayHeader), so once that
+		// happened, whatever takes the device's address after it left does
+		// not get it; before, it could, as it could the pairing code.
+		if a.away != nil && url != a.url {
+			if away := a.away(code, a.awayReady.Load()); away != "" {
+				request.Header.Set(AwayHeader, away)
+			}
+		}
 	}
 	if a.ownGeneration != nil {
 		// A connection kept open is checked against the hub's own addresses
@@ -280,6 +300,11 @@ func (a *Agent) get(ctx context.Context, url string, limit int64, answer any) (t
 	}
 	start := time.Now()
 	response, err := a.client.Do(request)
+	if a.awayKept != nil && url != a.url {
+		// Ready again only with the next answer that tells it, so the key
+		// does not go to whatever answers at the address after a failure.
+		a.awayReady.Store(false)
+	}
 	if err != nil {
 		return 0, fmt.Errorf("ask %s: %w", url, err)
 	}
@@ -297,6 +322,12 @@ func (a *Agent) get(ctx context.Context, url string, limit int64, answer any) (t
 	}
 	if response.StatusCode != http.StatusOK {
 		return 0, &statusError{URL: url, Status: response.Status, Code: response.StatusCode}
+	}
+	if a.awayKept != nil && url != a.url {
+		if proof := response.Header.Get(AwayKeptHeader); proof != "" {
+			a.awayReady.Store(true)
+			a.awayKept(pairing.Header(request.Header, pairing.CodeHeader), proof)
+		}
 	}
 	body := &io.LimitedReader{R: response.Body, N: limit}
 	if err := json.NewDecoder(body).Decode(answer); err != nil {

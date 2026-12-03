@@ -218,6 +218,20 @@ func (b *Buffer) Since(ctx context.Context, hub string, after time.Time, minutes
 	return list, more, tx.Commit()
 }
 
+// Fetched returns the time up to which the hub with the id has the minutes,
+// as it told when it last asked (see Since); zero for a hub that never did.
+func (b *Buffer) Fetched(ctx context.Context, hub string) (time.Time, error) {
+	var fetched int64
+	err := b.db.QueryRowContext(ctx, `SELECT fetched FROM buffer_hubs WHERE hub = ?`, hub).Scan(&fetched)
+	if errors.Is(err, sql.ErrNoRows) {
+		return time.Time{}, nil
+	}
+	if err != nil {
+		return time.Time{}, err
+	}
+	return time.Unix(fetched, 0), nil
+}
+
 // Since returns the device's stored minutes after the given time, at most
 // minutes of them and values values in all (one minute at least), and
 // whether more follow. They are its history, so unlike a Buffer's they stay

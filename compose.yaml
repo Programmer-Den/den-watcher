@@ -45,8 +45,9 @@ services:
       # STATUS_PORT; without it, this is a random port on the host's
       # loopback, where nothing listens and nothing can conflict.
       - "${STATUS_PORT:+0.0.0.0:}${STATUS_PORT:-127.0.0.1:}:9443"
-      # The away port, which phones send their usage to from outside the
-      # local network, published only with AWAY_PORT, as the status page.
+      # The away port, which phones and laptops send their usage to from
+      # outside the local network, published only with AWAY_PORT, as the
+      # status page.
       - "${AWAY_PORT:+0.0.0.0:}${AWAY_PORT:-127.0.0.1:}:9444"
     environment:
       # The port the page is reachable on from the network, which a hub tells
@@ -101,8 +102,8 @@ services:
       # see .env.example.
       STATUS_ADDR: ${STATUS_PORT:+:9443}
       STATUS_PUBLIC_PORT: ${STATUS_PORT:-}
-      # The away port for the phones away from home, on with AWAY_PORT; see
-      # .env.example.
+      # The away port for phones and laptops away from home, on with
+      # AWAY_PORT; see .env.example.
       AWAY_ADDR: ${AWAY_PORT:+:9444}
       AWAY_PUBLIC_HOST: ${AWAY_PUBLIC_HOST:-}
       AWAY_PUBLIC_PORT: ${AWAY_PUBLIC_PORT:-${AWAY_PORT:-}}

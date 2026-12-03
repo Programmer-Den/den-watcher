@@ -1,6 +1,7 @@
 package server
 
 import (
+	"crypto/subtle"
 	"net"
 	"net/http"
 	"net/netip"
@@ -30,6 +31,10 @@ type hubLink struct {
 	// internet takes the targets of the internet check the linked hub tells;
 	// nil takes none.
 	internet InternetFollower
+	// away takes where the linked hub's away port is, from a request with
+	// this device's pairing code, which code returns; nil takes none.
+	away AwayFollower
+	code func() string
 
 	mu    sync.Mutex
 	url   string
@@ -42,12 +47,39 @@ type hubLink struct {
 func (l *hubLink) remember(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if url, ok := hubURL(r); ok {
-			if id := hubAsking(r); id != "" && l.note(id, url) && l.internet != nil {
-				// Only the hub that collects follows, so another one asking
-				// cannot change what this device connects to.
-				if targets := pairing.Header(r.Header, hub.InternetTargetsHeader); targets != "" {
+			// Only the hub that collects is followed, so another one asking
+			// cannot change what this device connects to.
+			if id := hubAsking(r); id != "" && l.note(id, url) {
+				if targets := pairing.Header(r.Header, hub.InternetTargetsHeader); targets != "" && l.internet != nil {
 					l.internet.FollowHub(targets)
 				}
+			}
+		}
+		next(w, r)
+	}
+}
+
+// followAway gives the away port the linked hub tells with a request for the
+// minutes (see hub.AwayHeader) to away, and answers with whether the device
+// keeps its key (hub.AwayKeptHeader). Only with the pairing code, not just a
+// hub id that was paired, which is easier to come by: the device would send
+// its usage, code and key wherever the header names.
+func (l *hubLink) followAway(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if l.away != nil && l.code != nil && ownCode(r, l.code()) {
+			id := hubAsking(r)
+			l.mu.Lock()
+			linked := id != "" && id == l.id
+			l.mu.Unlock()
+			switch {
+			case linked:
+				if kept := l.away.Linked(id, r.Header.Get(hub.AwayHeader)); kept != "" {
+					w.Header().Set(hub.AwayKeptHeader, kept)
+				}
+			case id != "":
+				// A hub that lost the link to another while it was off still
+				// fetches at home, so the device does not send to it from away.
+				l.away.Asked(id, r.Header.Get(hub.AwayHeader))
 			}
 		}
 		next(w, r)
@@ -74,6 +106,24 @@ func (l *hubLink) note(id, url string) bool {
 // that collects from this machine tells; see metrics.InternetCheck.
 type InternetFollower interface {
 	FollowHub(targets string)
+}
+
+// AwayFollower sends this machine's usage to the away port of the hub that
+// collects from it while that hub cannot reach it; see awaysend.Sender.
+type AwayFollower interface {
+	// Linked takes the id of the hub that asked and its hub.AwayHeader,
+	// empty when it has no away port, and returns the hub.AwayKeptHeader to
+	// answer with, or empty.
+	Linked(hubID, away string) string
+	// Asked notes that a hub that does not hold the link asked with its
+	// hub.AwayHeader; it changes nothing but when the hub last asked.
+	Asked(hubID, away string)
+}
+
+// ownCode reports whether a request carries the pairing code code.
+func ownCode(r *http.Request, code string) bool {
+	given := pairing.Normalize(pairing.Header(r.Header, pairing.CodeHeader))
+	return code != "" && subtle.ConstantTimeCompare([]byte(given), []byte(pairing.Normalize(code))) == 1
 }
 
 // hubURL builds the hub's page address from a request, if it is from a hub.

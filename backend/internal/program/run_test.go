@@ -167,7 +167,7 @@ func TestWithBufferKeepsTheMinutesInTheDatabase(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	path := filepath.Join(t.TempDir(), "den-watcher.db")
 
-	minutes, paired, wait := withBuffer(ctx, metrics.NewSampler(collector), path, time.Hour, 1, false)
+	minutes, paired, away, wait := withBuffer(ctx, metrics.NewSampler(collector), path, time.Hour, 1, false)
 	cancel()
 	wait()
 
@@ -177,16 +177,19 @@ func TestWithBufferKeepsTheMinutesInTheDatabase(t *testing.T) {
 	if paired == nil {
 		t.Error("withBuffer() gave no pairing code, want one kept in the database")
 	}
+	if away == nil {
+		t.Error("withBuffer() gave nothing that sends to the hub's away port, want it")
+	}
 }
 
 func TestWithBufferRunsWithoutADatabaseItCannotOpen(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "missing", "den-watcher.db")
 
-	minutes, paired, wait := withBuffer(context.Background(), nil, path, time.Hour, 1, false)
+	minutes, paired, away, wait := withBuffer(context.Background(), nil, path, time.Hour, 1, false)
 	wait()
 
-	if minutes != nil || paired != nil {
-		t.Errorf("withBuffer() with a database it cannot open = %v, %v; want no minutes and no pairing instead of failing", minutes, paired)
+	if minutes != nil || paired != nil || away != nil {
+		t.Errorf("withBuffer() with a database it cannot open = %v, %v, %v; want no minutes, no pairing and no sending instead of failing", minutes, paired, away)
 	}
 }
 
@@ -216,7 +219,7 @@ func TestPrintPairingCodeAsksTheRunningDevice(t *testing.T) {
 }
 
 func TestCheckHealthAsksTheRunningDevice(t *testing.T) {
-	device := httptest.NewServer(server.NewDataOnly(nil, nil, nil, nil, nil))
+	device := httptest.NewServer(server.NewDataOnly(nil, nil, nil, nil, nil, nil))
 	defer device.Close()
 	t.Setenv("LISTEN_ADDR", device.Listener.Addr().String())
 

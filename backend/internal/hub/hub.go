@@ -57,8 +57,21 @@ type Hub struct {
 	internetTargets atomic.Pointer[string]
 	// phoneSecret is what each phone's key is made from; see phoneKey.
 	phoneSecret []byte
-	// away is where the phones reach the hub from outside; see SetAway.
+	// away is where the phones and devices reach the hub from outside; see
+	// SetAway.
 	away atomic.Pointer[Away]
+	// keysKept has the hashes of the devices' keys they proved they keep
+	// (see awayKept), as read from hub_phone_keys_given.
+	keysKept sync.Map
+	// keysForgotten counts the times a kept note was deleted, so a read of
+	// it that raced with that is not cached.
+	keysForgotten atomic.Uint64
+	// keysLost has the hashes of the keys of devices that said they lost
+	// them, so that is logged once.
+	keysLost sync.Map
+	// keyKeptFailing is set while reading whether a key is kept fails, so
+	// that is logged once.
+	keyKeptFailing atomic.Bool
 	// suggester works out which device the page offers to add.
 	suggester suggester
 	// ctx ends every recorder when the program stops.
@@ -533,6 +546,17 @@ func (h *Hub) start(device Device, fixed bool, own []netip.Addr) {
 		name:     device.Name,
 		phone:    pushed,
 	}
+	if !device.ReadByHub() {
+		// Only a PC or laptop sends from away: a server that does not
+		// answer is down, which its pushed minutes would contradict.
+		agent.away = func(code string, ready bool) string {
+			if remote.Kind() != KindPC {
+				return ""
+			}
+			return h.awayHeader(code, ready)
+		}
+		agent.awayKept = h.awayKept
+	}
 	recorder := &history.Recorder{Store: h.store, Recent: recent, Device: device.ID, Collector: watched, MaxEntries: h.historyEntries, WiFi: h.store}
 	// A router or check keeps no minutes to fetch; the hub stores the
 	// average of its own readings.
@@ -540,8 +564,8 @@ func (h *Hub) start(device Device, fixed bool, own []netip.Addr) {
 	case device.Phone:
 		recorder.Fetch = phoneFetch
 	case !device.ReadByHub():
-		fetcher := &fetcher{agent: agent, store: h.store, device: device.ID, maxEntries: h.historyEntries, retention: h.retention}
-		recorder.Fetch = fetcher.fetch
+		remote.pushed = &devicePush{minutes: &fetcher{agent: agent, store: h.store, device: device.ID, maxEntries: h.historyEntries, retention: h.retention}}
+		recorder.Fetch = remote.pushed.fetch
 	}
 	h.recording.Go(func() {
 		defer close(remote.recorded)

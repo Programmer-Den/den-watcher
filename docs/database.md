@@ -1,6 +1,6 @@
 # Database and history
 
-Every device with a website keeps its history in one SQLite file. A hub keeps the history of every device it collects from in its own file. A data-only device keeps no history, only the minutes the hub has not fetched yet, in a `buffer` table in the same kind of file, with how far each hub has fetched them in `buffer_hubs` and how its extras are described in `buffer_extra_info`, and no other table (see [While the hub is away](architecture.md#while-the-hub-is-away)).
+Every device with a website keeps its history in one SQLite file. A hub keeps the history of every device it collects from in its own file. A data-only device keeps no history, only the minutes the hub has not fetched yet, in a `buffer` table in the same kind of file, with how far each hub has fetched them in `buffer_hubs`, how its extras are described in `buffer_extra_info` and where its hub's away port is in `away_send` and `away_keys`, and no other table (see [While the hub is away](architecture.md#while-the-hub-is-away)).
 
 - [Where the file is](#where-the-file-is)
 - [Tables](#tables)
@@ -41,13 +41,15 @@ Every device with a website keeps its history in one SQLite file. A hub keeps th
 | `buffer` | data-only devices: one row per minute and metric of the device's own usage, `time`, `metric`, `value` | until every hub has fetched it, at most `BUFFER_HOURS` |
 | `buffer_hubs` | data-only devices: per hub, by the id it sends (so a hub whose address changes, as with IPv6 privacy addresses, keeps one row), `fetched`, the newest minute it has, `sent`, the newest handed to it, and `asked`, when it last asked (Unix seconds) | while it is one of the 16 hubs that asked most recently |
 | `buffer_extra_info` | data-only devices: how each of its own [extras](data.md#extras) is described, as `extra_info` without `device` | for `BUFFER_HOURS` after it was last written |
+| `away_send` | data-only devices: one row with the [away port](architecture.md#pcs-and-laptops-away-from-home) of the hub that collects from it: the hub's id, `address`, `pin` and the device's `key` | until that hub told no away port for 5 minutes, or another hub that gave its own key replaces it |
+| `away_keys` | data-only devices: per hub, by its id, the `key` it gave for its away port and when (`given`) | while it is one of the 16 hubs that gave one most recently |
 | `pairing_code` | this device's [pairing code](architecture.md#pairing), which a hub must be given to collect its usage; made at random once, one row | for good |
 | `pairing_hubs` | per hub that gave the pairing code, by the id it sends, or that already collected when the device was updated to pairing: `hub`, `paired` (Unix seconds) | for good |
 | `hub_pairing_codes` | per other device that was given one on the hub: `device`, `code`, the pairing code the hub sends it, or the one a phone sends the hub | as long as the device is collected from, or kept with its history |
 | `hub_watched` | per other device, since when the hub collects from it | as long as the device is collected from, or kept with its history |
 | `hub_outages` | per other device, every time it did not answer: `started`, `ended` (Unix milliseconds) | as long as the device is collected from, or kept with its history |
 | `hub_phone_secret` | the secret the hub makes each phone's key from (see [Phones](architecture.md#phones)); made at random once | for good |
-| `hub_phone_keys_given` | `key_hash`, a SHA-256 of each phone key the hub gave, as it gives each only once; deleted when the phone is allowed to change its hub | for good |
+| `hub_phone_keys_given` | `key_hash`, a SHA-256 of each phone key the hub gave, as it gives each only once, and of each PC's away key the PC proved it keeps ([PCs and laptops away from home](architecture.md#pcs-and-laptops-away-from-home)); deleted when the phone is allowed to change its hub, when the device is removed, and for a PC when its pairing code is given again on the page | for good |
 | `hub_id` | the hub's own id, which it sends to every device, so a device that keeps its minutes for the hub tells it apart from other hubs; made at random once | for good |
 | `hub_mesh_nodes` | per node of a router's mesh (an ASUS AiMesh) that the hub shows as a device: `router` (the main router's device id), `node` (the node's hardware address), `device`, `name` and `address`, so the node keeps its device and name across restarts | as long as the main router is in `HUB_ROUTERS` and lists the node, or until the node was missing from its list for an hour |
 | `hub_device_kinds` | per other device that is a PC or laptop or a phone: `device`, `kind` (`pc` or `phone`); a device without a row is a server or IoT device | as long as the device is collected from, or kept with its history |

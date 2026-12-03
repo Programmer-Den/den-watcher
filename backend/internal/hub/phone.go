@@ -651,16 +651,17 @@ func (p *phone) released(now time.Time) time.Time {
 	return p.releasedUntil
 }
 
-// receive stores the minutes a phone pushed, as fetch stores the ones it
-// fetches, with the phone's clock measured from answer.Now, sent at now on
-// the hub's clock. It returns the phone's time of the newest minute stored.
+// receive stores the minutes a phone, or a device away from home, pushed, as
+// fetch stores the ones it fetches, with its clock measured from answer.Now,
+// sent at now on the hub's clock. It returns its time of the newest minute
+// the hub has.
 func (f *fetcher) receive(ctx context.Context, answer MinutesAnswer, now time.Time) (int64, error) {
 	measured := now.Sub(time.Unix(answer.Now, 0)).Round(time.Second)
 	if moved := measured - time.Duration(f.offset)*time.Second; moved > maxClockJitter || moved < -maxClockJitter {
 		f.offset = int64(measured / time.Second)
 	}
 	if f.after > answer.Now {
-		slog.Info("the clock of the phone went back; taking its minutes again from shortly before the newest one the hub has, at the phone's new time", "device", f.device)
+		slog.Info("the clock of the device went back; taking its minutes again from shortly before the newest one the hub has, at the device's new time", "device", f.device)
 		f.after = 0
 	}
 	if f.after == 0 {
@@ -672,7 +673,7 @@ func (f *fetcher) receive(ctx context.Context, answer MinutesAnswer, now time.Ti
 			newest = time.Unix(0, 0)
 		}
 		// As in fetch: a few minutes before the hub's newest, and not later
-		// than the phone's time.
+		// than the device's time.
 		f.after = max(1, min(newest.Add(-keptWithin).Unix()-f.offset, answer.Now-int64(maxClockJitter/time.Second)))
 	}
 	if f.retention > 0 {

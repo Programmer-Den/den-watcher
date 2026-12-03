@@ -467,3 +467,26 @@ func TestBufferListsTheHubsThatFetched(t *testing.T) {
 		t.Fatalf("Hubs() = %v, %v; want only the hub that fetched", hubs, err)
 	}
 }
+
+func TestBufferTellsUpToWhenAHubHasTheMinutes(t *testing.T) {
+	ctx := context.Background()
+	buffer := openTestBuffer(t, time.Hour)
+	start := time.Unix(1_800_000_000, 0)
+	for i := range 3 {
+		if err := buffer.Add(ctx, LocalDevice, start.Add(time.Duration(i)*time.Minute), map[string]float64{MetricCPU: 1}); err != nil {
+			t.Fatalf("Add() error = %v", err)
+		}
+	}
+	if fetched, err := buffer.Fetched(ctx, hub); err != nil || !fetched.IsZero() {
+		t.Errorf("Fetched() of a hub that never asked = %v, %v; want zero", fetched, err)
+	}
+	if _, _, err := buffer.Since(ctx, hub, time.Unix(0, 0), 10, 1000); err != nil {
+		t.Fatalf("Since() error = %v", err)
+	}
+	if _, _, err := buffer.Since(ctx, hub, start.Add(time.Minute), 10, 1000); err != nil {
+		t.Fatalf("Since() error = %v", err)
+	}
+	if fetched, err := buffer.Fetched(ctx, hub); err != nil || !fetched.Equal(start.Add(time.Minute)) {
+		t.Errorf("Fetched() = %v, %v; want the second minute, which the hub asked after", fetched, err)
+	}
+}

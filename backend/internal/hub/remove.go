@@ -5,6 +5,8 @@ import (
 	"log/slog"
 	"slices"
 	"time"
+
+	"github.com/Programmer-Den/den-watcher/backend/internal/pairing"
 )
 
 // Forgetter deletes what is kept outside the hub about a device that is gone
@@ -60,13 +62,22 @@ func (h *Hub) removeRemote(ctx context.Context, remote *Remote, keepHistory bool
 	h.recording.Add(1)
 	// Once the device is deleted from the database, the rest follows even
 	// when the page that asked has gone away, so nothing is left half removed.
-	var phoneCode string
-	if remote.phone != nil {
-		phoneCode = remote.Agent.pairingCode()
+	var key []byte
+	switch code := remote.Agent.pairingCode(); {
+	case code == "":
+	case remote.phone != nil:
+		key = phoneKey(h.phoneSecret, code)
+	case remote.pushed != nil:
+		key = deviceKey(h.phoneSecret, pairing.Normalize(code))
 	}
-	if err := h.unsave(context.WithoutCancel(ctx), id, keepHistory, phoneCode); err != nil {
+	if err := h.unsave(context.WithoutCancel(ctx), id, keepHistory, key); err != nil {
 		h.recording.Done()
 		return err
+	}
+	if key != nil {
+		h.keysForgotten.Add(1)
+		h.keysKept.Delete(keyHash(key))
+		h.keysLost.Delete(keyHash(key))
 	}
 	h.remotes = slices.DeleteFunc(h.remotes, func(r *Remote) bool { return r == remote })
 	remote.stop()
@@ -89,6 +100,9 @@ func (h *Hub) removeRemote(ctx context.Context, remote *Remote, keepHistory bool
 			remote.phone.gone = true
 			remote.phone.pushing.Unlock()
 		}
+		if remote.pushed != nil {
+			remote.pushed.remove()
+		}
 		slog.Info("stopped collecting from another device", "name", remote.ShownName(), "historyKept", keepHistory)
 		if !keepHistory {
 			h.deleteData(remote)
@@ -99,10 +113,10 @@ func (h *Hub) removeRemote(ctx context.Context, remote *Remote, keepHistory bool
 
 // unsave deletes a removed device from the database. With keepHistory, it is
 // noted in hub_kept, so its availability and kind outlast a restart. For a
-// phone, with its pairing code phoneCode, the note that its key was given
-// goes too, so the phone gets its key when it is added again: the code stays
-// the same on the phone, and so does its key.
-func (h *Hub) unsave(ctx context.Context, id string, keepHistory bool, phoneCode string) error {
+// phone or PC with its key (nil for none), the note that its key was given
+// goes too, so it gets its key when it is added again: the code stays the
+// same on the device, and so does its key.
+func (h *Hub) unsave(ctx context.Context, id string, keepHistory bool, key []byte) error {
 	tx, err := h.store.DB().BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -111,8 +125,8 @@ func (h *Hub) unsave(ctx context.Context, id string, keepHistory bool, phoneCode
 	if _, err := tx.ExecContext(ctx, `DELETE FROM hub_devices WHERE id = ?`, id); err != nil {
 		return err
 	}
-	if phoneCode != "" {
-		if _, err := tx.ExecContext(ctx, `DELETE FROM hub_phone_keys_given WHERE key_hash = ?`, keyHash(phoneKey(h.phoneSecret, phoneCode))); err != nil {
+	if key != nil {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM hub_phone_keys_given WHERE key_hash = ?`, keyHash(key)); err != nil {
 			return err
 		}
 	}

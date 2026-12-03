@@ -3,11 +3,13 @@ package server
 import (
 	"context"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"testing/iotest"
+	"time"
 
 	"github.com/Programmer-Den/den-watcher/backend/internal/hub"
 	"github.com/Programmer-Den/den-watcher/backend/internal/pairing"
@@ -86,8 +88,12 @@ func TestAPhonePushesWithItsCode(t *testing.T) {
 	}
 }
 
-// awayHub takes a push from away with the code 7KQMX2RP and the key "k1".
-type awayHub struct{ fakeHub }
+// awayHub takes a push from away with the code 7KQMX2RP and the key "k1",
+// and one from a device with the code AAAABBBB and the key "d1".
+type awayHub struct {
+	fakeHub
+	devicePushes []hub.MinutesAnswer
+}
 
 func (a *awayHub) AwayKey(code, key string) bool {
 	return pairing.Normalize(code) == a.phoneCode && key == "k1"
@@ -100,11 +106,81 @@ func (a *awayHub) ReceiveAway(ctx context.Context, code, key string, push hub.Pu
 	return a.Receive(ctx, code, push)
 }
 
+func (a *awayHub) DeviceKey(code, key string) bool {
+	return pairing.Normalize(code) == "AAAABBBB" && key == "d1"
+}
+
+func (a *awayHub) ReceiveDevice(_ context.Context, code, key string, push hub.MinutesAnswer, _ time.Time) (hub.DevicePushAnswer, error) {
+	if !a.DeviceKey(code, key) {
+		return hub.DevicePushAnswer{}, hub.ErrUnknownDevice
+	}
+	if a.err != nil {
+		return hub.DevicePushAnswer{}, a.err
+	}
+	a.devicePushes = append(a.devicePushes, push)
+	return hub.DevicePushAnswer{After: push.Now}, nil
+}
+
+func TestTheAwayPortTakesOnlyDevicePushesWithTheKey(t *testing.T) {
+	delay := wrongCodeDelay
+	wrongCodeDelay = 0
+	t.Cleanup(func() { wrongCodeDelay = delay })
+	devices := &awayHub{fakeHub: fakeHub{phoneCode: "7KQMX2RP"}}
+	handler := NewAway(devices)
+	send := func(code, key string, body io.Reader) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, hub.DeviceMinutesPath, body)
+		req.RemoteAddr = "203.0.113.5:4000"
+		req.Host = "home.example.org:9444"
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set(pairing.CodeHeader, code)
+		if key != "" {
+			req.Header.Set(hub.DeviceKeyHeader, key)
+		}
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		return rec
+	}
+	minutes := func() io.Reader {
+		return strings.NewReader(`{"now":1800000000,"minutes":[{"time":1799999940,"values":{"memory":40}}],"more":false}`)
+	}
+
+	if rec := send("aaaa-bbbb", "d1", minutes()); rec.Code != http.StatusOK || strings.TrimSpace(rec.Body.String()) != `{"after":1800000000}` {
+		t.Errorf("push with the key = %d %s, want 200 with the newest minute the hub has", rec.Code, rec.Body)
+	}
+	if len(devices.devicePushes) != 1 || len(devices.devicePushes[0].Minutes) != 1 {
+		t.Errorf("device pushes = %+v, want the one with its minute", devices.devicePushes)
+	}
+	for name, rec := range map[string]*httptest.ResponseRecorder{
+		"no key":          send("AAAA-BBBB", "", minutes()),
+		"wrong key":       send("AAAA-BBBB", "d2", minutes()),
+		"a phone's key":   send("7KQM-X2RP", "k1", minutes()),
+		"another's code":  send("7KQM-X2RP", "d1", minutes()),
+		"unread when bad": send("AAAA-BBBB", "d2", iotest.ErrReader(errors.New("the body was read"))),
+	} {
+		if rec.Code != http.StatusForbidden || rec.Header().Get(pairing.ProblemHeader) != "wrong" {
+			t.Errorf("push with %s = %d %s, want 403", name, rec.Code, rec.Body)
+		}
+	}
+	if rec := send("AAAA-BBBB", "d1", strings.NewReader(`{"now":1800000000,"minutes":[],"pad":"`+strings.Repeat("x", hub.MaxPushBytes)+`"}`)); rec.Code != http.StatusRequestEntityTooLarge {
+		t.Errorf("push larger than the hub reads = %d, want 413", rec.Code)
+	}
+	if rec := send("AAAA-BBBB", "d1", strings.NewReader(`{"now":`)); rec.Code != http.StatusBadRequest {
+		t.Errorf("push that is no JSON = %d, want 400", rec.Code)
+	}
+	devices.err = hub.ErrDevicePushTooLarge
+	if rec := send("AAAA-BBBB", "d1", minutes()); rec.Code != http.StatusRequestEntityTooLarge {
+		t.Errorf("push with too many minutes = %d, want 413", rec.Code)
+	}
+	if len(devices.devicePushes) != 1 {
+		t.Errorf("%d device pushes taken, want 1", len(devices.devicePushes))
+	}
+}
+
 func TestTheAwayPortTakesOnlyPushesWithTheKey(t *testing.T) {
 	delay := wrongCodeDelay
 	wrongCodeDelay = 0
 	t.Cleanup(func() { wrongCodeDelay = delay })
-	devices := &awayHub{fakeHub{phoneCode: "7KQMX2RP"}}
+	devices := &awayHub{fakeHub: fakeHub{phoneCode: "7KQMX2RP"}}
 	handler := NewAway(devices)
 	send := func(method, path, key string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(method, path, strings.NewReader(`{"now":1800000000,"minutes":[]}`))

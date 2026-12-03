@@ -337,13 +337,17 @@ func New(site Site) http.Handler {
 // out when paired is nil, which lets every hub collect). Requests from
 // outside the local network, and requests that address the machine by a name
 // it does not know, are refused. internet follows the targets of the
-// internet check the hub tells; nil follows none.
-func NewDataOnly(collector metrics.Source, minutes MinuteSource, paired Pairing, allowedHosts []string, internet InternetFollower) http.Handler {
+// internet check the hub tells, and away its away port, told only with the
+// pairing code, so not without paired; nil follows none.
+func NewDataOnly(collector metrics.Source, minutes MinuteSource, paired Pairing, allowedHosts []string, internet InternetFollower, away AwayFollower) http.Handler {
 	mux := http.NewServeMux()
-	link := &hubLink{internet: internet}
+	link := &hubLink{internet: internet, away: away}
+	if paired != nil {
+		link.code = paired.Code
+	}
 	mux.HandleFunc("GET /api/metrics", pairedOnly(paired, false, link.remember(metricsHandler(Device{ID: hub.LocalID, Metrics: collector}))))
 	if minutes != nil {
-		mux.HandleFunc("GET "+hub.MinutesPath, pairedOnly(paired, false, minutesHandler(minutes)))
+		mux.HandleFunc("GET "+hub.MinutesPath, pairedOnly(paired, false, link.followAway(minutesHandler(minutes))))
 	}
 	mux.HandleFunc("GET /api/hub", link.handler)
 	if paired != nil {
