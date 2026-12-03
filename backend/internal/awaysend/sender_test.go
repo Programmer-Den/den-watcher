@@ -524,3 +524,48 @@ func TestAnotherHubForAWhileKeepsSendingToTheFirst(t *testing.T) {
 		t.Errorf("sent %d pushes, target %+v; want the first hub sent to, as it does not reach the device", len(f.taken()), s.target)
 	}
 }
+
+func TestTheTargetAskingWithoutTheLinkCountsAsAsking(t *testing.T) {
+	ctx := context.Background()
+	now := time.Unix(1_800_000_000, 0)
+	s, buffer := openSender(t, &now)
+	f, told := startHub(t)
+	addMinutes(t, buffer, now.Add(-time.Hour), 10)
+	s.Linked(testHubID, told)
+
+	// Another hub took the link while the first was off; the first fetches
+	// at home again, so nothing is sent from away.
+	pin := base64.StdEncoding.EncodeToString(make([]byte, 32))
+	for range 15 {
+		now = now.Add(time.Minute)
+		s.Asked(testHubID, told)
+		// Neither another hub nor a header without the proof counts.
+		s.Asked("fedcba9876543210fedcba9876543210", told)
+		s.Asked(testHubID, "evil.example:443 "+pin+" "+strings.Repeat("0", 64))
+	}
+	s.tick(ctx)
+	if len(f.taken()) != 0 || !s.asked.Equal(now) {
+		t.Errorf("sent %d pushes, asked %v; want none, asked %v", len(f.taken()), s.asked, now)
+	}
+	before := s.target
+	s.Asked("fedcba9876543210fedcba9876543210", "")
+	if s.target != before {
+		t.Errorf("target %+v after Asked, want unchanged %+v", s.target, before)
+	}
+}
+
+func TestNoAwayPortIsCountedAgainAfterAPause(t *testing.T) {
+	now := time.Unix(1_800_000_000, 0)
+	s, _ := openSender(t, &now)
+	_, told := startHub(t)
+	s.Linked(testHubID, told)
+
+	// The hub told none once, then the device slept for days; told none
+	// once again, as right after another restart, the port is kept.
+	s.Linked(testHubID, "")
+	now = now.Add(72 * time.Hour)
+	s.Linked(testHubID, "")
+	if s.target.address == "" {
+		t.Error("the away port was forgotten as the hub told none once before and once after a pause")
+	}
+}

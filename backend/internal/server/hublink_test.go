@@ -136,7 +136,11 @@ func TestHubLinkOnlyForThisMachine(t *testing.T) {
 	}
 }
 
-type fakeAwayFollower struct{ linked []string }
+type fakeAwayFollower struct{ linked, asked []string }
+
+func (f *fakeAwayFollower) Asked(hubID, away string) {
+	f.asked = append(f.asked, hubID+" "+away)
+}
 
 func (f *fakeAwayFollower) Linked(hubID, away string) string {
 	f.linked = append(f.linked, hubID+" "+away)
@@ -182,6 +186,10 @@ func TestOnlyTheLinkedHubsAwayPortIsFollowedWithTheCode(t *testing.T) {
 	want := []string{testHubID + " home.example.org:9444 pin= key", testHubID + " "}
 	if !slices.Equal(away.linked, want) {
 		t.Errorf("followed %q, want only the linked hub's with the code %q", away.linked, want)
+	}
+	// The other hub with the code only counts as asking.
+	if want := []string{otherHubID + " evil.example:443 pin= key"}; !slices.Equal(away.asked, want) {
+		t.Errorf("noted as asking %q, want %q", away.asked, want)
 	}
 }
 

@@ -115,13 +115,20 @@ func (h *Hub) keyKept(key []byte) (bool, error) {
 // awayKept notes that the device with the pairing code keeps its key, when
 // proof, its AwayKeptHeader, proves it, so the key is not sent again.
 func (h *Hub) awayKept(code, proof string) {
-	key := deviceKey(h.phoneSecret, pairing.Normalize(code))
+	code = pairing.Normalize(code)
+	key := deviceKey(h.phoneSecret, code)
 	if proof == "none" {
 		// The key is given only once, so whatever answers at the device's
 		// address cannot ask for it again; the owner gives it again.
 		if kept, err := h.keyKept(key); err == nil && kept {
 			if _, warned := h.keysLost.LoadOrStore(keyHash(key), true); !warned {
-				slog.Warn("a PC no longer has the key for the away port it was given, as after its database was restored, so it cannot send from away; give its pairing code again in the Devices dialog to hand the key over once more")
+				h.mu.Lock()
+				var name string
+				if r := h.deviceWith(code); r != nil {
+					name = r.ShownName()
+				}
+				h.mu.Unlock()
+				slog.Warn("a PC no longer has the key for the away port it was given, as after its database was restored, so it cannot send from away; give its pairing code again in the Devices dialog to hand the key over once more", "device", name)
 			}
 		}
 		return
@@ -136,7 +143,7 @@ func (h *Hub) awayKept(code, proof string) {
 	// Only for a device still added with the code, so an answer that comes
 	// in after it was removed, or given its code again, does not note it.
 	h.mu.Lock()
-	known := h.deviceWith(pairing.Normalize(code)) != nil
+	known := h.deviceWith(code) != nil
 	h.mu.Unlock()
 	if !known {
 		return

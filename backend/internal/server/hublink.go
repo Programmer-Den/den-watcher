@@ -71,10 +71,15 @@ func (l *hubLink) followAway(next http.HandlerFunc) http.HandlerFunc {
 			l.mu.Lock()
 			linked := id != "" && id == l.id
 			l.mu.Unlock()
-			if linked {
+			switch {
+			case linked:
 				if kept := l.away.Linked(id, r.Header.Get(hub.AwayHeader)); kept != "" {
 					w.Header().Set(hub.AwayKeptHeader, kept)
 				}
+			case id != "":
+				// A hub that lost the link to another while it was off still
+				// fetches at home, so the device does not send to it from away.
+				l.away.Asked(id, r.Header.Get(hub.AwayHeader))
 			}
 		}
 		next(w, r)
@@ -110,6 +115,9 @@ type AwayFollower interface {
 	// empty when it has no away port, and returns the hub.AwayKeptHeader to
 	// answer with, or empty.
 	Linked(hubID, away string) string
+	// Asked notes that a hub that does not hold the link asked with its
+	// hub.AwayHeader; it changes nothing but when the hub last asked.
+	Asked(hubID, away string)
 }
 
 // ownCode reports whether a request carries the pairing code code.

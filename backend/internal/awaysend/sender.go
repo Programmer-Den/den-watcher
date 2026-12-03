@@ -227,7 +227,9 @@ func (s *Sender) Linked(hubID, away string) string {
 	// A hub that just started may ask before it set up its away port: only
 	// once it told none for a while is the away port forgotten.
 	if away == "" && s.target.hub == hubID && s.target.address != "" {
-		if s.missing.IsZero() {
+		// Counted again after a pause, as when the device slept: told none
+		// once before it and once after is not a while.
+		if s.missing.IsZero() || now.Sub(s.asked) > missingFor {
 			s.missing = now
 		}
 		if now.Sub(s.missing) < missingFor {
@@ -250,6 +252,21 @@ func (s *Sender) Linked(hubID, away string) string {
 	mac := hmac.New(sha256.New, held)
 	mac.Write([]byte("den-watcher device key kept"))
 	return hex.EncodeToString(mac.Sum(nil))
+}
+
+// Asked takes what a hub that does not hold the device's hub link told
+// with a request for the minutes, as when another hub took the link over
+// while it was off. It changes nothing but, when it is the target and proves
+// the key, notes that it asked, so the device does not send to it from away
+// while it fetches at home.
+func (s *Sender) Asked(hubID, away string) {
+	t, proof, _, ok := parse(away)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !ok || hubID != s.target.hub || s.target.key == "" || t.address != s.target.address || t.pin != s.target.pin || !proves(s.target.key, proof, t) {
+		return
+	}
+	s.asked, s.refused = s.clock(), false
 }
 
 // loadKeys reads the keys the hubs gave. The caller holds mu, or Open runs.
