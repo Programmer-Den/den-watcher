@@ -677,9 +677,7 @@ func (f *fetcher) receive(ctx context.Context, answer MinutesAnswer, now time.Ti
 		f.after = max(f.after, now.Add(-f.retention).Unix()-f.offset)
 	}
 	minutes, after := f.clean(answer)
-	if err := f.keepScans(ctx, answer, after, now); err != nil {
-		return 0, err
-	}
+	f.keepScans(ctx, answer, after, now)
 	if err := f.describe(ctx, answer.Extras, minutes); err != nil {
 		return 0, err
 	}

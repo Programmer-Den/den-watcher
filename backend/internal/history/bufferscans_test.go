@@ -2,6 +2,7 @@ package history
 
 import (
 	"context"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -33,8 +34,8 @@ func TestBufferKeepsAScanEveryFiveMinutesAmongTheMinutes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	scans, err := buffer.ScansAmong(ctx, start.Add(-time.Second), minutes)
-	if err != nil || len(scans) != 2 || scans[0].Time != start.Unix() || scans[1].Time != start.Add(ScanEvery).Unix() || scans[0].AccessPoints[0].ID != "0123456789ab" {
+	scans, kept, cut, err := buffer.ScansAmong(ctx, start.Add(-time.Second), minutes)
+	if err != nil || cut || len(kept) != len(minutes) || len(scans) != 2 || scans[0].Time != start.Unix() || scans[1].Time != start.Add(ScanEvery).Unix() || scans[0].AccessPoints[0].ID != "0123456789ab" {
 		t.Fatalf("ScansAmong() the first 6 minutes = %+v, %v; want the scans at 0 and 5 minutes", scans, err)
 	}
 	// The next answer has the rest, and none after its last minute.
@@ -43,10 +44,10 @@ func TestBufferKeepsAScanEveryFiveMinutesAmongTheMinutes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if scans, err = buffer.ScansAmong(ctx, last, minutes); err != nil || len(scans) != 1 || scans[0].Time != start.Add(2*ScanEvery).Unix() {
+	if scans, _, _, err = buffer.ScansAmong(ctx, last, minutes); err != nil || len(scans) != 1 || scans[0].Time != start.Add(2*ScanEvery).Unix() {
 		t.Errorf("ScansAmong() the rest = %+v, %v; want the scan at 10 minutes", scans, err)
 	}
-	if scans, err = buffer.ScansAmong(ctx, last, nil); err != nil || scans != nil {
+	if scans, _, _, err = buffer.ScansAmong(ctx, last, nil); err != nil || scans != nil {
 		t.Errorf("ScansAmong() without minutes = %+v, %v; want none", scans, err)
 	}
 	// Once the hub has every minute, the scans are deleted with them.
@@ -71,5 +72,89 @@ func TestBufferForgetsScansOlderThanItsSpan(t *testing.T) {
 	var left int
 	if err := buffer.DB().QueryRowContext(ctx, `SELECT COUNT(*) FROM buffer_scans`).Scan(&left); err != nil || left != 0 {
 		t.Errorf("%d scans left older than the span, %v; want none", left, err)
+	}
+}
+
+func TestTooManyScansEndTheMinutesBeforeTheFirstLeftOut(t *testing.T) {
+	ctx := context.Background()
+	buffer := openTestBuffer(t, 24*time.Hour)
+	start := time.Unix(1_800_000_000, 0)
+	// A scan and a minute every 5 minutes for over two hours.
+	for i := range 40 {
+		at := start.Add(time.Duration(i) * ScanEvery)
+		buffer.AddWiFi(LocalDevice, at, scanOf("0123456789ab"))
+		if err := buffer.Add(ctx, LocalDevice, at.Add(time.Second), map[string]float64{"cpu": 1}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	minutes, _, err := buffer.Since(ctx, hub, start.Add(-time.Second), 100, 1000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	scans, kept, cut, err := buffer.ScansAmong(ctx, start.Add(-time.Second), minutes)
+	if err != nil || !cut || len(scans) != ScansPerAnswer || len(kept) != ScansPerAnswer || kept[len(kept)-1].Time < scans[len(scans)-1].Time {
+		t.Fatalf("ScansAmong() = %d scans, %d minutes, cut %v, %v; want %d of each, cut", len(scans), len(kept), cut, err, ScansPerAnswer)
+	}
+	// The rest follow with the next answer.
+	after := time.Unix(kept[len(kept)-1].Time, 0)
+	minutes, _, err = buffer.Since(ctx, hub, after, 100, 1000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if scans, _, cut, err = buffer.ScansAmong(ctx, after, minutes); err != nil || cut || len(scans) != 40-ScansPerAnswer {
+		t.Errorf("ScansAmong() the rest = %d scans, cut %v, %v; want %d", len(scans), cut, err, 40-ScansPerAnswer)
+	}
+}
+
+func TestARestartKeepsNoExtraScan(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "buffer.db")
+	start := time.Unix(1_800_000_000, 0)
+	for i := range 2 {
+		buffer, err := OpenBuffer(ctx, path, 24*time.Hour)
+		if err != nil {
+			t.Fatal(err)
+		}
+		buffer.AddWiFi(LocalDevice, start.Add(time.Duration(i)*time.Minute), scanOf("0123456789ab"))
+		_ = buffer.Close()
+	}
+	buffer := openBufferAt(t, path)
+	var n int
+	if err := buffer.DB().QueryRowContext(ctx, `SELECT COUNT(*) FROM buffer_scans`).Scan(&n); err != nil || n != 1 {
+		t.Errorf("%d scans kept after a restart a minute later, %v; want 1", n, err)
+	}
+}
+
+func TestALaptopsScansAreKeptApartAndDeletedWithIt(t *testing.T) {
+	ctx := context.Background()
+	store := openTestStore(t)
+	at := time.Unix(1_800_000_000, 0)
+	found := []FoundScan{{At: at, Found: scanOf("0123456789ab").AccessPoints}, {At: at.Add(time.Hour), Found: scanOf("0123456789ab").AccessPoints}}
+	for _, device := range []string{"laptop", "other"} {
+		if err := store.AddDeviceScans(ctx, device, found); err != nil {
+			t.Fatal(err)
+		}
+	}
+	count := func(table, device string) int {
+		var n int
+		if err := store.DB().QueryRowContext(ctx, `SELECT COUNT(*) FROM `+table+` WHERE device = ?`, device).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	if n := count("phone_scans", "laptop"); n != 0 {
+		t.Errorf("%d of the laptop's scans among the phones', want none", n)
+	}
+	if _, err := store.DeletePhoneDataBefore(ctx, at.Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	if n := count("device_scans", "laptop"); n != 1 {
+		t.Errorf("%d scans left after the retention, want the newer one", n)
+	}
+	if err := store.DeleteDevice(ctx, "laptop"); err != nil {
+		t.Fatal(err)
+	}
+	if laptop, other := count("device_scans", "laptop"), count("device_scans", "other"); laptop != 0 || other != 1 {
+		t.Errorf("after deleting the laptop, %d of its scans and %d of the other's left; want 0 and 1", laptop, other)
 	}
 }

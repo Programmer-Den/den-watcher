@@ -83,7 +83,7 @@ type Source interface {
 	Since(ctx context.Context, hub string, after time.Time, minutes, values int) ([]history.Minute, bool, error)
 	ExtraInfo(ctx context.Context) (map[string]history.ExtraInfo, error)
 	Fetched(ctx context.Context, hub string) (time.Time, error)
-	ScansAmong(ctx context.Context, after time.Time, minutes []history.Minute) ([]history.NearbyScan, error)
+	ScansAmong(ctx context.Context, after time.Time, minutes []history.Minute) ([]history.NearbyScan, []history.Minute, bool, error)
 }
 
 // target is the away port of the hub that collects from the device, as the
@@ -514,12 +514,13 @@ func (s *Sender) send(ctx context.Context, t target) error {
 		if err != nil {
 			return err
 		}
-		extras, err := history.ExtrasAmong(ctx, s.source.ExtraInfo, minutes)
+		// With the Wi-Fi heard meanwhile, so the hub can tell where it was.
+		scans, minutes, cut, err := s.source.ScansAmong(ctx, after, minutes)
 		if err != nil {
 			return err
 		}
-		// With the Wi-Fi heard meanwhile, so the hub can tell where it was.
-		scans, err := s.source.ScansAmong(ctx, after, minutes)
+		more = more || cut
+		extras, err := history.ExtrasAmong(ctx, s.source.ExtraInfo, minutes)
 		if err != nil {
 			return err
 		}

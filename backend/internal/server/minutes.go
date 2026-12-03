@@ -24,7 +24,7 @@ type MinuteSource interface {
 // ScanSource has the scans of the Wi-Fi networks nearby among the minutes of
 // a MinuteSource: a buffer's (see history.Buffer.ScansAmong).
 type ScanSource interface {
-	ScansAmong(ctx context.Context, after time.Time, minutes []history.Minute) ([]history.NearbyScan, error)
+	ScansAmong(ctx context.Context, after time.Time, minutes []history.Minute) ([]history.NearbyScan, []history.Minute, bool, error)
 }
 
 // valuesWithoutHub is how many values a request without a hub id gets at
@@ -72,22 +72,24 @@ func minutesHandler(source MinuteSource) http.HandlerFunc {
 			http.Error(w, "could not read the minutes", http.StatusInternalServerError)
 			return
 		}
+		// Only a hub gets where the device was, by the Wi-Fi it heard.
+		var scans []history.NearbyScan
+		if source, ok := source.(ScanSource); ok && hubID != "" {
+			var cut bool
+			if scans, minutes, cut, err = source.ScansAmong(r.Context(), time.Unix(after, 0), minutes); err != nil {
+				slog.Error("read the scans of the Wi-Fi nearby for a hub", "error", err)
+				http.Error(w, "could not read the minutes", http.StatusInternalServerError)
+				return
+			}
+			more = more || cut
+		}
 		extras, err := history.ExtrasAmong(r.Context(), source.ExtraInfo, minutes)
 		if err != nil {
 			slog.Error("read how the extras are described for a hub", "error", err)
 			http.Error(w, "could not read the minutes", http.StatusInternalServerError)
 			return
 		}
-		answer := hub.MinutesAnswer{Now: time.Now().Unix(), Minutes: minutes, More: more, Extras: extras}
-		// Only a hub gets where the device was, by the Wi-Fi it heard.
-		if scans, ok := source.(ScanSource); ok && hubID != "" {
-			if answer.WiFi, err = scans.ScansAmong(r.Context(), time.Unix(after, 0), minutes); err != nil {
-				slog.Error("read the scans of the Wi-Fi nearby for a hub", "error", err)
-				http.Error(w, "could not read the minutes", http.StatusInternalServerError)
-				return
-			}
-		}
-		writeJSON(w, http.StatusOK, answer)
+		writeJSON(w, http.StatusOK, hub.MinutesAnswer{Now: time.Now().Unix(), Minutes: minutes, More: more, Extras: extras, WiFi: scans})
 	}
 }
 

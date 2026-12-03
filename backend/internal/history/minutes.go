@@ -50,7 +50,8 @@ CREATE TABLE IF NOT EXISTS buffer_extra_info (
 
 // Buffer keeps the minutes of a device without a history of its own, so a
 // hub that cannot reach it for a while fetches them later and its history
-// has no gap, and the scans of the Wi-Fi networks nearby among them. Minutes are deleted once every hub that fetched them has them,
+// has no gap. It also keeps the scans of the Wi-Fi nearby among them (see
+// AddWiFi). Minutes are deleted once every hub that fetched them has them,
 // and in any case once they are older than Span. It is a table on disk, so a
 // restart of the device loses nothing either.
 type Buffer struct {

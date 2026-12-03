@@ -24,6 +24,13 @@ CREATE TABLE IF NOT EXISTS phone_scans (
 	PRIMARY KEY (device, time)
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS phone_scans_by_time ON phone_scans (time);
+CREATE TABLE IF NOT EXISTS device_scans (
+	device   TEXT    NOT NULL,
+	time     INTEGER NOT NULL, -- Unix time in seconds on the hub's clock
+	networks TEXT    NOT NULL, -- JSON array of ScannedNetwork
+	PRIMARY KEY (device, time)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS device_scans_by_time ON device_scans (time);
 `
 
 // ScannedNetwork is one network a phone's scan found, with only what the
@@ -61,6 +68,25 @@ type FoundScan struct {
 // already at the same second is kept as it is, and one in a stretch the user
 // deleted is left out.
 func (s *Store) AddPhoneScans(ctx context.Context, device string, scans []FoundScan) error {
+	return s.addScans(ctx, `
+		INSERT INTO phone_scans (device, time, networks)
+		SELECT ?1, ?2, ?4 WHERE `+notDeleted+`
+		ON CONFLICT (device, time) DO NOTHING`, device, scans)
+}
+
+// AddDeviceScans stores the scans of a PC or laptop stored as device, as
+// AddPhoneScans does a phone's, in device_scans: such a device has no route,
+// so its scans are kept apart from the phones', which teach the hub where
+// the access points are.
+func (s *Store) AddDeviceScans(ctx context.Context, device string, scans []FoundScan) error {
+	return s.addScans(ctx, `
+		INSERT INTO device_scans (device, time, networks) VALUES (?1, ?2, ?4)
+		ON CONFLICT (device, time) DO NOTHING`, device, scans)
+}
+
+// addScans stores scans with the statement query, which takes the device,
+// the time in seconds and in milliseconds and the networks as JSON.
+func (s *Store) addScans(ctx context.Context, query, device string, scans []FoundScan) error {
 	if len(scans) == 0 {
 		return nil
 	}
@@ -69,10 +95,7 @@ func (s *Store) AddPhoneScans(ctx context.Context, device string, scans []FoundS
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	insert, err := tx.PrepareContext(ctx, `
-		INSERT INTO phone_scans (device, time, networks)
-		SELECT ?1, ?2, ?4 WHERE `+notDeleted+`
-		ON CONFLICT (device, time) DO NOTHING`)
+	insert, err := tx.PrepareContext(ctx, query)
 	if err != nil {
 		return err
 	}

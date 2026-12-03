@@ -24,28 +24,33 @@ func TestAPCsScansAmongItsMinutesAreKept(t *testing.T) {
 		scan(now.Unix() - 300),
 		scan(now.Unix() - 60), // after the last minute stored, so it comes again
 	}}
-	if err := f.keepScans(ctx, answer, now.Unix()-120, now); err != nil {
-		t.Fatal(err)
-	}
+	f.keepScans(ctx, answer, now.Unix()-120, now)
 	for _, c := range []struct {
 		at   int64
 		want bool
 	}{{now.Unix() - 900 + 30, false}, {now.Unix() - 300 + 30, true}, {now.Unix() - 60 + 30, false}} {
-		got, err := store.PhoneScanNear(ctx, "laptop", time.Unix(c.at, 0), 0)
-		if err != nil || (got != nil) != c.want {
-			t.Errorf("scan at %d on the hub's clock = %+v, %v; want kept %v", c.at, got, err, c.want)
+		if got := scanKept(t, store, "laptop", c.at); got != c.want {
+			t.Errorf("scan at %d on the hub's clock kept = %v, want %v", c.at, got, c.want)
 		}
 	}
 
 	// A server's are not kept: it does not move.
 	pc = false
 	f.device = "server"
-	if err := f.keepScans(ctx, answer, now.Unix()-120, now); err != nil {
+	f.keepScans(ctx, answer, now.Unix()-120, now)
+	if scanKept(t, store, "server", now.Unix()-270) {
+		t.Error("a server's scan was kept, want none")
+	}
+}
+
+// scanKept reports whether the store has a scan of device at the time.
+func scanKept(t *testing.T, store *history.Store, device string, at int64) bool {
+	t.Helper()
+	var kept bool
+	if err := store.DB().QueryRow(`SELECT EXISTS (SELECT 1 FROM device_scans WHERE device = ? AND time = ?)`, device, at).Scan(&kept); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := store.PhoneScanNear(ctx, "server", time.Unix(now.Unix()-270, 0), 0); err != nil || got != nil {
-		t.Errorf("a server's scan = %+v, %v; want none kept", got, err)
-	}
+	return kept
 }
 
 func TestADevicePushWithTooManyScansIsRefused(t *testing.T) {

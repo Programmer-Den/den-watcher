@@ -102,6 +102,9 @@ type fetcher struct {
 	// where the phones were is kept as long (PHONE_RETENTION_DAYS).
 	scans         func() bool
 	scanRetention time.Duration
+	// scansFailing is set while storing the scans fails, so that is logged
+	// once.
+	scansFailing bool
 
 	// after is the time, on the device's clock, of the newest minute fetched
 	// from the device; zero until a fetch works it out from the database, as
@@ -219,10 +222,8 @@ func (f *fetcher) fetch(ctx context.Context, minute time.Time) bool {
 		previous := f.after
 		if err == nil {
 			minutes, after := f.clean(answer)
-			err = f.keepScans(ctx, answer, after, time.Now())
-			if err == nil {
-				err = f.describe(ctx, answer.Extras, minutes)
-			}
+			f.keepScans(ctx, answer, after, time.Now())
+			err = f.describe(ctx, answer.Extras, minutes)
 			if err == nil {
 				err = f.store.AddMinutes(ctx, f.device, minutes)
 			}
@@ -268,13 +269,12 @@ func (f *fetcher) fetch(ctx context.Context, minute time.Time) bool {
 // keepScans stores the scans of the Wi-Fi nearby of an answer from after
 // the minutes the hub has up to after, the device's time of the last minute
 // it stores of the answer, at their time on the hub's clock, as the minutes
-// are moved, for a device whose scans are kept. They are stored before the
-// minutes, so ones that could not be stored come again with them; one
-// stored already is not stored twice. One older than scanRetention or in
-// the future is left out.
-func (f *fetcher) keepScans(ctx context.Context, answer MinutesAnswer, after int64, now time.Time) error {
+// are moved, for a device whose scans are kept. One older than
+// scanRetention or in the future is left out. Ones that cannot be stored
+// are lost, logged once, rather than keeping the minutes from the history.
+func (f *fetcher) keepScans(ctx context.Context, answer MinutesAnswer, after int64, now time.Time) {
 	if f.scans == nil || len(answer.WiFi) == 0 || !f.scans() {
-		return nil
+		return
 	}
 	var found []history.FoundScan
 	for _, scan := range answer.WiFi[:min(len(answer.WiFi), history.ScansPerAnswer)] {
@@ -289,7 +289,14 @@ func (f *fetcher) keepScans(ctx context.Context, answer MinutesAnswer, after int
 			found = append(found, history.FoundScan{At: at, Found: cleaned.AccessPoints})
 		}
 	}
-	return f.store.AddPhoneScans(ctx, f.device, found)
+	if err := f.store.AddDeviceScans(ctx, f.device, found); err != nil {
+		if !f.scansFailing {
+			f.scansFailing = true
+			slog.Error("store the scans of the Wi-Fi nearby the device; they are left out", "device", f.device, "error", err)
+		}
+		return
+	}
+	f.scansFailing = false
 }
 
 // pageValues returns how many values the device is asked to send at most
