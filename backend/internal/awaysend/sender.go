@@ -65,6 +65,7 @@ CREATE TABLE IF NOT EXISTS away_send (
 CREATE TABLE IF NOT EXISTS away_keys (
 	hub   TEXT PRIMARY KEY,
 	key   TEXT NOT NULL,
+	-- When the key was given, or last used, at most a day off.
 	given INTEGER NOT NULL
 );`
 
@@ -112,8 +113,10 @@ type Sender struct {
 	// refused is set once the away port refused the device's key, until the
 	// hub asks again.
 	refused bool
-	// keys has the key each hub gave, by its id.
-	keys map[string]string
+	// keys has the key each hub gave, by its id, and touched when each was
+	// last noted as in use.
+	keys    map[string]string
+	touched map[string]time.Time
 	// missing is since when the hub tells no away port, while the device
 	// still knows one; zero while it tells one.
 	missing time.Time
@@ -139,7 +142,7 @@ func Open(ctx context.Context, db *sql.DB, source Source, code func() string) (*
 	if _, err := db.ExecContext(ctx, schema); err != nil {
 		return nil, err
 	}
-	s := &Sender{db: db, source: source, code: code, keys: map[string]string{}}
+	s := &Sender{db: db, source: source, code: code, keys: map[string]string{}, touched: map[string]time.Time{}}
 	err := db.QueryRowContext(ctx, `SELECT hub, address, pin, key FROM away_send`).Scan(&s.target.hub, &s.target.address, &s.target.pin, &s.target.key)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return nil, err
@@ -168,9 +171,6 @@ func (s *Sender) Linked(hubID, away string) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.clock()
-	s.asked = now
-	// The hub asked at home, so a key it refused may work again.
-	s.refused = false
 	// Only the hub that gave the key can prove where to send; anyone who saw
 	// the pairing code and the hub's id could tell another address, which
 	// the device would send its usage and key to. A hub gives the same key
@@ -182,17 +182,28 @@ func (s *Sender) Linked(hubID, away string) string {
 		if withKey && t.key != with || !proves(with, proof, t) {
 			if !s.unproven {
 				s.unproven = true
-				slog.Warn("a request with the hub's id told an away port without the hub's proof; ignored", "address", t.address)
+				slog.Warn("a request with the hub's id told an away port without the proof of the key this device keeps for that hub; ignored. If the hub was set up anew under the same id, delete this device's database file and give its new pairing code on the hub", "address", t.address)
 			}
 			return ""
 		}
+		// In use, so it is not among the keys trimmed when more hubs give one.
+		s.touchKey(hubID, now)
 	}
+	// The hub asked at home, so a key it refused may work again.
+	s.asked = now
+	s.refused = false
 	if ok {
 		t.hub = hubID
 		s.unreadable, s.unproven, s.missing = false, false, time.Time{}
-	} else if away != "" && !s.unreadable {
-		s.unreadable = true
-		slog.Warn("the hub told its away port in a form this device does not read, so it sends nothing over the internet; update both to the same version", "address", strings.SplitN(strings.TrimSpace(away), " ", 2)[0])
+	} else if away != "" {
+		// Kept as it was, as the hub may be on a newer version whose away
+		// port still takes the pushes.
+		s.asked = now
+		if !s.unreadable {
+			s.unreadable = true
+			slog.Warn("the hub told its away port in a form this device does not read; update this device to the hub's version", "address", strings.SplitN(strings.TrimSpace(away), " ", 2)[0])
+		}
+		return ""
 	}
 	// A hub that just started may ask before it set up its away port: only
 	// once it told none for a while is the away port forgotten.
@@ -248,6 +259,21 @@ func (s *Sender) loadKeys(ctx context.Context) error {
 	}
 	s.keys = keys
 	return nil
+}
+
+// touchKey notes that the hub's key is in use at now, at most once a day, so
+// the keys of hubs in use are not the ones trimmed. The caller holds mu.
+func (s *Sender) touchKey(hubID string, now time.Time) {
+	if now.Sub(s.touched[hubID]) < 24*time.Hour {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	if _, err := s.db.ExecContext(ctx, `UPDATE away_keys SET given = ? WHERE hub = ?`, now.Unix(), hubID); err != nil {
+		slog.Error("note that the hub's key is in use", "error", err)
+		return
+	}
+	s.touched[hubID] = now
 }
 
 // keepKey keeps the key the hub with the id gave, in the database too. The
@@ -355,11 +381,23 @@ func proves(key, proof string, t target) bool {
 func (s *Sender) Run(ctx context.Context) {
 	ticker := time.NewTicker(checkEvery)
 	defer ticker.Stop()
+	last := time.Now()
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
+			// After a sleep, as of a laptop's lid closed at home, the hub
+			// has had no chance to ask yet: it counts as asked now, as at
+			// the start.
+			// The wall clock, as the monotonic one stops during a sleep on
+			// Linux.
+			if now := time.Now(); now.Round(0).Sub(last.Round(0)) > 3*checkEvery {
+				s.mu.Lock()
+				s.asked = s.clock()
+				s.mu.Unlock()
+			}
+			last = time.Now()
 			s.tick(ctx)
 		}
 	}

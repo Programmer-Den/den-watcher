@@ -480,3 +480,28 @@ func TestAPushTooLargeForTheHubSendsFewerValues(t *testing.T) {
 		t.Errorf("after a push too large: values %d, %d failures; want %d and 1", s.values, s.failures, hub.ValuesPerAnswer/2)
 	}
 }
+
+func TestAnUnreadableHeaderKeepsWhereToSend(t *testing.T) {
+	now := time.Unix(1_800_000_000, 0)
+	s, _ := openSender(t, &now)
+	_, told := startHub(t)
+	s.Linked(testHubID, told)
+	want := s.target
+	if got := s.Linked(testHubID, told+" newfield extra"); got != "" || s.target != want {
+		t.Errorf("Linked() with a header of a newer version = %q, %+v; want nothing changed", got, s.target)
+	}
+}
+
+func TestAnUnprovenHeaderDoesNotCountAsTheHubAsking(t *testing.T) {
+	now := time.Unix(1_800_000_000, 0)
+	s, _ := openSender(t, &now)
+	_, told := startHub(t)
+	s.Linked(testHubID, told)
+	asked := s.asked
+	now = now.Add(quietFor)
+	pin := base64.StdEncoding.EncodeToString(make([]byte, 32))
+	s.Linked(testHubID, "evil.example:443 "+pin+" "+strings.Repeat("0", 64))
+	if !s.asked.Equal(asked) {
+		t.Errorf("asked = %v after an unproven header, want %v as before", s.asked, asked)
+	}
+}
