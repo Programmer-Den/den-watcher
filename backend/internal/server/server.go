@@ -21,6 +21,7 @@ import (
 	"github.com/Programmer-Den/den-watcher/backend/internal/lan"
 	"github.com/Programmer-Den/den-watcher/backend/internal/layout"
 	"github.com/Programmer-Den/den-watcher/backend/internal/metrics"
+	"github.com/Programmer-Den/den-watcher/backend/internal/pairing"
 	"github.com/Programmer-Den/den-watcher/backend/internal/places"
 	"github.com/Programmer-Den/den-watcher/backend/internal/update"
 )
@@ -235,7 +236,9 @@ func New(site Site) http.Handler {
 		if site.Routes != nil {
 			mux.HandleFunc("DELETE /api/phones/{id}/route", changes.deleteRoute(site.Devices, site.Routes))
 		}
-		mux.HandleFunc("POST "+hub.PhoneMinutesPath, pushHandler(site.Hub))
+		mux.HandleFunc("POST "+hub.PhoneMinutesPath, pushHandler(func(r *http.Request, push hub.Push) (hub.PushAnswer, error) {
+			return site.Hub.Receive(r.Context(), pairing.Header(r.Header, pairing.CodeHeader), push)
+		}))
 		if site.Backups != nil {
 			mux.HandleFunc("POST /api/backup", changes.backup)
 		}

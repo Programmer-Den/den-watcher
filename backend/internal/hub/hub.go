@@ -57,6 +57,8 @@ type Hub struct {
 	internetTargets atomic.Pointer[string]
 	// phoneSecret is what each phone's key is made from; see phoneKey.
 	phoneSecret []byte
+	// away is where the phones reach the hub from outside; see SetAway.
+	away atomic.Pointer[Away]
 	// suggester works out which device the page offers to add.
 	suggester suggester
 	// ctx ends every recorder when the program stops.

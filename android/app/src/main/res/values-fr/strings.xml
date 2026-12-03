@@ -20,6 +20,7 @@
     <string name="status_recording">Enregistre l\'utilisation et la garde jusqu\'à ce que le hub l\'ait, une semaine au plus.</string>
     <string name="status_stopped">Démarrez l\'enregistrement pour envoyer l\'utilisation de ce téléphone au hub.</string>
     <string name="status_last_push">Le hub a reçu l\'utilisation pour la dernière fois le %1$s.</string>
+    <string name="status_away">Hors de chez vous, l\'utilisation est envoyée au hub par Internet une fois par heure.</string>
     <string name="open_hub">Ouvrir la page du hub</string>
     <string name="no_browser">Aucun navigateur pour ouvrir la page.</string>
     <string name="problem_no_address">Scannez le code du hub pour envoyer l\'utilisation.</string>
@@ -27,6 +28,11 @@
     <string name="problem_unreachable">Le hub ne répond pas. Le téléphone est-il sur le Wi-Fi de la maison, et l\'adresse est-elle juste ?</string>
     <string name="problem_not_added">Le hub n\'a aucun téléphone avec ce code d\'appairage. Ajoutez le téléphone dans Appareils du hub avec le code ci-dessus.</string>
     <string name="problem_refused">Le hub a refusé l\'utilisation. Exécute-t-il Den-Watcher 3.5.0 ou plus récent ?</string>
+    <string name="problem_away_unreachable">Le hub ne répond pas par Internet. Le téléphone est-il en ligne, et le port d\'accès à distance est-il redirigé sur le routeur ?</string>
+    <string name="problem_too_many">Le hub a reçu beaucoup d\'envois de ce réseau d\'un coup ; le reste suit dans quelques minutes.</string>
+    <string name="problem_away_key">Le hub n\'a pas accepté la clé de ce téléphone par Internet. Le téléphone a-t-il été retiré du hub, ou le hub réinstallé ? Effacez alors les données de l\'application et ajoutez à nouveau le téléphone.</string>
+    <string name="problem_away_certificate">Autre chose a répondu à l\'adresse Internet du hub, sans le certificat du hub. Sur le Wi-Fi d\'un hôtel ou d\'un lieu public, connectez-vous d\'abord. Le hub a-t-il été réinstallé ? Effacez alors les données de l\'application et ajoutez à nouveau le téléphone.</string>
+    <string name="problem_away_refused">Le hub a répondu par Internet avec une erreur. L\'utilisation reste sur le téléphone et sera renvoyée plus tard.</string>
     <string name="battery_title">Batterie</string>
     <string name="battery_hint">Certains téléphones arrêtent les apps en arrière-plan pour économiser la batterie. S\'il manque des heures au hub, laissez Den-Watcher fonctionner sans restriction de batterie.</string>
     <string name="battery">Réglages de la batterie</string>

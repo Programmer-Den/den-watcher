@@ -78,6 +78,16 @@
 //	                none: no status page; not with DATA_ONLY)
 //	STATUS_PUBLIC_PORT  port the status page is reachable on, when it is not
 //	                the one in STATUS_ADDR (set by compose.yaml)
+//	AWAY_ADDR       address of the away port, such as :9444: the one port,
+//	                over HTTPS with the hub's own certificate, that the phones
+//	                send their usage to from outside the local network, when
+//	                the hub's address at home does not answer (default none:
+//	                no away port; not with DATA_ONLY)
+//	AWAY_PUBLIC_HOST  name or public IP address the phones reach the away
+//	                port at from the internet, such as home.example.org
+//	                (needed with AWAY_ADDR)
+//	AWAY_PUBLIC_PORT  port the away port is reachable on from the internet,
+//	                when it is not the one in AWAY_ADDR (set by compose.yaml)
 package main
 
 import (

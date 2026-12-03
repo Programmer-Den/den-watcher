@@ -29,4 +29,17 @@ class ReleaseTest {
         assertFalse(Release.isKey(key.uppercase()))
         assertTrue(Release.isKey(key))
     }
+
+    @Test
+    fun provesTheAwayPortWithThePhonesKey() {
+        // The same proof the hub makes (awayProof in backend/internal/hub/away.go).
+        val key = "00".repeat(31) + "01"
+        val proof = "1f55ff2b4564520f89c1ce7404371ed99c664b782ed58e3b7dca32d3a47a5532"
+        assertTrue(Release.provesAway(key, "home.example.org:9444", "pin=", proof))
+        assertFalse(Release.provesAway(key, "other.example.org:9444", "pin=", proof))
+        assertFalse(Release.provesAway(key, "home.example.org:9444", "other=", proof))
+        assertFalse(Release.provesAway("00".repeat(32), "home.example.org:9444", "pin=", proof))
+        assertFalse(Release.provesAway("", "home.example.org:9444", "pin=", proof))
+        assertFalse(Release.provesAway(key, "home.example.org:9444", "pin=", "zz"))
+    }
 }

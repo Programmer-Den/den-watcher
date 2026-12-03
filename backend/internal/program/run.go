@@ -121,6 +121,14 @@ func Run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	// Before the other away settings are checked, so this is the error told.
+	if dataOnly && strings.TrimSpace(os.Getenv("AWAY_ADDR")) != "" {
+		return errors.New("AWAY_ADDR is set, but DATA_ONLY turns off the hub the phones send to; set it on the hub instead, or unset one of the two")
+	}
+	awayAddr, awayPublic, err := awaySettings()
+	if err != nil {
+		return err
+	}
 	if dataOnly && statusAddr != "" {
 		return errors.New("STATUS_ADDR is set, but DATA_ONLY turns off the website and history the status page needs; set it on the hub instead, or unset one of the two")
 	}
@@ -196,6 +204,9 @@ func Run(ctx context.Context) error {
 	// statusServer serves the remote status page; nil when it is off.
 	var statusServer *http.Server
 	var statusListener net.Listener
+	// awayServer serves the away port; nil when it is off.
+	var awayServer *http.Server
+	var awayListener net.Listener
 	if dataOnly {
 		minutes, paired, wait := withBuffer(ctx, sampler, databasePath, bufferSpan, historyEntries, existed)
 		waitForRecorders = wait
@@ -245,6 +256,16 @@ func Run(ctx context.Context) error {
 			statusServer = statuspage.NewServer(page)
 			site.StatusPage = remoteStatus{Page: page, certs: certs, port: statusPort}
 		}
+		if awayAddr != "" {
+			awayServer, awayListener, err = openAwayPort(ctx, store.DB(), site.Hub, awayAddr, awayPublic)
+			if err != nil {
+				// The recorders stop before the database is closed.
+				stop()
+				wait()
+				return fmt.Errorf("set up the away port at AWAY_ADDR: %w", err)
+			}
+			defer func() { _ = awayListener.Close() }()
+		}
 		handler = server.New(site)
 	}
 	// The recorders stop before the database is closed.
@@ -277,21 +298,43 @@ func Run(ctx context.Context) error {
 		}()
 	}
 
+	awayErr := make(chan error, 1)
+	if awayServer != nil {
+		go func() {
+			slog.Info("serving the away port over HTTPS", "addr", awayAddr)
+			awayErr <- awayServer.Serve(awayListener)
+		}()
+	}
+
 	select {
 	case err := <-serveErr:
 		return err
 	case err := <-statusErr:
 		return fmt.Errorf("serve the status page: %w", err)
+	case err := <-awayErr:
+		return fmt.Errorf("serve the away port: %w", err)
 	case <-ctx.Done():
 	}
 
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	if statusServer != nil {
-		// The status page has nothing to finish that matters, so an error
-		// here does not stop the website's own shutdown.
-		_ = statusServer.Shutdown(shutdownCtx)
+	// The status page and the away port shut down next to the website, so a
+	// slow request there does not take the website's time to finish. Neither
+	// has anything to finish that matters: a push cut short is sent again by
+	// the phone. So an error there does not stop the website's own shutdown.
+	var others sync.WaitGroup
+	for _, other := range []*http.Server{statusServer, awayServer} {
+		if other != nil {
+			others.Go(func() {
+				// A push still arriving after the time is up is cut off, so it
+				// does not reach the database after it is closed.
+				if other.Shutdown(shutdownCtx) != nil {
+					_ = other.Close()
+				}
+			})
+		}
 	}
+	defer others.Wait()
 	if err := httpServer.Shutdown(shutdownCtx); err != nil {
 		return err
 	}

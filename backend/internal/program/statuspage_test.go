@@ -66,3 +66,52 @@ func TestStatusDevicesShowOnlyStateAndAlertCount(t *testing.T) {
 		t.Errorf("statusDevices() = %+v, want %+v", got, want)
 	}
 }
+
+func TestAwaySettings(t *testing.T) {
+	tests := []struct {
+		addr, host, port     string
+		wantAddr, wantPublic string
+	}{
+		{"", "", "", "", ""},
+		{"", "home.example.org", "", "", ""},
+		{":9444", "home.example.org", "", ":9444", "home.example.org:9444"},
+		{" :9444 ", " 203.0.113.5 ", "443", ":9444", "203.0.113.5:443"},
+		{":9444", "2001:db8::1", "", ":9444", "[2001:db8::1]:9444"},
+		{":09444", "home.example.org", "+443", ":09444", "home.example.org:443"},
+	}
+	for _, tt := range tests {
+		t.Setenv("AWAY_ADDR", tt.addr)
+		t.Setenv("AWAY_PUBLIC_HOST", tt.host)
+		t.Setenv("AWAY_PUBLIC_PORT", tt.port)
+		addr, public, err := awaySettings()
+		if err != nil || addr != tt.wantAddr || public != tt.wantPublic {
+			t.Errorf("AWAY_ADDR=%q AWAY_PUBLIC_HOST=%q AWAY_PUBLIC_PORT=%q: %q, %q, %v; want %q, %q", tt.addr, tt.host, tt.port, addr, public, err, tt.wantAddr, tt.wantPublic)
+		}
+	}
+}
+
+func TestAwaySettingsRefuseInvalidValues(t *testing.T) {
+	for _, tt := range []struct{ addr, host, port string }{
+		{"9444", "home.example.org", ""},
+		{":0", "home.example.org", ""},
+		{":9444", "", ""},
+		{":9444", "https://home.example.org", ""},
+		{":9444", "home.example.org:9444", ""},
+		{":9444", "-home.example.org", ""},
+		{":9444", "192.168.1", ""},
+		{":9444", "192.168.1.20", ""},
+		{":9444", "127.0.0.1", ""},
+		{":9444", "0.0.0.0", ""},
+		{":9444", "fe80::1", ""},
+		{":9444", "localhost", ""},
+		{":9444", "300.1.1.1", ""},
+		{":9444", "home.example.org", "70000"},
+	} {
+		t.Setenv("AWAY_ADDR", tt.addr)
+		t.Setenv("AWAY_PUBLIC_HOST", tt.host)
+		t.Setenv("AWAY_PUBLIC_PORT", tt.port)
+		if _, _, err := awaySettings(); err == nil {
+			t.Errorf("AWAY_ADDR=%q AWAY_PUBLIC_HOST=%q AWAY_PUBLIC_PORT=%q: no error", tt.addr, tt.host, tt.port)
+		}
+	}
+}

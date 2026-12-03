@@ -20,6 +20,7 @@
     <string name="status_recording">Zeichnet die Nutzung auf und behält sie, bis der Hub sie hat, bis zu einer Woche.</string>
     <string name="status_stopped">Starte die Aufzeichnung, um die Nutzung dieses Handys an den Hub zu schicken.</string>
     <string name="status_last_push">Der Hub hat die Nutzung zuletzt am %1$s bekommen.</string>
+    <string name="status_away">Unterwegs geht die Nutzung einmal pro Stunde über das Internet an den Hub.</string>
     <string name="open_hub">Seite des Hubs öffnen</string>
     <string name="no_browser">Kein Browser, um die Seite zu öffnen.</string>
     <string name="problem_no_address">Scanne den Code des Hubs, um die Nutzung zu schicken.</string>
@@ -27,6 +28,11 @@
     <string name="problem_unreachable">Der Hub antwortet nicht. Ist das Handy in deinem WLAN zu Hause und stimmt die Adresse?</string>
     <string name="problem_not_added">Der Hub hat kein Handy mit diesem Kopplungscode. Füge das Handy unter Geräte des Hubs mit dem Code oben hinzu.</string>
     <string name="problem_refused">Der Hub hat die Nutzung abgelehnt. Läuft darauf Den-Watcher 3.5.0 oder neuer?</string>
+    <string name="problem_away_unreachable">Der Hub antwortet nicht über das Internet. Ist das Handy online, und ist der Unterwegs-Port am Router weitergeleitet?</string>
+    <string name="problem_too_many">Der Hub hat gerade viele Sendungen aus diesem Netz bekommen; der Rest folgt in ein paar Minuten.</string>
+    <string name="problem_away_key">Der Hub hat den Schlüssel dieses Handys über das Internet nicht angenommen. Wurde das Handy am Hub entfernt oder der Hub neu eingerichtet? Dann lösche die Daten der App und füge das Handy erneut hinzu.</string>
+    <string name="problem_away_certificate">An der Internetadresse des Hubs hat etwas anderes geantwortet, ohne das Zertifikat des Hubs. Im WLAN eines Hotels oder öffentlichen Orts melde dich dort zuerst an. Wurde der Hub neu eingerichtet? Dann lösche die Daten der App und füge das Handy erneut hinzu.</string>
+    <string name="problem_away_refused">Der Hub hat über das Internet mit einem Fehler geantwortet. Die Nutzung bleibt auf dem Handy und wird später erneut gesendet.</string>
     <string name="battery_title">Akku</string>
     <string name="battery_hint">Manche Handys beenden Apps im Hintergrund, um Akku zu sparen. Fehlen dem Hub Stunden, lass Den-Watcher ohne Akku-Einschränkungen laufen.</string>
     <string name="battery">Akku-Einstellungen</string>

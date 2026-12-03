@@ -46,6 +46,11 @@ class Settings(context: Context) {
             hubKey = ""
             usualNetworks = emptySet()
             otherNetwork = null
+            awayAddress = ""
+            awayPin = ""
+            nextAway = 0
+            awayFailures = 0
+            awayProblem = null
         }
         hubAddress = address
     }
@@ -98,6 +103,38 @@ class Settings(context: Context) {
     var lastPush: Long
         get() = prefs.getLong(LAST_PUSH, 0)
         set(value) = prefs.edit().putLong(LAST_PUSH, value).apply()
+
+    /**
+     * The hub's away port as host:port, which it is reached at from outside
+     * the local network, and the pin of its certificate, as the hub told
+     * them with a proof (see Away); empty while it has none.
+     */
+    var awayAddress: String
+        get() = prefs.getString(AWAY_ADDRESS, "") ?: ""
+        set(value) = prefs.edit().putString(AWAY_ADDRESS, value).apply()
+
+    var awayPin: String
+        get() = prefs.getString(AWAY_PIN, "") ?: ""
+        set(value) = prefs.edit().putString(AWAY_PIN, value).apply()
+
+    /** Whether the app sends to the away port while the hub's address does not answer: it knows the port and has the phone's key. */
+    val sendsFromAway: Boolean
+        get() = Away.pushUrl(awayAddress) != null && awayPin.isNotEmpty() && Release.isKey(hubKey)
+
+    /** Why the last push to the away port failed, or null when it worked or none was tried. */
+    var awayProblem: Problem?
+        get() = prefs.getString(AWAY_PROBLEM, null)?.let { runCatching { Problem.valueOf(it) }.getOrNull() }
+        set(value) = prefs.edit().putString(AWAY_PROBLEM, value?.name).apply()
+
+    /** How many pushes over the internet failed in a row; see Away.next. */
+    var awayFailures: Int
+        get() = prefs.getInt(AWAY_FAILURES, 0)
+        set(value) = prefs.edit().putInt(AWAY_FAILURES, value).apply()
+
+    /** When to push over the internet next, in Unix seconds; see Away.due. */
+    var nextAway: Long
+        get() = prefs.getLong(NEXT_AWAY, 0)
+        set(value) = prefs.edit().putLong(NEXT_AWAY, value).apply()
 
     /** Why the last push failed, or null when it worked or none was tried. */
     var problem: Problem?
@@ -321,6 +358,11 @@ class Settings(context: Context) {
         const val RELEASED_AT = "releasedAt"
         const val HUB_KEY = "hubKey"
         const val LAST_PUSH = "lastPush"
+        const val AWAY_ADDRESS = "awayAddress"
+        const val AWAY_PIN = "awayPin"
+        const val NEXT_AWAY = "nextAway"
+        const val AWAY_FAILURES = "awayFailures"
+        const val AWAY_PROBLEM = "awayProblem"
         const val PROBLEM = "problem"
         const val LAST_READING = "lastReading"
         const val USUAL_NETWORKS = "usualNetworks"
@@ -375,4 +417,23 @@ enum class Problem {
 
     /** The hub answered with an error. */
     REFUSED,
+
+    /** The hub's away port did not answer over the internet. */
+    AWAY_UNREACHABLE,
+
+    /** The hub's away port did not take the phone's key or code, as after the phone was removed there or the hub lost its database. */
+    AWAY_KEY,
+
+    /**
+     * Something answered at the away port with a certificate without the
+     * hub's key: the hub was set up anew, or a network in between, such as a
+     * hotel Wi-Fi's sign-in page, answers in its place.
+     */
+    AWAY_CERTIFICATE,
+
+    /** The hub's away port answered with an error; the push is sent again later. */
+    AWAY_REFUSED,
+
+    /** The hub's away port took too many pushes from this address; the next is sent later. */
+    TOO_MANY,
 }

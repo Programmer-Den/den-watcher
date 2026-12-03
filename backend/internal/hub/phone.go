@@ -188,6 +188,13 @@ type PushAnswer struct {
 	// once the hub has them: the phone may delete them and the ones with
 	// smaller IDs.
 	RouteAfter int64 `json:"routeAfter,omitempty"`
+	// Away is where the phone reaches the hub from outside the local
+	// network, with AwayPin, the key its certificate has, and AwayProof,
+	// which proves both with the phone's key; Away and AwayPin are empty
+	// while the away port is off, and AwayProof then proves that. See Away.
+	Away      string `json:"away,omitempty"`
+	AwayPin   string `json:"awayPin,omitempty"`
+	AwayProof string `json:"awayProof,omitempty"`
 }
 
 // ErrUnknownPhone is a push with a code no phone added on the hub has.
@@ -352,6 +359,9 @@ func (h *Hub) Receive(ctx context.Context, code string, push Push) (PushAnswer, 
 	}
 	key := phoneKey(h.phoneSecret, pairing.Normalize(code))
 	answer, err := remote.phone.receive(ctx, push, time.Now(), key)
+	if err == nil {
+		h.tellAway(&answer, key)
+	}
 	if err == nil && push.NeedKey {
 		give, err := giveKey(context.WithoutCancel(ctx), h.store.DB(), key)
 		if err != nil {

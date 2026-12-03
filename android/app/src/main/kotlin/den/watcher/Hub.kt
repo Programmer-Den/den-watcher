@@ -4,10 +4,19 @@ import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.cert.CertificateException
+import javax.net.ssl.HttpsURLConnection
+import javax.net.ssl.SSLHandshakeException
 
 /** Sends the phone's usage to the hub. */
 object Hub {
     private const val TIMEOUT_MILLIS = 10_000
+
+    /** The away port's answer to an address that sent too many pushes in a minute. */
+    private const val HTTP_TOO_MANY_REQUESTS = 429
+
+    /** Carries the phone's key on a push to the away port. */
+    private const val KEY_HEADER = "Den-Watcher-Phone-Key"
 
     /**
      * How long the phone waits before it tries the hub again on a network
@@ -27,7 +36,9 @@ object Hub {
      * newest scan of the networks nearby it has (0 for a hub that takes
      * none), the largest number of the uses of apps it has, of the
      * connections to a Wi-Fi it has and of the points of the location route
-     * it has (each 0 for a hub that takes none).
+     * it has (each 0 for a hub that takes none), and the hub's away port
+     * with the pin of its certificate and their proof (empty while it has
+     * none; see Away).
      */
     sealed interface Answer {
         data class Taken(
@@ -39,6 +50,9 @@ object Hub {
             val usesAfter: Long = 0,
             val connectionsAfter: Long = 0,
             val routeAfter: Long = 0,
+            val away: String = "",
+            val awayPin: String = "",
+            val awayProof: String = "",
         ) : Answer
         data class Failed(val problem: Problem) : Answer
     }
@@ -61,11 +75,25 @@ object Hub {
         return place == place(address, network) && now - at in 0 until RETRY_ELSEWHERE_SECONDS
     }
 
-    fun push(url: String, code: String, body: JSONObject): Answer {
+    /**
+     * Sends body to url with the phone's pairing code. To the away port,
+     * with a pin, it trusts only the certificate with that key and sends the
+     * phone's key too, which the hub asks for there.
+     */
+    fun push(url: String, code: String, body: JSONObject, pin: String = "", key: String = ""): Answer {
         val connection = try {
             URL(url).openConnection() as HttpURLConnection
         } catch (_: IOException) {
             return Answer.Failed(Problem.NO_ADDRESS)
+        }
+        if (pin.isNotEmpty()) {
+            if (connection !is HttpsURLConnection) {
+                connection.disconnect()
+                return Answer.Failed(Problem.NO_ADDRESS)
+            }
+            connection.sslSocketFactory = Away.socketFactory(pin)
+            connection.hostnameVerifier = Away.hostnameVerifier(pin)
+            connection.setRequestProperty(KEY_HEADER, key)
         }
         return try {
             connection.requestMethod = "POST"
@@ -89,11 +117,20 @@ object Hub {
                         json.optLong("usesAfter"),
                         json.optLong("connectionsAfter"),
                         json.optLong("routeAfter"),
+                        json.optString("away"),
+                        json.optString("awayPin"),
+                        json.optString("awayProof"),
                     )
                 }
                 HttpURLConnection.HTTP_FORBIDDEN -> Answer.Failed(Problem.NOT_ADDED)
+                HTTP_TOO_MANY_REQUESTS -> Answer.Failed(Problem.TOO_MANY)
                 else -> Answer.Failed(Problem.REFUSED)
             }
+        } catch (e: SSLHandshakeException) {
+            // With a pin, a certificate without the hub's key; any other
+            // failed handshake, as a connection closed or reset, did not get
+            // through.
+            Answer.Failed(if (pin.isNotEmpty() && refusedCertificate(e)) Problem.AWAY_CERTIFICATE else Problem.UNREACHABLE)
         } catch (_: IOException) {
             Answer.Failed(Problem.UNREACHABLE)
         } catch (_: org.json.JSONException) {
@@ -102,6 +139,10 @@ object Hub {
             connection.disconnect()
         }
     }
+
+    /** Whether the handshake failed as the certificate was refused, by Away's trust manager. */
+    private fun refusedCertificate(e: Throwable): Boolean =
+        generateSequence<Throwable>(e) { it.cause }.take(10).any { it is CertificateException }
 
     /** The bytes of input, or an IOException when it holds more than limit. */
     private fun readAtMost(input: java.io.InputStream, limit: Int): ByteArray {

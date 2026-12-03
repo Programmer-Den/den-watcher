@@ -21,6 +21,7 @@
     <string name="status_recording">Records the usage and keeps it until the hub has it, for up to a week.</string>
     <string name="status_stopped">Start recording to send this phone\'s usage to the hub.</string>
     <string name="status_last_push">The hub last took the usage on %1$s.</string>
+    <string name="status_away">Away from home, the usage goes to the hub over the internet once an hour.</string>
     <string name="open_hub">Open the hub\'s page</string>
     <string name="no_browser">No browser to open the page.</string>
     <string name="problem_no_address">Scan the hub\'s code to send the usage.</string>
@@ -28,6 +29,11 @@
     <string name="problem_unreachable">The hub does not answer. Is the phone on your home Wi-Fi, and is the address right?</string>
     <string name="problem_not_added">The hub has no phone with this pairing code. Add the phone in the hub\'s Devices with the code above.</string>
     <string name="problem_refused">The hub refused the usage. Is it running Den-Watcher 3.5.0 or newer?</string>
+    <string name="problem_away_unreachable">The hub does not answer over the internet. Is the phone online, and is the away port forwarded on the router?</string>
+    <string name="problem_too_many">The hub took many pushes from this network at once; the rest follows in a few minutes.</string>
+    <string name="problem_away_key">The hub did not take this phone\'s key over the internet. Was the phone removed on the hub, or the hub set up anew? Then clear the app\'s data and add the phone again.</string>
+    <string name="problem_away_certificate">Something else answered at the hub\'s internet address, without the hub\'s certificate. On a hotel or public Wi-Fi, sign in there first. Was the hub set up anew? Then clear the app\'s data and add the phone again.</string>
+    <string name="problem_away_refused">The hub answered over the internet with an error. The usage stays on the phone and is sent again later.</string>
     <string name="battery_title">Battery</string>
     <string name="battery_hint">Some phones stop apps in the background to save battery. If the hub misses hours, let Den-Watcher run without battery restrictions.</string>
     <string name="battery">Battery settings</string>
