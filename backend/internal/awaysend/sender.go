@@ -410,8 +410,9 @@ func (s *Sender) Run(ctx context.Context) {
 				s.asked = s.clock()
 				s.mu.Unlock()
 			}
-			last = time.Now()
 			s.tick(ctx)
+			// After the tick, as a send can take minutes.
+			last = time.Now()
 		}
 	}
 }
