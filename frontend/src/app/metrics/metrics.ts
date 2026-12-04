@@ -310,6 +310,14 @@ export class MetricsService {
     return this.http.get<TownWiFi>('/api/wifi/town', { params: { from, to } });
   }
 
+  /**
+   * Where a PC or laptop was from `from` to `to`, both Unix seconds, by the Wi-Fi it heard: at a phone
+   * nearby that heard much the same, or by the access points placed around town.
+   */
+  deviceWay(from: number, to: number, device: string): Observable<DeviceWay> {
+    return this.http.get<DeviceWay>('/api/device/way', { params: { from, to, device } });
+  }
+
   /** Names a place of the phones' scans; an empty name takes its name away. */
   renamePosition(id: number, name: string): Observable<void> {
     return this.http.put<void>(`/api/wifi/positions/${id}/name`, { name });
@@ -482,6 +490,32 @@ export interface TownTrackPoint {
   meters?: number;
   /** Where the phone's GPS was, and how far that is from the position by Wi-Fi. */
   gps?: { lat: number; lon: number; offMeters?: number };
+}
+
+/** Where a PC or laptop was, by the Wi-Fi it heard, as GET /api/device/way tells. */
+export interface DeviceWay {
+  from: number;
+  to: number;
+  /** Each scan of its Wi-Fi in the range, oldest first. */
+  points: DeviceWayPoint[];
+}
+
+/**
+ * Where one scan of a PC's Wi-Fi places it: by a phone nearby, at that phone's position, or by the
+ * access points placed around town; neither leaves a gap, without `lat`, `lon` and `meters`.
+ */
+export interface DeviceWayPoint {
+  time: number;
+  by?: 'phone' | 'wifi';
+  lat?: number;
+  lon?: number;
+  /** How sure the position is, in meters. */
+  meters?: number;
+  /** The phone that placed it, and how alike what both heard was, in percent. */
+  phone?: string;
+  alike?: number;
+  /** How many of the access points it heard are placed around town. */
+  known: number;
 }
 
 /** A place the phones scanned the Wi-Fi networks at, with all networks heard there. */

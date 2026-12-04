@@ -27,6 +27,7 @@ import { demoHealth } from './health';
 import { DEMO_GROUPS, DemoMachine, FLEET, extraInfoOf, offlineSince, snapshotOf } from './fleet';
 import { DEMO_PHONE, demoPhoneUsage } from './phone-usage';
 import { demoPhoneRoute } from './phone-route';
+import { DEMO_WAY_DEVICE, demoDeviceWay } from './device-way';
 import { demoPhoneScan } from './phone-scan';
 import { demoPhoneWifi } from './phone-wifi';
 import { DEMO_PLACES, demoWifi } from './wifi';
@@ -152,6 +153,18 @@ export class DemoBackend implements HttpBackend {
       const to = Math.min(Number(url.searchParams.get('to')), Math.floor(now) + 1);
       const from = Math.max(Number(url.searchParams.get('from')), to - DEMO_RETENTION_DAYS * 86400);
       return respond(request, demoTownWifi(from, to, Math.floor(now)));
+    }
+    if (request.method === 'GET' && url.pathname === '/api/device/way') {
+      if (machine?.device.kind !== 'pc') {
+        return fail(request, 404, null);
+      }
+      const to = Math.min(Number(url.searchParams.get('to')), Math.floor(now) + 1);
+      const from = Math.max(Number(url.searchParams.get('from')), to - DEMO_RETENTION_DAYS * 86400);
+      // Only the Windows laptop has the Wi-Fi add-on and goes along with the phone.
+      return respond(
+        request,
+        device === DEMO_WAY_DEVICE ? demoDeviceWay(from, to) : { from, to, points: [] },
+      );
     }
     if (request.method === 'GET' && url.pathname.startsWith('/api/phone/')) {
       if (machine?.device.kind !== 'phone') {

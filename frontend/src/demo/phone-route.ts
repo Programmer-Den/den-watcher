@@ -3,7 +3,7 @@ import { drift } from './fleet';
 import { demoPhoneWifi } from './phone-wifi';
 
 /** Where the demo phone's Wi-Fi networks are: home, the office and two cafés, in Hamburg. */
-const PLACES: Record<string, { lat: number; lon: number }> = {
+export const PLACES: Record<string, { lat: number; lon: number }> = {
   Den: { lat: 53.5755, lon: 9.953 },
   Office: { lat: 53.5531, lon: 10.0062 },
   'Vodafone Hotspot': { lat: 53.5548, lon: 10.0011 },

@@ -134,6 +134,10 @@
   <app-phone-wifi />
   <app-phone-route />
 }
+<!-- Where a laptop was, by the Wi-Fi its add-on heard, on a hub that keeps its scans. -->
+@if (isPC() && !isPhone() && !kiosk.on) {
+  <app-device-way />
+}
 
 @let timeline = pageView.view() === 'timeline' && !kiosk.on;
 <!-- A wall display always shows the cards, and takes no clicks to pick another view. -->
