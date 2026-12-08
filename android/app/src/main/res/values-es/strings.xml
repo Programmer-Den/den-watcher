@@ -33,7 +33,7 @@
     <string name="problem_away_key">El hub no aceptó la clave de este teléfono por internet. ¿Se quitó el teléfono del hub o se configuró el hub de nuevo? Entonces borra los datos de la app y vuelve a añadir el teléfono.</string>
     <string name="problem_away_certificate">Otra cosa respondió en la dirección de internet del hub, sin el certificado del hub. En el Wi-Fi de un hotel o de un lugar público, inicia sesión allí primero. ¿Se configuró el hub de nuevo? Entonces borra los datos de la app y vuelve a añadir el teléfono.</string>
     <string name="problem_away_refused">El hub respondió por internet con un error. El uso se queda en el teléfono y se envía de nuevo más tarde.</string>
-    <string name="problem_other_network">En espera: esta no es tu red habitual, así que el móvil no envía nada a la dirección del hub aquí hasta que lo confirmes abajo.</string>
+    <string name="problem_other_network">En espera: esta no es tu red habitual, así que el móvil no envía nada a la dirección del hub aquí hasta que toques «También es mi red».</string>
     <string name="battery_title">Batería</string>
     <string name="battery_hint">Algunos móviles detienen las apps en segundo plano para ahorrar batería. Si al hub le faltan horas, deja que Den-Watcher funcione sin restricciones de batería.</string>
     <string name="battery">Ajustes de batería</string>
