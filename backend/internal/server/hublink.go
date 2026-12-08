@@ -120,8 +120,12 @@ type AwayFollower interface {
 	Asked(hubID, away string)
 }
 
-// ownCode reports whether a request carries the pairing code code.
+// ownCode reports whether a request showed the pairing code code: by a proof
+// or the code itself, as pairedOnly checked, or the code itself.
 func ownCode(r *http.Request, code string) bool {
+	if shown, _ := r.Context().Value(codeShown{}).(bool); shown {
+		return code != ""
+	}
 	given := pairing.Normalize(pairing.Header(r.Header, pairing.CodeHeader))
 	return code != "" && subtle.ConstantTimeCompare([]byte(given), []byte(pairing.Normalize(code))) == 1
 }
