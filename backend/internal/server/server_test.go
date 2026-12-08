@@ -441,6 +441,42 @@ func TestLocalNetworkOnly(t *testing.T) {
 	}
 }
 
+func TestLocalNetworkOnlyRefusesWhatAProxyForwardedFromOutside(t *testing.T) {
+	tests := []struct {
+		header, value string
+		wantStatus    int
+	}{
+		{"X-Forwarded-For", "192.168.1.20", http.StatusOK},
+		{"X-Forwarded-For", "192.168.1.20, 10.0.0.1", http.StatusOK},
+		{"X-Forwarded-For", "8.8.8.8", http.StatusForbidden},
+		{"X-Forwarded-For", "192.168.1.20, 8.8.8.8", http.StatusForbidden},
+		{"X-Forwarded-For", "unknown", http.StatusForbidden},
+		{"X-Real-IP", "fd00::5", http.StatusOK},
+		{"X-Real-IP", "2001:db8::1", http.StatusForbidden},
+		{"Forwarded", `for=192.168.1.20;proto=https`, http.StatusOK},
+		{"Forwarded", `for="[fd00::5]:4711"`, http.StatusOK},
+		{"Forwarded", `for=192.168.1.20:4711, for=8.8.8.8`, http.StatusForbidden},
+		{"Forwarded", `For="[2001:db8::1]"`, http.StatusForbidden},
+		{"Forwarded", `for=_hidden`, http.StatusForbidden},
+		{"Forwarded", `proto=https`, http.StatusOK},
+	}
+	handler := newHandler(device(fakeCollector{}, nil), 0, site)
+
+	for _, tt := range tests {
+		t.Run(tt.header+" "+tt.value, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, "/api/metrics", nil)
+			req.RemoteAddr = "127.0.0.1:5000"
+			req.Host = "192.168.1.9:9393"
+			req.Header.Set(tt.header, tt.value)
+			rec := httptest.NewRecorder()
+			handler.ServeHTTP(rec, req)
+			if rec.Code != tt.wantStatus {
+				t.Errorf("status = %d, want %d", rec.Code, tt.wantStatus)
+			}
+		})
+	}
+}
+
 type fakeHistory struct {
 	from, to time.Time
 	// newest is when the newest reading is from; zero when there is none.

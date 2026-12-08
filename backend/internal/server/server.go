@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"net/netip"
 	"path"
 	"regexp"
 	"strings"
@@ -573,13 +574,52 @@ func withHeaders(next http.Handler) http.Handler {
 
 // localNetworkOnly refuses requests whose sender is not on the local network,
 // as the lan package defines it. It reads the address of the TCP connection,
-// not a header a client could fake.
+// not a header a client could fake. Behind a reverse proxy that connection
+// is the proxy's, which is local, so it also refuses a request a proxy
+// forwarded for an address outside the local network, as one reachable
+// from the internet does: a header only refuses, it never lets a request in.
 func localNetworkOnly(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !lan.Default.LocalAddrPort(r.RemoteAddr) {
+		if !lan.Default.LocalAddrPort(r.RemoteAddr) || !forwardedLocal(r.Header) {
 			http.Error(w, "only reachable from the local network", http.StatusForbidden)
 			return
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// forwardedLocal reports whether every address a proxy named in the
+// X-Forwarded-For, X-Real-IP and Forwarded headers is on the local network;
+// true without them. A name that is no address, such as "unknown" or an
+// obfuscated one, is not.
+func forwardedLocal(header http.Header) bool {
+	var names []string
+	for _, value := range header.Values("X-Forwarded-For") {
+		names = append(names, strings.Split(value, ",")...)
+	}
+	names = append(names, header.Values("X-Real-IP")...)
+	for _, value := range header.Values("Forwarded") {
+		for element := range strings.SplitSeq(value, ",") {
+			for pair := range strings.SplitSeq(element, ";") {
+				if key, name, ok := strings.Cut(strings.TrimSpace(pair), "="); ok && strings.EqualFold(key, "for") {
+					names = append(names, name)
+				}
+			}
+		}
+	}
+	for _, name := range names {
+		name = strings.Trim(strings.TrimSpace(name), `"`)
+		addr, err := netip.ParseAddr(strings.Trim(name, "[]"))
+		if err != nil {
+			addrPort, portErr := netip.ParseAddrPort(name)
+			if portErr != nil {
+				return false
+			}
+			addr = addrPort.Addr()
+		}
+		if !lan.Default.Local(addr) {
+			return false
+		}
+	}
+	return true
 }
