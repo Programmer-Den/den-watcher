@@ -28,7 +28,8 @@ export interface PasswordDialogData {
     | 'backup'
     | 'statusPassword'
     | 'internetCheck'
-    | 'deleteRoute';
+    | 'deleteRoute'
+    | 'locationLock';
   /** The name of the device that is changed; empty for a backup and the status page's password. */
   deviceName: string;
   /** For renaming: the new name. */
@@ -37,6 +38,8 @@ export interface PasswordDialogData {
   kind?: DeviceKind;
   /** For removing: whether the device is a phone, whose route and Wi-Fi stay on the Wi-Fi map. */
   phone?: boolean;
+  /** For the location lock: whether it is locked or unlocked. */
+  locked?: boolean;
   /** For deleting a day of a phone's route: the day, as the page writes it. */
   day?: string;
   /** Whether the password has been chosen; if not, this change chooses it. */
@@ -123,6 +126,10 @@ export class PasswordDialog {
         return this.i18n.t('passwordDialog.internetCheck');
       case 'deleteRoute':
         return this.i18n.t('passwordDialog.deleteRoute', { device, day: this.data.day ?? '' });
+      case 'locationLock':
+        return this.i18n.t(
+          this.data.locked ? 'passwordDialog.locationLock' : 'passwordDialog.locationUnlock',
+        );
     }
   });
 
@@ -147,6 +154,12 @@ export class PasswordDialog {
         return this.i18n.t('passwordDialog.confirmInternetCheck');
       case 'deleteRoute':
         return this.i18n.t('passwordDialog.confirmDelete');
+      case 'locationLock':
+        return this.i18n.t(
+          this.data.locked
+            ? 'passwordDialog.confirmLocationLock'
+            : 'passwordDialog.confirmLocationUnlock',
+        );
     }
   });
 

@@ -165,6 +165,9 @@ export const es: Messages = {
   'changeLog.deleteRoute': 'Se borró la ruta de {name} del {day}',
   'changeLog.backup': 'Se descargó una copia de seguridad',
   'changeLog.statusPassword': 'Se cambió la contraseña de la página de estado remota',
+  'changeLog.locationLockOn':
+    'Se bloquearon con la contraseña los lugares de los móviles y portátiles',
+  'changeLog.locationLockOff': 'Se desbloquearon los lugares de los móviles y portátiles',
   'changeLog.password': 'Se eligió la contraseña',
   'changeLog.wrongPassword': 'Se probó una contraseña incorrecta',
   'changeLog.wrongPasswordFor': 'Se probó una contraseña incorrecta para {name}',
@@ -319,6 +322,12 @@ export const es: Messages = {
   'passwordDialog.confirmDelete': 'Borrar',
   'passwordDialog.statusPassword': '¿Establecer la contraseña de la página de estado remota?',
   'passwordDialog.confirmStatus': 'Establecer',
+  'passwordDialog.locationLock':
+    '¿Bloquear con la contraseña los lugares de los móviles y portátiles?',
+  'passwordDialog.locationUnlock':
+    '¿Volver a mostrar a toda la red los lugares de los móviles y portátiles?',
+  'passwordDialog.confirmLocationLock': 'Bloquear',
+  'passwordDialog.confirmLocationUnlock': 'Desbloquear',
   'history.unit': 'Unidad del periodo mostrado',
   'history.range': 'Periodo mostrado',
   'history.unreachableStale':
@@ -877,6 +886,17 @@ export const es: Messages = {
   'internetCheck.save': 'Guardar destinos',
   'internetCheck.saved': 'Guardado. Los dispositivos los usan desde su próxima medición.',
   'internetCheck.failed': 'No se pudieron leer los destinos.',
+  'locationLock.title': 'Bloqueo de lugares',
+  'locationLock.hint':
+    'Las rutas, los lugares Wi-Fi y los trayectos muestran dónde estuvieron los móviles y portátiles. Bloqueados, un navegador necesita la contraseña una vez para verlos; lo demás sigue abierto a la red.',
+  'locationLock.on': 'Los lugares están bloqueados.',
+  'locationLock.off': 'Toda la red ve los lugares.',
+  'locationLock.lock': 'Bloquear',
+  'locationLock.unlock': 'Desbloquear',
+  'locationLock.locked': 'Los lugares de los móviles y portátiles están bloqueados en este hub.',
+  'locationLock.show': 'Mostrar',
+  'locationLock.wrong': 'La contraseña es incorrecta.',
+  'locationLock.failed': 'No se pudo conectar con el hub.',
   'passwordDialog.internetCheck':
     '¿Cambiar los destinos de la comprobación de Internet para todos los dispositivos?',
   'passwordDialog.confirmInternetCheck': 'Cambiar',

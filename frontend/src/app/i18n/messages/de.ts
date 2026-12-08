@@ -165,6 +165,8 @@ export const de: Messages = {
   'changeLog.deleteRoute': 'Die Route von {name} am {day} gelöscht',
   'changeLog.backup': 'Eine Sicherung heruntergeladen',
   'changeLog.statusPassword': 'Das Passwort der Statusseite für unterwegs geändert',
+  'changeLog.locationLockOn': 'Die Orte der Handys und Laptops hinter dem Passwort gesperrt',
+  'changeLog.locationLockOff': 'Die Orte der Handys und Laptops entsperrt',
   'changeLog.password': 'Das Passwort gewählt',
   'changeLog.wrongPassword': 'Ein falsches Passwort versucht',
   'changeLog.wrongPasswordFor': 'Ein falsches Passwort für {name} versucht',
@@ -320,6 +322,11 @@ export const de: Messages = {
   'passwordDialog.confirmDelete': 'Löschen',
   'passwordDialog.statusPassword': 'Das Passwort der Statusseite für unterwegs setzen?',
   'passwordDialog.confirmStatus': 'Setzen',
+  'passwordDialog.locationLock': 'Die Orte der Handys und Laptops hinter dem Passwort sperren?',
+  'passwordDialog.locationUnlock':
+    'Die Orte der Handys und Laptops wieder allen im Netzwerk zeigen?',
+  'passwordDialog.confirmLocationLock': 'Sperren',
+  'passwordDialog.confirmLocationUnlock': 'Entsperren',
   'history.unit': 'Einheit des angezeigten Zeitraums',
   'history.range': 'Angezeigter Zeitraum',
   'history.unreachableStale':
@@ -878,6 +885,17 @@ export const de: Messages = {
   'internetCheck.save': 'Ziele speichern',
   'internetCheck.saved': 'Gespeichert. Die Geräte prüfen ab ihrer nächsten Messung damit.',
   'internetCheck.failed': 'Die Ziele konnten nicht gelesen werden.',
+  'locationLock.title': 'Ortssperre',
+  'locationLock.hint':
+    'Wege, WLAN-Orte und Strecken zeigen, wo die Handys und Laptops waren. Gesperrt braucht ein Browser einmal das Passwort, um sie zu sehen; alles andere bleibt im Netzwerk offen.',
+  'locationLock.on': 'Die Orte sind gesperrt.',
+  'locationLock.off': 'Alle im Netzwerk sehen die Orte.',
+  'locationLock.lock': 'Sperren',
+  'locationLock.unlock': 'Entsperren',
+  'locationLock.locked': 'Die Orte der Handys und Laptops sind auf diesem Hub gesperrt.',
+  'locationLock.show': 'Zeigen',
+  'locationLock.wrong': 'Das Passwort ist falsch.',
+  'locationLock.failed': 'Der Hub war nicht erreichbar.',
   'passwordDialog.internetCheck': 'Die Ziele der Internetprüfung für alle Geräte ändern?',
   'passwordDialog.confirmInternetCheck': 'Ändern',
 };

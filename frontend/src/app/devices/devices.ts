@@ -156,6 +156,14 @@ export interface InternetCheck {
   max: number;
 }
 
+/** The body of GET /api/location-lock: whether where the phones and laptops were is locked. */
+export interface LocationLock {
+  /** Whether it is shown only to a browser that gave the password. */
+  locked: boolean;
+  /** Whether this browser gave it, so it sees them while they are locked. */
+  unlocked: boolean;
+}
+
 /**
  * The body of GET /api/status-page: the remote status page, a minimal page on a port of its own
  * for outside the local network, set up with STATUS_ADDR.
@@ -431,6 +439,24 @@ export class DeviceService {
    */
   setInternetCheck(targets: string[], password: string): Observable<void> {
     return this.http.put<void>('/api/internet-check', { targets, password });
+  }
+
+  /** Reads whether where the phones and laptops were is locked behind the password. */
+  locationLock(): Observable<LocationLock> {
+    return this.http.get<LocationLock>('/api/location-lock');
+  }
+
+  /**
+   * Locks or unlocks where the phones and laptops were, guarded by the password for changing
+   * devices; the browser that locks it keeps seeing it.
+   */
+  setLocationLock(locked: boolean, password: string): Observable<void> {
+    return this.http.put<void>('/api/location-lock', { locked, password });
+  }
+
+  /** Lets this browser see where the phones and laptops were while that is locked. */
+  unlockLocations(password: string): Observable<void> {
+    return this.http.post<void>('/api/location-lock/unlock', { password });
   }
 
   /** Reads whether the hub has a remote status page, and where. */

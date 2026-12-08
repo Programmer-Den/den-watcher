@@ -26,6 +26,7 @@ import (
 	"github.com/Programmer-Den/den-watcher/backend/internal/history"
 	"github.com/Programmer-Den/den-watcher/backend/internal/hub"
 	"github.com/Programmer-Den/den-watcher/backend/internal/layout"
+	"github.com/Programmer-Den/den-watcher/backend/internal/locationlock"
 	"github.com/Programmer-Den/den-watcher/backend/internal/metrics"
 	"github.com/Programmer-Den/den-watcher/backend/internal/netcheck"
 	"github.com/Programmer-Den/den-watcher/backend/internal/pairing"
@@ -385,6 +386,11 @@ func withHistory(ctx context.Context, sampler *metrics.Sampler, store *history.S
 		return server.Site{}, nil, err
 	}
 
+	locations, err := locationlock.Open(ctx, store.DB())
+	if err != nil {
+		return server.Site{}, nil, err
+	}
+
 	internetChoice, err := netcheck.Open(ctx, store.DB())
 	if err != nil {
 		return server.Site{}, nil, err
@@ -469,6 +475,7 @@ func withHistory(ctx context.Context, sampler *metrics.Sampler, store *history.S
 		Layout:          pageLayout,
 		Places:          wifiPlaces,
 		EnergyPrice:     energyPrice,
+		LocationLock:    locations,
 		Backups:         store,
 		Events:          happenings,
 		Changes:         changes,

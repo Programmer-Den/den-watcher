@@ -344,6 +344,10 @@ Once the hub's code is scanned, *Open the hub's page* in the app opens the hub's
 
 Before you put the app on a phone someone else uses, read [Intended use](../README.md#intended-use): the times the phone was at home and in use tell a lot about that person.
 
+### Lock where phones and laptops were
+
+The page shows everyone on the home network where the phones and laptops were: their routes, Wi-Fi places and ways. To keep that from guests on your Wi-Fi, open *Devices* › *Location lock* on the hub's page and tap *Lock*, with the password for changing devices. A browser then sees the locations only after it gave that password once (it is remembered for 30 days); everything else on the page stays open to the network. *Unlock* shows them to everyone again.
+
 ## 5. Show the router
 
 The hub can show your router as a device of its own, with its availability and charts, even though the router cannot run den-watcher: the hub asks the router itself, over the local network.

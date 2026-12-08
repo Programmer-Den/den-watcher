@@ -59,6 +59,7 @@ describe('ManageMenu', () => {
       'Add a device',
       'Energy price',
       'Internet check',
+      'Location lock',
       'Backup',
       'Changes made with the password',
     ]);
@@ -74,6 +75,7 @@ describe('ManageMenu', () => {
       'Group devices',
       'Energy price',
       'Internet check',
+      'Location lock',
       'Remote status page',
       "This device's pairing code",
       'Backup',
@@ -85,7 +87,7 @@ describe('ManageMenu', () => {
     http.expectOne('/api/pairing').flush('no', { status: 404, statusText: 'Not Found' });
     http.expectOne('/api/status-page').flush('no', { status: 404, statusText: 'Not Found' });
 
-    expect(entries()).toHaveLength(5);
+    expect(entries()).toHaveLength(6);
   });
 
   it('closes and opens the dialog of the entry picked, with what it needs', () => {
