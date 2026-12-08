@@ -101,7 +101,7 @@ class MainActivity : Screen() {
     private fun dotColor(recording: Boolean, problem: Problem?): Int = when {
         !recording -> R.color.off
         problem == null -> R.color.ok
-        problem == Problem.NOT_HOME || problem == Problem.NO_ADDRESS || problem == Problem.TOO_MANY -> R.color.waiting
+        problem == Problem.NOT_HOME || problem == Problem.NO_ADDRESS || problem == Problem.TOO_MANY || problem == Problem.OTHER_NETWORK -> R.color.waiting
         else -> R.color.error
     }
 
@@ -116,5 +116,6 @@ class MainActivity : Screen() {
         Problem.AWAY_KEY -> R.string.problem_away_key
         Problem.AWAY_CERTIFICATE -> R.string.problem_away_certificate
         Problem.AWAY_REFUSED -> R.string.problem_away_refused
+        Problem.OTHER_NETWORK -> R.string.problem_other_network
     }
 }

@@ -213,7 +213,11 @@ object Recorder {
         val unmetered = unmetered(context)
         val onUsual = network != null && network in settings.usualNetworks
         val tried = unmetered && !Hub.waits(address, network, settings.usualNetworks, settings.unreachable, System.currentTimeMillis() / 1000)
-        val homeProblem = if (tried) send(context, settings, store, address, url, network, snapshot(), own = false) else null
+        val homeProblem = when {
+            !tried -> null
+            Hub.strange(network, settings.usualNetworks) -> otherNetwork(context, settings, address, url, network!!)
+            else -> send(context, settings, store, address, url, network, snapshot(), own = false)
+        }
         if (tried && homeProblem == null) {
             // Home again: what happened away is over, and the next time away
             // the away port is tried at once.
@@ -251,6 +255,31 @@ object Recorder {
                 settings.nextAway = Away.next(settings.awayFailures, now)
             }
         }
+    }
+
+    /**
+     * On a network that is not a usual one, only checks whether something
+     * answers at the hub's address, and sends nothing: when it does, asks
+     * once per network whether it is the user's own (see checkNetwork), and
+     * returns OTHER_NETWORK; when not, notes it as unreachable there, so it
+     * is checked again only after a while, and returns UNREACHABLE.
+     */
+    private fun otherNetwork(context: Context, settings: Settings, address: String, url: String, network: String): Problem {
+        if (Hub.answers(url)) {
+            synchronized(hubLock) {
+                if (settings.hubAddress == address && network != settings.otherNetwork) {
+                    settings.otherNetwork = network
+                    OtherNetworkNotice.show(context, network)
+                }
+            }
+            return Problem.OTHER_NETWORK
+        }
+        synchronized(hubLock) {
+            if (settings.hubAddress == address) {
+                settings.unreachable = Hub.place(address, network) to System.currentTimeMillis() / 1000
+            }
+        }
+        return Problem.UNREACHABLE
     }
 
     /** Keeps why the push to the hub at address failed, unless another hub was scanned meanwhile. */

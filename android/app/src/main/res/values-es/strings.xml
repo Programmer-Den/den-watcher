@@ -33,6 +33,7 @@
     <string name="problem_away_key">El hub no aceptó la clave de este teléfono por internet. ¿Se quitó el teléfono del hub o se configuró el hub de nuevo? Entonces borra los datos de la app y vuelve a añadir el teléfono.</string>
     <string name="problem_away_certificate">Otra cosa respondió en la dirección de internet del hub, sin el certificado del hub. En el Wi-Fi de un hotel o de un lugar público, inicia sesión allí primero. ¿Se configuró el hub de nuevo? Entonces borra los datos de la app y vuelve a añadir el teléfono.</string>
     <string name="problem_away_refused">El hub respondió por internet con un error. El uso se queda en el teléfono y se envía de nuevo más tarde.</string>
+    <string name="problem_other_network">En espera: esta no es tu red habitual, así que el móvil no envía nada a la dirección del hub aquí hasta que toques «También es mi red».</string>
     <string name="battery_title">Batería</string>
     <string name="battery_hint">Algunos móviles detienen las apps en segundo plano para ahorrar batería. Si al hub le faltan horas, deja que Den-Watcher funcione sin restricciones de batería.</string>
     <string name="battery">Ajustes de batería</string>
@@ -67,8 +68,8 @@
     <string name="channel_name">Registro</string>
     <string name="channel_description">Se muestra mientras la app registra el uso, como pide Android.</string>
     <string name="notification_title">Registrando el uso de este móvil</string>
-    <string name="network_title">Hub alcanzado en otra red</string>
-    <string name="network_notice">El hub respondió en %1$s, no en tu red habitual. Si no estás en casa, otro dispositivo puede tener aquí la dirección del hub y recibir el uso de este móvil.</string>
+    <string name="network_title">La dirección del hub responde en otra red</string>
+    <string name="network_notice">Algo responde en la dirección del hub en %1$s, no en tu red habitual. El móvil no envía nada ahí hasta que toques También es mi red: fuera de casa, otro dispositivo puede tener la dirección del hub y recibiría la ruta y el uso de este móvil.</string>
     <string name="network_usual">También es mi red</string>
     <string name="network_channel_name">Otras redes</string>
     <string name="network_channel_description">Cuando el hub responde en una red distinta de la habitual.</string>
