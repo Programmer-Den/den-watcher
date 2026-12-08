@@ -62,6 +62,7 @@ class HubActivity : Activity() {
             }
         }
         findViewById<Button>(R.id.hub_send_here).setOnClickListener { sendHere() }
+        findViewById<Button>(R.id.hub_home_too).setOnClickListener { homeToo() }
     }
 
     override fun onResume() {
@@ -100,10 +101,27 @@ class HubActivity : Activity() {
         show()
     }
 
+    /**
+     * Makes the network the device is on a home network too, as a second
+     * Wi-Fi at home or a new router; the service, started again, tells the
+     * hub at once.
+     */
+    private fun homeToo() {
+        val state = HubState(this)
+        val network = Networks.current(this) ?: return
+        state.homes = state.homes + network
+        state.away = false
+        if (state.wanted) {
+            HubService.start(this)
+        }
+        show()
+    }
+
     fun show() {
         val state = HubState(this)
         findViewById<TextView>(R.id.hub_status).text = HubService.statusText(this)
-        val page = if (state.wanted && state.running) HubConfig.pageUrl(LanAddress.ipv4(this)) else null
+        // Away from home only this device sees the page, so no code to scan.
+        val page = if (state.wanted && state.running && !state.away) HubConfig.pageUrl(LanAddress.ipv4(this)) else null
         val code = findViewById<ImageView>(R.id.hub_code)
         if (page != shownCode) {
             code.setImageBitmap(page?.let(::drawCode))
@@ -113,6 +131,7 @@ class HubActivity : Activity() {
         code.visibility = if (showCode) View.VISIBLE else View.GONE
         findViewById<View>(R.id.hub_code_hint).visibility = code.visibility
         findViewById<View>(R.id.hub_open).isEnabled = state.wanted && state.running
+        findViewById<View>(R.id.hub_home_too).visibility = if (state.wanted && state.away) View.VISIBLE else View.GONE
         // Only while this device's recording sends to its own hub.
         val settings = Settings(this)
         val own = settings.hubAddress == HubConfig.LOCAL_ADDRESS

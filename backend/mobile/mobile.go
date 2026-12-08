@@ -160,6 +160,15 @@ func SetNetwork(servers, addresses string) error {
 	return nil
 }
 
+// SetHome tells den-watcher whether the device is on its home network, as
+// the app tells it apart. Away from it, the hub answers and asks only this
+// device itself: on a café's or hotel's Wi-Fi every guest has a private
+// address, which would see the hub's page. The app calls it before Start and
+// with every SetNetwork; until then the hub counts as at home.
+func SetHome(home bool) {
+	lan.SetOwnOnly(!home)
+}
+
 // setServers puts the resolver that asks dnsServers in place, once, and has
 // it ask addrs from now on, unless there are none.
 func setServers(addrs []string) {

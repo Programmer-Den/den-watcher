@@ -45,4 +45,17 @@ class HubConfigTest {
     fun theOwnRecordingSendsToTheHubNextToIt() {
         assertEquals("http://127.0.0.1:9393/api/phone/minutes", HubAddress.pushUrl(HubConfig.LOCAL_ADDRESS))
     }
+
+    @Test
+    fun theFirstNetworkBecomesHomeAndOthersAreAway() {
+        val home = "192.168.1.0/24 via 192.168.1.1"
+        val cafe = "10.0.0.0/24 via 10.0.0.1"
+        assertEquals(setOf(home), HubConfig.homes(home, emptySet()))
+        assertEquals(setOf(home), HubConfig.homes(cafe, setOf(home)))
+        assertEquals(emptySet<String>(), HubConfig.homes(null, emptySet()))
+        assertEquals(true, HubConfig.atHome(home, setOf(home)))
+        assertEquals(false, HubConfig.atHome(cafe, setOf(home)))
+        // Without an IPv4 network, as on mobile data, it is never home.
+        assertEquals(false, HubConfig.atHome(null, setOf(home)))
+    }
 }

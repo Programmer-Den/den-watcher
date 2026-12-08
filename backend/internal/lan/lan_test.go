@@ -173,3 +173,26 @@ func TestInterfaceAddrsFallsBackOnTheAddressesToldWhereTheSystemRefuses(t *testi
 		t.Errorf("InterfaceAddrs() = %v, %v, want the system's own list", got, err)
 	}
 }
+
+func TestOwnOnlyLetsOnlyTheMachineItselfIn(t *testing.T) {
+	SetOwnOnly(true)
+	t.Cleanup(func() { SetOwnOnly(false) })
+	checker := &Checker{Interfaces: func() ([]net.Addr, error) { return nil, nil }}
+	for _, addr := range []string{"127.0.0.1", "::1", "::ffff:127.0.0.1"} {
+		if !checker.Local(netip.MustParseAddr(addr)) {
+			t.Errorf("Local(%s) = false while away, want true", addr)
+		}
+	}
+	for _, addr := range []string{"192.168.1.20", "10.0.0.5", "fd00::1", "fe80::1"} {
+		if checker.Local(netip.MustParseAddr(addr)) {
+			t.Errorf("Local(%s) = true while away, want false", addr)
+		}
+	}
+	if err := Control("tcp", "192.168.1.20:9393", nil); err == nil {
+		t.Error("Control(192.168.1.20) = nil while away, want an error")
+	}
+	SetOwnOnly(false)
+	if !checker.Local(netip.MustParseAddr("192.168.1.20")) {
+		t.Error("Local(192.168.1.20) = false at home again, want true")
+	}
+}
