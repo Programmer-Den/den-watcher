@@ -7,8 +7,6 @@ import (
 	"net"
 	"net/netip"
 	"sync"
-
-	"github.com/Programmer-Den/den-watcher/backend/internal/password"
 )
 
 const (
@@ -85,14 +83,30 @@ func (l *limitListener) release(client netip.Addr) {
 	}
 }
 
-// connClient is the client a connection comes from, as password.Client
-// counts them; the zero address when it cannot be told.
+// clientPrefix is how many bits of an IPv6 address make one client for the
+// connections: a /56, the least a provider or a server host commonly hands
+// one customer, as someone with many /64s could otherwise take every
+// connection with a few clients.
+const clientPrefix = 56
+
+// connClient is the client a connection comes from; the zero address when it
+// cannot be told.
 func connClient(conn net.Conn) netip.Addr {
 	addrPort, err := netip.ParseAddrPort(conn.RemoteAddr().String())
 	if err != nil {
 		return netip.Addr{}
 	}
-	return password.Client(addrPort.Addr())
+	return client(addrPort.Addr())
+}
+
+// client is who opens connections from addr: the address itself, or for
+// IPv6 its clientPrefix network.
+func client(addr netip.Addr) netip.Addr {
+	addr = addr.Unmap().WithZone("")
+	if addr.Is6() {
+		return netip.PrefixFrom(addr, clientPrefix).Masked().Addr()
+	}
+	return addr
 }
 
 type limitConn struct {

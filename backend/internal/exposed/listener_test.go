@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io"
 	"net"
+	"net/netip"
 	"testing"
 	"time"
 )
@@ -62,5 +63,20 @@ func TestOneClientCannotHoldEveryConnection(t *testing.T) {
 	case <-accepted:
 	case <-time.After(5 * time.Second):
 		t.Error("a connection after one of the client closed was not accepted")
+	}
+}
+
+func TestAnIPv6ClientIsItsSlash56(t *testing.T) {
+	same := []string{"2001:db8:0:1::5", "2001:db8:0:2::9", "2001:db8:0:ff:abcd::1"}
+	for _, addr := range same {
+		if got := client(netip.MustParseAddr(addr)); got != netip.MustParseAddr("2001:db8::") {
+			t.Errorf("client(%s) = %s, want 2001:db8::", addr, got)
+		}
+	}
+	if got := client(netip.MustParseAddr("2001:db8:0:100::1")); got != netip.MustParseAddr("2001:db8:0:100::") {
+		t.Errorf("client(2001:db8:0:100::1) = %s, want 2001:db8:0:100::", got)
+	}
+	if got := client(netip.MustParseAddr("::ffff:192.0.2.7")); got != netip.MustParseAddr("192.0.2.7") {
+		t.Errorf("client(::ffff:192.0.2.7) = %s, want 192.0.2.7", got)
 	}
 }
