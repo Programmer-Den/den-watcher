@@ -81,6 +81,26 @@ class HubCardTest {
     }
 
     @Test
+    fun awayFromHomeThePageIsOnlyForThisDevice() {
+        val app = RuntimeEnvironment.getApplication()
+        HubState(app).running = true
+        HubState(app).away = true
+        LanAddress.lookup = { "10.0.0.7" }
+        val controller = Robolectric.buildActivity(HubActivity::class.java).setup()
+        try {
+            val activity = controller.get()
+            shadowOf(android.os.Looper.getMainLooper()).idle()
+            assertTrue(activity.findViewById<TextView>(R.id.hub_status).text.startsWith("The hub is running, but only for this device"))
+            assertEquals(View.GONE, activity.findViewById<View>(R.id.hub_code).visibility)
+            assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.hub_home_too).visibility)
+            assertTrue(activity.findViewById<View>(R.id.hub_open).isEnabled)
+        } finally {
+            controller.pause().stop().destroy()
+            HubState(app).away = false
+        }
+    }
+
+    @Test
     fun switchingTheHubOffStopsIt() {
         val app = RuntimeEnvironment.getApplication()
         val controller = Robolectric.buildActivity(HubActivity::class.java).setup()

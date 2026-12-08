@@ -75,10 +75,19 @@ class HubService : Service() {
      * Each time, also while it runs, the hub is told the network's DNS
      * servers and this device's addresses, which it cannot read on Android
      * and which change with the network: a hub started before the Wi-Fi was
-     * up, as after the device started, has neither yet.
+     * up, as after the device started, has neither yet. It is told first
+     * whether the device is on its home network (see HubConfig.homes).
      */
     private fun keepRunning() {
         val state = HubState(this)
+        val network = Networks.current(this)
+        state.homes = HubConfig.homes(network, state.homes)
+        val home = HubConfig.atHome(network, state.homes)
+        Mobile.setHome(home)
+        if (state.away == home) {
+            state.away = !home
+            getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(this))
+        }
         try {
             Mobile.setNetwork(LanAddress.dnsServers(this), LanAddress.addresses(this))
         } catch (_: Exception) {
@@ -179,6 +188,7 @@ class HubService : Service() {
                 !state.wanted -> context.getString(R.string.hub_off)
                 state.failure.isNotEmpty() && !state.running -> context.getString(R.string.hub_failed, state.failure)
                 !state.running -> context.getString(R.string.hub_starting)
+                state.away -> context.getString(R.string.hub_running_away)
                 else -> LanAddress.ipv4(context)?.let { context.getString(R.string.hub_running, "$it:${HubConfig.PORT}") }
                     ?: context.getString(R.string.hub_running_no_network)
             }

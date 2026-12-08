@@ -34,6 +34,14 @@
         android:text="@string/hub_code_hint"
         android:visibility="gone" />
 
+    <!-- Only while the device is away from its home networks (see HubConfig.homes). -->
+    <Button
+        android:id="@+id/hub_home_too"
+        style="@style/Button.Outlined"
+        android:layout_marginTop="8dp"
+        android:text="@string/hub_home_too"
+        android:visibility="gone" />
+
     <Switch
         android:id="@+id/hub_run"
         style="@style/CollectGroup"

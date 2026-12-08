@@ -25,9 +25,21 @@ class HubState(context: Context) {
         get() = prefs.getString(FAILURE, "") ?: ""
         set(value) = prefs.edit().putString(FAILURE, value).apply()
 
+    /** The networks the hub serves the others on (see HubConfig.homes). */
+    var homes: Set<String>
+        get() = prefs.getStringSet(HOMES, null).orEmpty()
+        set(value) = prefs.edit().putStringSet(HOMES, value).apply()
+
+    /** Whether the device is away from homes, so the hub serves only itself, as HubService last saw. */
+    var away: Boolean
+        get() = prefs.getBoolean(AWAY, false)
+        set(value) = prefs.edit().putBoolean(AWAY, value).apply()
+
     private companion object {
         const val WANTED = "wanted"
         const val RUNNING = "running"
         const val FAILURE = "failure"
+        const val HOMES = "homes"
+        const val AWAY = "away"
     }
 }

@@ -47,6 +47,18 @@ func InterfaceAddrs() ([]net.Addr, error) {
 	return addrs, err
 }
 
+// ownOnly is set while the machine is away from its home network; see
+// SetOwnOnly.
+var ownOnly atomic.Bool
+
+// SetOwnOnly makes every Checker count only the machine itself (loopback) as
+// local while on, for a hub that left its home network, such as the Android
+// hub app on a phone in a café: every guest there has a private address, so
+// the hub would show its page to them and talk to their devices.
+func SetOwnOnly(on bool) {
+	ownOnly.Store(on)
+}
+
 // Checker decides whether an address is on the local network. Loopback,
 // private (RFC 1918 and IPv6 unique local) and link-local addresses always
 // are. A global IPv6 address is too when it lies in the subnet of one of the
@@ -67,6 +79,9 @@ var Default = &Checker{}
 // Local reports whether addr is on the local network.
 func (c *Checker) Local(addr netip.Addr) bool {
 	addr = addr.Unmap()
+	if ownOnly.Load() {
+		return addr.IsLoopback()
+	}
 	if addr.IsLoopback() || addr.IsPrivate() || addr.IsLinkLocalUnicast() {
 		return true
 	}

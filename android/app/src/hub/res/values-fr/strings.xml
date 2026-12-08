@@ -3,6 +3,8 @@
     <string name="hub_title">Hub</string>
     <string name="hub_running">Le hub tourne à l\'adresse %1$s.</string>
     <string name="hub_running_no_network">Le hub tourne, mais cet appareil n\'est connecté à aucun réseau.</string>
+    <string name="hub_running_away">Le hub tourne, mais seulement pour cet appareil : ce n\'est pas votre réseau domestique, donc les autres appareils ne voient pas sa page ici.</string>
+    <string name="hub_home_too">C\'est aussi mon réseau domestique</string>
     <string name="hub_starting">Le hub démarre…</string>
     <string name="hub_off">Le hub est désactivé.</string>
     <string name="hub_failed">Le hub s\'est arrêté : %1$s. Il réessaie chaque minute.</string>

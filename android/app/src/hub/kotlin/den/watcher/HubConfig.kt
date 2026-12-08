@@ -50,6 +50,19 @@ object HubConfig {
         return if (id.isEmpty() || id in RESERVED) "Hub phone" else name
     }
 
+    /**
+     * The home networks after the device joined network (see Networks): the
+     * first one it runs on becomes home. Away from them the hub shows its
+     * page and talks only to this device, as every guest on a café's Wi-Fi
+     * has a private address too. No network at all, as on mobile data, is
+     * never home.
+     */
+    fun homes(network: String?, homes: Set<String>): Set<String> =
+        if (network != null && homes.isEmpty()) setOf(network) else homes
+
+    /** Whether network is one of homes. */
+    fun atHome(network: String?, homes: Set<String>): Boolean = network != null && network in homes
+
     /** The hub's page at an address of this device, such as 192.168.1.20, or null without one. */
     fun pageUrl(ip: String?): String? = ip?.let { "http://${if (':' in it) "[$it]" else it}:$PORT/" }
 }

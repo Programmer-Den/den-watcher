@@ -51,6 +51,12 @@ class HubScreenshots {
     }
 
     @Test
+    fun away() = shot("hub-8-away") {
+        running = true
+        away = true
+    }
+
+    @Test
     fun otherHub() = shot("hub-7-other-hub", otherHub = "192.168.1.30:9393") { running = true }
 
     /**

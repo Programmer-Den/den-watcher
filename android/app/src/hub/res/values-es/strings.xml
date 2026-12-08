@@ -3,6 +3,8 @@
     <string name="hub_title">Hub</string>
     <string name="hub_running">El hub está funcionando en %1$s.</string>
     <string name="hub_running_no_network">El hub está funcionando, pero este dispositivo no está en ninguna red.</string>
+    <string name="hub_running_away">El hub está funcionando, pero solo para este dispositivo: esta no es tu red de casa, así que los demás dispositivos no ven su página aquí.</string>
+    <string name="hub_home_too">Esta también es mi red de casa</string>
     <string name="hub_starting">El hub se está iniciando…</string>
     <string name="hub_off">El hub está apagado.</string>
     <string name="hub_failed">El hub se ha detenido: %1$s. Lo vuelve a intentar cada minuto.</string>

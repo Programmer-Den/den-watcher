@@ -6,6 +6,8 @@
     <string name="hub_title">Hub</string>
     <string name="hub_running">The hub is running at %1$s.</string>
     <string name="hub_running_no_network">The hub is running, but this device is not on a network.</string>
+    <string name="hub_running_away">The hub is running, but only for this device: this is not your home network, so other devices cannot see its page here.</string>
+    <string name="hub_home_too">This is my home network too</string>
     <string name="hub_starting">The hub is starting…</string>
     <string name="hub_off">The hub is switched off.</string>
     <string name="hub_failed">The hub stopped: %1$s. It tries again every minute.</string>
