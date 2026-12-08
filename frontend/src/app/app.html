@@ -36,6 +36,14 @@
     }
   </header>
   <app-connection-banner />
+  @if (locationAccess.locked()) {
+    <!-- Loaded only once the hub refused locations, so the page loads fast elsewhere. -->
+    @defer {
+      <app-location-locked />
+    } @error {
+      <app-missing-part />
+    }
+  }
   @if (kiosk.on) {
     <!-- Loaded only on a wall display, so the page loads fast elsewhere. -->
     @defer {

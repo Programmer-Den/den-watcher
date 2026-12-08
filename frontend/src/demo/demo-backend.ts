@@ -207,6 +207,9 @@ export class DemoBackend implements HttpBackend {
     if (request.method === 'GET' && url.pathname === '/api/internet-check') {
       return respond(request, DEMO_INTERNET_CHECK);
     }
+    if (request.method === 'GET' && url.pathname === '/api/location-lock') {
+      return respond(request, { locked: false, unlocked: false });
+    }
     if (request.method === 'GET' && url.pathname === '/api/status-page') {
       return respond(request, DEMO_STATUS_PAGE);
     }

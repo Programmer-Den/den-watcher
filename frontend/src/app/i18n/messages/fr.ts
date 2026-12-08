@@ -163,6 +163,8 @@ export const fr: Messages = {
   'changeLog.deleteRoute': 'Itinéraire de {name} du {day} supprimé',
   'changeLog.backup': 'Sauvegarde téléchargée',
   'changeLog.statusPassword': 'Mot de passe de la page d’état à distance modifié',
+  'changeLog.locationLockOn': 'Lieux des téléphones et portables verrouillés par le mot de passe',
+  'changeLog.locationLockOff': 'Lieux des téléphones et portables déverrouillés',
   'changeLog.password': 'Mot de passe choisi',
   'changeLog.wrongPassword': 'Essai avec un mauvais mot de passe',
   'changeLog.wrongPasswordFor': 'Essai avec un mauvais mot de passe pour {name}',
@@ -318,6 +320,12 @@ export const fr: Messages = {
   'passwordDialog.confirmDelete': 'Supprimer',
   'passwordDialog.statusPassword': 'Définir le mot de passe de la page d’état à distance ?',
   'passwordDialog.confirmStatus': 'Définir',
+  'passwordDialog.locationLock':
+    'Verrouiller les lieux des téléphones et portables par le mot de passe ?',
+  'passwordDialog.locationUnlock':
+    'Montrer de nouveau les lieux des téléphones et portables à tout le réseau ?',
+  'passwordDialog.confirmLocationLock': 'Verrouiller',
+  'passwordDialog.confirmLocationUnlock': 'Déverrouiller',
   'history.unit': 'Unité de la période affichée',
   'history.range': 'Période affichée',
   'history.unreachableStale':
@@ -876,6 +884,17 @@ export const fr: Messages = {
   'internetCheck.save': 'Enregistrer les cibles',
   'internetCheck.saved': 'Enregistré. Les appareils les utilisent dès leur prochaine mesure.',
   'internetCheck.failed': 'Les cibles n’ont pas pu être lues.',
+  'locationLock.title': 'Verrou des lieux',
+  'locationLock.hint':
+    'Les trajets, lieux Wi-Fi et parcours montrent où étaient les téléphones et portables. Verrouillés, un navigateur a besoin du mot de passe une fois pour les voir ; le reste reste ouvert au réseau.',
+  'locationLock.on': 'Les lieux sont verrouillés.',
+  'locationLock.off': 'Tout le réseau voit les lieux.',
+  'locationLock.lock': 'Verrouiller',
+  'locationLock.unlock': 'Déverrouiller',
+  'locationLock.locked': 'Les lieux des téléphones et portables sont verrouillés sur ce hub.',
+  'locationLock.show': 'Afficher',
+  'locationLock.wrong': 'Le mot de passe est faux.',
+  'locationLock.failed': 'Le hub n’a pas pu être joint.',
   'passwordDialog.internetCheck':
     'Changer les cibles de la vérification Internet pour tous les appareils ?',
   'passwordDialog.confirmInternetCheck': 'Changer',

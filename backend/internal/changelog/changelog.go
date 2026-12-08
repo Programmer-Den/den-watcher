@@ -31,6 +31,9 @@ const (
 	// ActionDeleteRoute is a stretch of a phone's route deleted; its detail
 	// is the stretch, as from-to in Unix seconds.
 	ActionDeleteRoute Action = "deleteRoute"
+	// ActionLocationLock is where the phones and laptops were being locked
+	// behind the password, or unlocked; its detail is "on" or "off".
+	ActionLocationLock Action = "locationLock"
 	// ActionPassword is the password for changing devices being chosen, with
 	// the first change.
 	ActionPassword Action = "password"

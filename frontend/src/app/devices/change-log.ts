@@ -18,6 +18,7 @@ export type ChangeAction =
   | 'statusPassword'
   | 'internetCheck'
   | 'deleteRoute'
+  | 'locationLock'
   | 'password'
   | 'wrongPassword';
 
@@ -140,6 +141,10 @@ export class ChangeLog {
         return detail
           ? this.i18n.t('changeLog.internetCheck', { targets: detail })
           : this.i18n.t('changeLog.internetCheckDefaults');
+      case 'locationLock':
+        return this.i18n.t(
+          detail === 'on' ? 'changeLog.locationLockOn' : 'changeLog.locationLockOff',
+        );
       case 'wrongPassword':
         return this.i18n.t(name ? 'changeLog.wrongPasswordFor' : 'changeLog.wrongPassword', {
           name,

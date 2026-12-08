@@ -18,6 +18,8 @@ import { KioskAlerts } from './kiosk/kiosk-alerts';
 import { KioskMode } from './kiosk/kiosk';
 import { LanguageSwitcher } from './language/language-switcher';
 import { Sidebar, SidebarState } from './layout/sidebar';
+import { LocationAccess } from './location/location-access';
+import { LocationLocked } from './location/location-locked';
 import { Mascot } from './mascot/mascot';
 import { ThemeToggle } from './theme/theme-toggle';
 import { MissingPart, MissingParts } from './update/missing-part';
@@ -32,6 +34,7 @@ import { WifiMap } from './wifimap/wifi-map';
     AlertsButton,
     Compare,
     ConnectionBanner,
+    LocationLocked,
     Dashboard,
     DevicePicker,
     Home,
@@ -57,6 +60,7 @@ export class App {
   protected readonly i18n = inject(I18n);
   protected readonly kiosk = inject(KioskMode);
   protected readonly parts = inject(MissingParts);
+  protected readonly locationAccess = inject(LocationAccess);
 
   /** The name of the device shown, which a wall display shows in the header instead of a list. */
   protected readonly selectedName = computed(() => deviceName(this.devices.selected(), this.i18n));

@@ -13,6 +13,7 @@ import { EditDevicesDialog } from './edit-devices-dialog';
 import { EnergyPriceDialog } from './energy-price-dialog';
 import { GroupsDialog } from './groups-dialog';
 import { InternetCheckDialog } from './internet-check-dialog';
+import { LocationLockDialog } from './location-lock-dialog';
 import { PairingCodeDialog } from './pairing-code-dialog';
 import { StatusPageDialog } from './status-page-dialog';
 
@@ -32,10 +33,10 @@ interface ManageMenuData {
 /** About as wide as the menu is, to keep it on the screen next to its button. */
 const MENU_WIDTH = 288;
 /**
- * About as tall as the menu is at most, to open it above its button near the bottom: nine entries
+ * About as tall as the menu is at most, to open it above its button near the bottom: ten entries
  * of 3rem and its padding of 1rem.
  */
-const MENU_HEIGHT = 9 * 48 + 16;
+const MENU_HEIGHT = 10 * 48 + 16;
 
 /**
  * What can be done with the devices, each in a dialog of its own named after what it does: the
@@ -111,6 +112,7 @@ export class ManageMenu {
         : []),
       { label: t('energy.title'), dialog: EnergyPriceDialog },
       { label: t('internetCheck.title'), dialog: InternetCheckDialog },
+      { label: t('locationLock.title'), dialog: LocationLockDialog },
       ...(status
         ? [{ label: t('devicesDialog.statusTitle'), dialog: StatusPageDialog, data: status }]
         : []),

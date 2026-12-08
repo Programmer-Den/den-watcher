@@ -176,6 +176,10 @@ type Site struct {
 	// InternetTargets are the targets of the internet check chosen on the
 	// page; nil leaves out GET and PUT /api/internet-check.
 	InternetTargets InternetTargets
+	// LocationLock keeps where the phones and laptops were behind the
+	// password while it is on; nil leaves out /api/location-lock and shows
+	// them to everyone.
+	LocationLock LocationLock
 }
 
 // LayoutStore keeps how the page is arranged, for every browser that opens it.
@@ -250,7 +254,14 @@ func New(site Site) http.Handler {
 			mux.HandleFunc("GET /api/internet-check", internetCheckHandler(site.InternetTargets))
 			mux.HandleFunc("PUT /api/internet-check", changes.setInternetCheck(site.InternetTargets))
 		}
+		if site.LocationLock != nil {
+			mux.HandleFunc("GET /api/location-lock", locationLockHandler(site.LocationLock))
+			mux.HandleFunc("PUT /api/location-lock", changes.setLocationLock(site.LocationLock))
+			mux.HandleFunc("POST /api/location-lock/unlock", changes.unlockLocations(site.LocationLock))
+		}
 	}
+	// Where the phones and laptops were, behind the password while locked.
+	located := func(next http.HandlerFunc) http.HandlerFunc { return locationOnly(site.LocationLock, next) }
 	mux.HandleFunc("GET /api/status-page", statusPageHandler(site.StatusPage))
 	link := &hubLink{internet: site.Internet}
 	mux.HandleFunc("GET /api/metrics", pairedOnly(site.Pairing, true, link.remember(forDevice(site.Devices, metricsHandler))))
@@ -290,32 +301,32 @@ func New(site Site) http.Handler {
 		}))
 	}
 	if site.Route != nil {
-		mux.HandleFunc("GET /api/phone/route", forDevice(site.Devices, func(d Device) http.HandlerFunc {
+		mux.HandleFunc("GET /api/phone/route", located(forDevice(site.Devices, func(d Device) http.HandlerFunc {
 			return routeHandler(d, site.Route, site.PhoneRetention)
-		}))
+		})))
 	}
 	if site.PhoneScans != nil {
-		mux.HandleFunc("GET /api/phone/scan", forDevice(site.Devices, func(d Device) http.HandlerFunc {
+		mux.HandleFunc("GET /api/phone/scan", located(forDevice(site.Devices, func(d Device) http.HandlerFunc {
 			return phoneScanHandler(d, site.PhoneScans)
-		}))
+		})))
 	}
 	if site.Positions != nil {
-		mux.HandleFunc("GET /api/wifi/positions", positionsHandler(site.Positions, site.PhoneRetention))
-		mux.HandleFunc("GET /api/wifi/town", townHandler(site.Positions, site.PhoneRetention))
-		mux.HandleFunc("GET /api/device/way", forDevice(site.Devices, func(d Device) http.HandlerFunc {
+		mux.HandleFunc("GET /api/wifi/positions", located(positionsHandler(site.Positions, site.PhoneRetention)))
+		mux.HandleFunc("GET /api/wifi/town", located(townHandler(site.Positions, site.PhoneRetention)))
+		mux.HandleFunc("GET /api/device/way", located(forDevice(site.Devices, func(d Device) http.HandlerFunc {
 			return deviceWayHandler(d, site.Positions, site.PhoneRetention)
-		}))
-		mux.HandleFunc("PUT /api/wifi/positions/{id}/name", renamePlace(site.Positions))
-		mux.HandleFunc("PUT /api/wifi/positions/{id}/merged-into", mergePlace(site.Positions))
-		mux.HandleFunc("POST /api/wifi/positions/{id}/apart", keepPlacesApart(site.Positions))
+		})))
+		mux.HandleFunc("PUT /api/wifi/positions/{id}/name", located(renamePlace(site.Positions)))
+		mux.HandleFunc("PUT /api/wifi/positions/{id}/merged-into", located(mergePlace(site.Positions)))
+		mux.HandleFunc("POST /api/wifi/positions/{id}/apart", located(keepPlacesApart(site.Positions)))
 	}
 	if site.Layout != nil {
 		mux.HandleFunc("GET /api/layout", readLayout(site.Layout))
 		mux.HandleFunc("PUT /api/layout", writeLayout(site.Layout))
 	}
 	if site.Places != nil {
-		mux.HandleFunc("GET /api/wifi/places", readPlaces(site.Places))
-		mux.HandleFunc("PUT /api/wifi/places", writePlaces(site.Places))
+		mux.HandleFunc("GET /api/wifi/places", located(readPlaces(site.Places)))
+		mux.HandleFunc("PUT /api/wifi/places", located(writePlaces(site.Places)))
 	}
 	if site.EnergyPrice != nil {
 		mux.HandleFunc("GET /api/energy-price", readEnergyPrice(site.EnergyPrice))
