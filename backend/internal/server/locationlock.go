@@ -141,7 +141,9 @@ func giveLocationSession(w http.ResponseWriter, r *http.Request, lock LocationLo
 	if err != nil {
 		return err
 	}
-	http.SetCookie(w, &http.Cookie{
+	// The page is plain HTTP on the local network, so Secure is set only
+	// where the request came over TLS.
+	http.SetCookie(w, &http.Cookie{ //nolint:gosec // see above
 		Name:     locationCookie,
 		Value:    token,
 		Path:     "/api/",
