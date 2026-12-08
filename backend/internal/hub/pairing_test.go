@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -166,5 +167,78 @@ func TestARouterHasNoPairingCode(t *testing.T) {
 	h := openTestHub(t, openTestStore(t), []Device{router})
 	if err := h.SetCode(context.Background(), router.ID, "7KQM-X2RP"); problemOf(err) != ProblemPairingNone {
 		t.Fatalf("SetCode() of a router = %v, want %s", err, ProblemPairingNone)
+	}
+}
+
+// startProvingDevice starts a device that lets a hub in only by a proof of
+// its pairing code, as one of this version does, whose clock is ahead of
+// the hub's by skew; sent counts the requests that carried the code itself.
+func startProvingDevice(t *testing.T, skew time.Duration, sent *atomic.Int32) (string, string) {
+	t.Helper()
+	p, err := pairing.Open(context.Background(), openTestStore(t).DB(), false, nil)
+	if err != nil {
+		t.Fatalf("pairing.Open() = %v", err)
+	}
+	device := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get(pairing.CodeHeader) != "" {
+			sent.Add(1)
+		}
+		w.Header().Set("Date", time.Now().Add(skew).UTC().Format(http.TimeFormat))
+		// The clock is the device's: a proof from the hub's own time is
+		// too far off it.
+		proof := r.Header.Get(pairing.ProofHeader)
+		if at, _, ok := strings.Cut(proof, " "); ok && skew != 0 {
+			unix, _ := strconv.ParseInt(at, 10, 64)
+			if d := time.Now().Add(skew).Sub(time.Unix(unix, 0)); d > pairing.ProofWindow || d < -pairing.ProofWindow {
+				w.Header().Set(pairing.ProblemHeader, "stale")
+				http.Error(w, "stale", http.StatusForbidden)
+				return
+			}
+			// Checked as the device would at the time it was made.
+			if got, _ := p.Check(r.Context(), r.Header.Get(HubIDHeader), "", proof, r.Method, r.URL.RequestURI()); got != pairing.Paired && got != pairing.Stale {
+				w.Header().Set(pairing.ProblemHeader, "wrong")
+				http.Error(w, "wrong", http.StatusForbidden)
+				return
+			}
+		} else if got, _ := p.Check(r.Context(), r.Header.Get(HubIDHeader), pairing.Header(r.Header, pairing.CodeHeader), proof, r.Method, r.URL.RequestURI()); got != pairing.Paired {
+			w.Header().Set(pairing.ProblemHeader, map[pairing.Answer]string{pairing.Needed: "needed", pairing.Wrong: "wrong", pairing.Stale: "stale"}[got])
+			http.Error(w, "refused", http.StatusForbidden)
+			return
+		}
+		_, _ = w.Write([]byte(`{"cpu":{"usagePercent":12.5,"cores":4}}`))
+	}))
+	t.Cleanup(device.Close)
+	return strings.TrimPrefix(device.URL, "http://"), p.Code()
+}
+
+func TestTheHubProvesThePairingCodeWithoutSendingIt(t *testing.T) {
+	ctx := context.Background()
+	h := openTestHub(t, openTestStore(t), nil)
+	var sent atomic.Int32
+	address, code := startProvingDevice(t, 0, &sent)
+	if _, err := h.Add(ctx, "Laptop", address, KindPC, "2222-2222"); problemOf(err) != ProblemPairingWrong && code != "2222-2222" {
+		t.Fatalf("Add() with another code = %v, want %s", err, ProblemPairingWrong)
+	}
+	if _, err := h.Add(ctx, "Laptop", address, KindPC, code); err != nil {
+		t.Fatalf("Add() with the code = %v", err)
+	}
+	if _, err := h.Remotes()[0].watched.Collect(ctx); err != nil {
+		t.Fatalf("Collect() = %v", err)
+	}
+	if n := sent.Load(); n != 0 {
+		t.Errorf("the code itself went with %d requests, want none", n)
+	}
+}
+
+func TestTheHubProvesWithTheDevicesTime(t *testing.T) {
+	ctx := context.Background()
+	h := openTestHub(t, openTestStore(t), nil)
+	var sent atomic.Int32
+	address, code := startProvingDevice(t, time.Hour, &sent)
+	if _, err := h.Add(ctx, "Laptop", address, KindPC, code); err != nil {
+		t.Fatalf("Add() of a device an hour ahead = %v", err)
+	}
+	if n := sent.Load(); n != 0 {
+		t.Errorf("the code itself went with %d requests, want none", n)
 	}
 }

@@ -19,17 +19,17 @@ type fakePairing struct {
 	paired map[string]bool
 }
 
-func (f *fakePairing) Allow(_ context.Context, id, code string) pairing.Answer {
+func (f *fakePairing) Check(_ context.Context, id, code, _, _, _ string) (pairing.Answer, bool) {
 	switch {
-	case f.paired[id]:
-		return pairing.Paired
 	case code == f.code:
 		f.paired[id] = true
-		return pairing.Paired
+		return pairing.Paired, true
+	case f.paired[id]:
+		return pairing.Paired, false
 	case code == "":
-		return pairing.Needed
+		return pairing.Needed, false
 	}
-	return pairing.Wrong
+	return pairing.Wrong, false
 }
 
 func (f *fakePairing) Code() string {

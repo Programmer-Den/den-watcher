@@ -101,9 +101,15 @@ type Agent struct {
 	// awayReady is set while the device answered the last request for its
 	// minutes with AwayKeptHeader, so it takes its key (see Hub.awayHeader).
 	awayReady atomic.Bool
-	// code is the device's pairing code, sent as pairing.CodeHeader; empty
-	// sends none. Guarded by mu, as the page can change it.
+	// code is the device's pairing code, proven with every request (see
+	// pairing.ProofHeader), and sent itself only to a device that asks for
+	// it, of a version before proofs; empty sends neither. Guarded by mu, as
+	// the page can change it.
 	code string
+	// proofSkew is how far the device's clock is ahead of the hub's, in
+	// nanoseconds, as the Date of its last answer that refused a proof
+	// told; a proof is made with the device's time.
+	proofSkew atomic.Int64
 	// maxEntries is how many groups of extras, and values in each, are kept
 	// of an answer.
 	maxEntries int
@@ -248,6 +254,43 @@ func (a *Agent) ask(ctx context.Context) (metrics.Snapshot, error) {
 // request on, without reading the hub's own addresses before. An answer
 // other than 200 OK is a *statusError.
 func (a *Agent) get(ctx context.Context, url string, limit int64, answer any) (time.Duration, error) {
+	ready := a.awayReady.Load()
+	took, err := a.getOnce(ctx, url, limit, answer, false)
+	// Asked once more: with the code itself, by a device of a version before
+	// proofs, or with a proof made with the device's time. It is the same
+	// request, so it goes as ready for the device's key as the first one.
+	if again := (*proofRefused)(nil); errors.As(err, &again) {
+		a.awayReady.Store(ready)
+		took, err = a.getOnce(ctx, url, limit, answer, again.plain)
+	}
+	return took, err
+}
+
+// proofRefused is a request whose pairing proof the device did not take:
+// plain when it asked for the code, as a device of a version before proofs
+// does, and otherwise as made too far off its clock.
+type proofRefused struct {
+	url   string
+	plain bool
+}
+
+func (e *proofRefused) Error() string {
+	if e.plain {
+		return fmt.Sprintf("ask %s: %v", e.url, errPairingNeeded)
+	}
+	return fmt.Sprintf("ask %s: the device did not take the pairing proof, as its clock is far off the hub's", e.url)
+}
+
+func (e *proofRefused) Unwrap() error {
+	if e.plain {
+		return errPairingNeeded
+	}
+	return nil
+}
+
+// getOnce is get with one request, which proves the pairing code (see
+// pairing.ProofHeader), and with plain also sends it itself.
+func (a *Agent) getOnce(ctx context.Context, url string, limit int64, answer any, plain bool) (time.Duration, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return 0, err
@@ -263,8 +306,14 @@ func (a *Agent) get(ctx context.Context, url string, limit int64, answer any) (t
 			pairing.SetHeader(request.Header, InternetTargetsHeader, targets)
 		}
 	}
-	if code := a.pairingCode(); code != "" {
-		pairing.SetHeader(request.Header, pairing.CodeHeader, code)
+	code := a.pairingCode()
+	if code != "" {
+		// The device's time, as a proof holds only within some minutes of it.
+		at := time.Now().Add(time.Duration(a.proofSkew.Load()))
+		request.Header.Set(pairing.ProofHeader, pairing.Prove(code, a.hubID, request.Method, request.URL.RequestURI(), at))
+		if plain {
+			pairing.SetHeader(request.Header, pairing.CodeHeader, code)
+		}
 		// Only when fetching the minutes, which the hub does only while the
 		// device answers, once a minute. The key goes along only until the
 		// device proved it keeps it (see Hub.awayHeader), so once that
@@ -315,7 +364,15 @@ func (a *Agent) get(ctx context.Context, url string, limit int64, answer any) (t
 	if response.StatusCode == http.StatusForbidden {
 		switch pairing.Header(response.Header, pairing.ProblemHeader) {
 		case "needed":
+			if code != "" && !plain {
+				return 0, &proofRefused{url: url, plain: true}
+			}
 			return 0, fmt.Errorf("ask %s: %w", url, errPairingNeeded)
+		case "stale":
+			if date, err := http.ParseTime(response.Header.Get("Date")); err == nil {
+				a.proofSkew.Store(int64(time.Until(date)))
+			}
+			return 0, &proofRefused{url: url, plain: plain}
 		case "wrong":
 			return 0, fmt.Errorf("ask %s: %w", url, errPairingWrong)
 		}
@@ -326,7 +383,7 @@ func (a *Agent) get(ctx context.Context, url string, limit int64, answer any) (t
 	if a.awayKept != nil && url != a.url {
 		if proof := response.Header.Get(AwayKeptHeader); proof != "" {
 			a.awayReady.Store(true)
-			a.awayKept(pairing.Header(request.Header, pairing.CodeHeader), proof)
+			a.awayKept(code, proof)
 		}
 	}
 	body := &io.LimitedReader{R: response.Body, N: limit}

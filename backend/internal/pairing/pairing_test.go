@@ -166,3 +166,64 @@ func TestTheEmptyHubIDIsNeverPaired(t *testing.T) {
 		t.Fatalf("Allow() of a stored empty hub id after a restart = %v, want Needed", got)
 	}
 }
+
+func TestAHubProvesTheCodeWithoutSendingIt(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t)
+	p := open(t, db, false)
+	now := time.Unix(1_800_000_000, 0)
+	p.clock = func() time.Time { return now }
+	target := "/api/minutes?after=0"
+
+	proof := Prove(p.Code(), office, "GET", target, now)
+	if got, shown := p.Check(ctx, office, "", proof, "GET", target); got != Paired || !shown {
+		t.Fatalf("Check() with a proof = %v, %v; want Paired, shown", got, shown)
+	}
+	// Read off the network, it cannot be sent again.
+	if got, _ := p.Check(ctx, office, "", proof, "GET", target); got != Stale {
+		t.Errorf("Check() with the same proof again = %v, want Stale", got)
+	}
+	// Nor for another request.
+	if got, _ := p.Check(ctx, office, "", Prove(p.Code(), office, "GET", target, now.Add(time.Second)), "GET", "/api/metrics"); got != Wrong {
+		t.Errorf("Check() with a proof of another request = %v, want Wrong", got)
+	}
+	other := "2222-2222"
+	if p.Code() == other {
+		other = "3333-3333"
+	}
+	if got, _ := p.Check(ctx, office, "", Prove(other, office, "GET", target, now), "GET", target); got != Wrong {
+		t.Errorf("Check() with a proof of another code = %v, want Wrong", got)
+	}
+	if got, _ := p.Check(ctx, office, "", Prove(p.Code(), office, "GET", target, now.Add(-ProofWindow-time.Second)), "GET", target); got != Stale {
+		t.Errorf("Check() with a proof too old = %v, want Stale", got)
+	}
+	if got, _ := p.Check(ctx, office, "", "not a proof", "GET", target); got != Wrong {
+		t.Errorf("Check() with what is no proof = %v, want Wrong", got)
+	}
+	// A hub that proved is never let in by its id or the code alone again,
+	// also after a restart: both may have been read off the network.
+	again := open(t, db, true)
+	again.clock = p.clock
+	for _, code := range []string{"", p.Code()} {
+		if got, shown := again.Check(ctx, office, code, "", "GET", target); got != Needed || shown {
+			t.Errorf("Check() of a proven hub with the code %q but no proof = %v, %v; want Needed", code, got, shown)
+		}
+	}
+	if got, _ := again.Check(ctx, office, "", Prove(p.Code(), office, "GET", target, now.Add(2*time.Second)), "GET", target); got != Paired {
+		t.Errorf("Check() of a proven hub with a new proof = %v, want Paired", got)
+	}
+}
+
+func TestAHubBeforeProofsIsLetInAsBefore(t *testing.T) {
+	ctx := context.Background()
+	p := open(t, openTestDB(t), false)
+	if got, shown := p.Check(ctx, office, "", "", "GET", "/api/metrics"); got != Needed || shown {
+		t.Fatalf("Check() without code or proof = %v, %v; want Needed", got, shown)
+	}
+	if got, shown := p.Check(ctx, office, p.Code(), "", "GET", "/api/metrics"); got != Paired || !shown {
+		t.Fatalf("Check() with the code = %v, %v; want Paired, shown", got, shown)
+	}
+	if got, shown := p.Check(ctx, office, "", "", "GET", "/api/metrics"); got != Paired || shown {
+		t.Errorf("Check() of the paired hub by its id = %v, %v; want Paired, not shown", got, shown)
+	}
+}

@@ -13,9 +13,14 @@ import (
 // Pairing tells whether a hub may collect from this machine; see the pairing
 // package.
 type Pairing interface {
-	Allow(ctx context.Context, hub, code string) pairing.Answer
+	Check(ctx context.Context, hub, code, proof, method, target string) (pairing.Answer, bool)
 	Code() string
 }
+
+// codeShown is the key of the request context value that tells pairedOnly
+// let a hub in that showed the pairing code with this request, by a proof
+// or the code itself, not just its id; see ownCode.
+type codeShown struct{}
 
 // wrongCodeDelay is how long a hub that sent a wrong code is answered late,
 // so codes cannot be tried quickly over the network; a variable for the
@@ -43,13 +48,21 @@ func pairedOnly(p Pairing, page bool, next http.HandlerFunc) http.HandlerFunc {
 		}
 		// A request without a hub id is never paired, not even with the
 		// code, so it cannot pair every such request after it.
-		answer := pairing.Needed
+		answer, shown := pairing.Needed, false
 		if id != "" {
-			answer = p.Allow(r.Context(), id, pairing.Header(r.Header, pairing.CodeHeader))
+			answer, shown = p.Check(r.Context(), id, pairing.Header(r.Header, pairing.CodeHeader), r.Header.Get(pairing.ProofHeader), r.Method, r.URL.RequestURI())
 		}
 		switch answer {
 		case pairing.Paired:
+			if shown {
+				r = r.WithContext(context.WithValue(r.Context(), codeShown{}, true))
+			}
 			next(w, r)
+		case pairing.Stale:
+			// The hub makes the proof again with this machine's time, the
+			// Date of this answer.
+			pairing.SetHeader(w.Header(), pairing.ProblemHeader, "stale")
+			http.Error(w, "the pairing proof is too far off this device's clock, or was sent before; the hub sends a new one", http.StatusForbidden)
 		case pairing.Wrong:
 			select {
 			case <-time.After(wrongCodeDelay):
