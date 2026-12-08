@@ -434,6 +434,12 @@ enum class Problem {
     /** The hub's away port answered with an error; the push is sent again later. */
     AWAY_REFUSED,
 
+    /**
+     * Something answers at the hub's address on a network that is not a
+     * usual one; nothing is sent there until the user says it is theirs.
+     */
+    OTHER_NETWORK,
+
     /** The hub's away port took too many pushes from this address; the next is sent later. */
     TOO_MANY,
 }

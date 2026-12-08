@@ -41,4 +41,24 @@ class HubTest {
     fun triesAtOnceAfterTheClockWentBack() {
         assertFalse(Hub.waits(address, work, usual, Hub.place(address, work) to 1_000L, 900L))
     }
+
+    @Test
+    fun sendsToTheHubsAddressOnlyOnAUsualNetwork() {
+        assertFalse(Hub.strange(home, usual))
+        assertTrue(Hub.strange(work, usual))
+        // The first network the hub answers on becomes the usual one.
+        assertFalse(Hub.strange(work, emptySet()))
+        assertFalse(Hub.strange(null, usual))
+    }
+
+    @Test
+    fun answersTellsWhetherSomethingTakesAConnection() {
+        java.net.ServerSocket(0, 1, java.net.InetAddress.getLoopbackAddress()).use { server ->
+            assertTrue(Hub.answers("http://127.0.0.1:${server.localPort}/api/phone/minutes"))
+            val port = server.localPort
+            server.close()
+            assertFalse(Hub.answers("http://127.0.0.1:$port/api/phone/minutes"))
+        }
+        assertFalse(Hub.answers("not a url"))
+    }
 }

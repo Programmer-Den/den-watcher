@@ -33,6 +33,7 @@
     <string name="problem_away_key">Der Hub hat den Schlüssel dieses Handys über das Internet nicht angenommen. Wurde das Handy am Hub entfernt oder der Hub neu eingerichtet? Dann lösche die Daten der App und füge das Handy erneut hinzu.</string>
     <string name="problem_away_certificate">An der Internetadresse des Hubs hat etwas anderes geantwortet, ohne das Zertifikat des Hubs. Im WLAN eines Hotels oder öffentlichen Orts melde dich dort zuerst an. Wurde der Hub neu eingerichtet? Dann lösche die Daten der App und füge das Handy erneut hinzu.</string>
     <string name="problem_away_refused">Der Hub hat über das Internet mit einem Fehler geantwortet. Die Nutzung bleibt auf dem Handy und wird später erneut gesendet.</string>
+    <string name="problem_other_network">Wartet: Das ist nicht dein übliches Netz, deshalb sendet das Handy hier nichts an die Adresse des Hubs, bis du es unten bestätigst.</string>
     <string name="battery_title">Akku</string>
     <string name="battery_hint">Manche Handys beenden Apps im Hintergrund, um Akku zu sparen. Fehlen dem Hub Stunden, lass Den-Watcher ohne Akku-Einschränkungen laufen.</string>
     <string name="battery">Akku-Einstellungen</string>
@@ -67,8 +68,8 @@
     <string name="channel_name">Aufzeichnung</string>
     <string name="channel_description">Wird angezeigt, solange die App die Nutzung aufzeichnet, wie Android es verlangt.</string>
     <string name="notification_title">Zeichnet die Nutzung dieses Handys auf</string>
-    <string name="network_title">Hub in einem anderen Netz erreicht</string>
-    <string name="network_notice">Der Hub hat in %1$s geantwortet, nicht in deinem üblichen Netz. Bist du nicht zu Hause, kann hier ein anderes Gerät die Adresse des Hubs haben und die Nutzung dieses Handys bekommen.</string>
+    <string name="network_title">Hub-Adresse antwortet in einem anderen Netz</string>
+    <string name="network_notice">Auf %1$s antwortet etwas unter der Adresse des Hubs, nicht in deinem üblichen Netz. Das Handy sendet dorthin nichts, bis du auf Das ist auch mein Netz tippst: Bist du nicht zu Hause, kann ein anderes Gerät die Adresse des Hubs haben und würde Route und Nutzung dieses Handys bekommen.</string>
     <string name="network_usual">Das ist auch mein Netz</string>
     <string name="network_channel_name">Andere Netze</string>
     <string name="network_channel_description">Wenn der Hub in einem anderen als dem üblichen Netz antwortet.</string>

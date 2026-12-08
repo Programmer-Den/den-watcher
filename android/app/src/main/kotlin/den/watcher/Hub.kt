@@ -3,6 +3,8 @@ package den.watcher
 import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
+import java.net.InetSocketAddress
+import java.net.Socket
 import java.net.URL
 import java.security.cert.CertificateException
 import javax.net.ssl.HttpsURLConnection
@@ -11,6 +13,9 @@ import javax.net.ssl.SSLHandshakeException
 /** Sends the phone's usage to the hub. */
 object Hub {
     private const val TIMEOUT_MILLIS = 10_000
+
+    /** How long answers waits for a connection. */
+    private const val PROBE_MILLIS = 3_000
 
     /** The away port's answer to an address that sent too many pushes in a minute. */
     private const val HTTP_TOO_MANY_REQUESTS = 429
@@ -55,6 +60,30 @@ object Hub {
             val awayProof: String = "",
         ) : Answer
         data class Failed(val problem: Problem) : Answer
+    }
+
+    /**
+     * Whether network is one the phone must not send to the hub's address
+     * on: a network other than the usual ones, once the first is known. On
+     * a café's or hotel's Wi-Fi another device may have the hub's address and
+     * would get the phone's route and use, so the app only checks whether
+     * something answers there (see answers) until the user says it is theirs.
+     */
+    fun strange(network: String?, usual: Set<String>): Boolean = network != null && usual.isNotEmpty() && network !in usual
+
+    /**
+     * Whether something takes a connection at the hub's address url, without
+     * sending it anything, so a stranger's device learns nothing.
+     */
+    fun answers(url: String): Boolean = try {
+        val target = URL(url)
+        val port = if (target.port == -1) target.defaultPort else target.port
+        Socket().use { it.connect(InetSocketAddress(target.host, port), PROBE_MILLIS) }
+        true
+    } catch (_: IOException) {
+        false
+    } catch (_: IllegalArgumentException) {
+        false
     }
 
     /** The hub's address on the network, as Settings keeps where the hub did not answer. */

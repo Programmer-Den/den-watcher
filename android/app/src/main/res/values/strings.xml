@@ -34,6 +34,7 @@
     <string name="problem_away_key">The hub did not take this phone\'s key over the internet. Was the phone removed on the hub, or the hub set up anew? Then clear the app\'s data and add the phone again.</string>
     <string name="problem_away_certificate">Something else answered at the hub\'s internet address, without the hub\'s certificate. On a hotel or public Wi-Fi, sign in there first. Was the hub set up anew? Then clear the app\'s data and add the phone again.</string>
     <string name="problem_away_refused">The hub answered over the internet with an error. The usage stays on the phone and is sent again later.</string>
+    <string name="problem_other_network">Waiting: this is not your usual network, so the phone sends nothing to the hub\'s address here until you confirm it below.</string>
     <string name="battery_title">Battery</string>
     <string name="battery_hint">Some phones stop apps in the background to save battery. If the hub misses hours, let Den-Watcher run without battery restrictions.</string>
     <string name="battery">Battery settings</string>
@@ -68,8 +69,8 @@
     <string name="channel_name">Recording</string>
     <string name="channel_description">Shown while the app records the usage, as Android asks for.</string>
     <string name="notification_title">Recording this phone\'s usage</string>
-    <string name="network_title">Hub reached on another network</string>
-    <string name="network_notice">The hub answered on %1$s, not on your usual network. If you are not at home, another device may have the hub\'s address here and get this phone\'s usage.</string>
+    <string name="network_title">Hub address answers on another network</string>
+    <string name="network_notice">Something answers at the hub\'s address on %1$s, not on your usual network. The phone sends nothing there until you tap It\'s my network too: away from home, another device may have the hub\'s address and would get this phone\'s route and use.</string>
     <string name="network_usual">It\'s my network too</string>
     <string name="network_channel_name">Other networks</string>
     <string name="network_channel_description">When the hub answers on a network other than the usual one.</string>
