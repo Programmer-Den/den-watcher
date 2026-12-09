@@ -1,6 +1,8 @@
 package den.watcher
 
 import android.Manifest
+import android.app.Activity
+import android.content.Intent
 import android.widget.Button
 import com.journeyapps.barcodescanner.CaptureActivity
 import org.junit.Assert.assertEquals
@@ -31,6 +33,13 @@ class ScanTest {
             } finally {
                 scanner.pause().stop().destroy()
             }
+            // The scanner's answer saves the hub's address from the code.
+            shadowOf(settings.get()).receiveResult(
+                intent,
+                Activity.RESULT_OK,
+                Intent().putExtra("SCAN_RESULT", "http://192.168.1.20:9393/"),
+            )
+            assertEquals("192.168.1.20:9393", Settings(settings.get()).hubAddress)
         } finally {
             settings.pause().stop().destroy()
         }
