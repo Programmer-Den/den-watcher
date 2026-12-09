@@ -84,6 +84,9 @@ dependencies {
     // Scans the code on the hub's page that holds its address, with the
     // camera, without Google Play services.
     implementation(libs.zxing.embedded)
+    // The scanner checks and asks for the camera with androidx.core, which
+    // its library uses but does not list: without it, opening it crashes.
+    implementation(libs.androidx.core)
     // The den-watcher hub, built from backend/mobile with gomobile bind into
     // libs/ before Gradle runs, as the Android app workflow does.
     "hubImplementation"(files("libs/den-watcher-hub.aar"))
