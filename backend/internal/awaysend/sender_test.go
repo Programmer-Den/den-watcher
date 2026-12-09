@@ -37,9 +37,23 @@ type fakeHub struct {
 	status int
 	// slow, when set, is how long the next push takes to be answered.
 	slow time.Duration
+	// asked counts the requests for the status.
+	asked int
 }
 
 func (f *fakeHub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	// The status is asked before each send, so it is never the slow one.
+	if r.Method == http.MethodGet && r.URL.Path == hub.AwayStatusPath {
+		if pairing.Normalize(r.Header.Get(pairing.CodeHeader)) != "7KQMX2RP" || r.Header.Get(hub.DeviceKeyHeader) != testKey {
+			http.Error(w, "wrong", http.StatusForbidden)
+			return
+		}
+		f.mu.Lock()
+		f.asked++
+		f.mu.Unlock()
+		_ = json.NewEncoder(w).Encode(hub.AwayStatus{Devices: []hub.AwayDevice{{Name: "Pi", State: "online"}, {Name: "NAS", State: "offline", Alerts: 2}}})
+		return
+	}
 	f.mu.Lock()
 	slow := f.slow
 	f.slow = 0
@@ -624,5 +638,54 @@ func TestAPushHasTheScansAmongItsMinutes(t *testing.T) {
 	pushes := f.taken()
 	if len(pushes) != 1 || len(pushes[0].WiFi) != 1 || pushes[0].WiFi[0].Time != from.Add(3*time.Minute).Unix() || pushes[0].WiFi[0].AccessPoints[0].SSID != "Café" {
 		t.Errorf("pushes %+v, want one with the scan at its time", pushes)
+	}
+}
+
+func TestAwayItAsksHowTheHubsDevicesAreEveryFewMinutes(t *testing.T) {
+	ctx := context.Background()
+	now := time.Unix(1_800_000_000, 0)
+	s, _ := openSender(t, &now)
+	f, told := startHub(t)
+	s.Linked(testHubID, told, true)
+	now = now.Add(quietFor - time.Second)
+	s.tick(ctx)
+	if s.Status() != nil || f.asked != 0 {
+		t.Fatalf("Status() at home = %v after %d requests, want none", s.Status(), f.asked)
+	}
+
+	now = now.Add(time.Second)
+	s.tick(ctx)
+	want := []hub.AwayDevice{{Name: "Pi", State: "online"}, {Name: "NAS", State: "offline", Alerts: 2}}
+	if got := s.Status(); fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Fatalf("Status() away = %v, want %v", got, want)
+	}
+	now = now.Add(statusEvery - time.Second)
+	s.tick(ctx)
+	if f.asked != 1 {
+		t.Errorf("asked %d times within %v, want once", f.asked, statusEvery)
+	}
+	now = now.Add(time.Second)
+	s.tick(ctx)
+	if f.asked != 2 {
+		t.Errorf("asked %d times after %v, want twice", f.asked, statusEvery)
+	}
+
+	// Back home, it is gone at once, before the next tick.
+	s.Linked(testHubID, told, true)
+	if s.Status() != nil {
+		t.Error("Status() right after the hub asked again is not nil")
+	}
+}
+
+func TestAStatusTheAwayPortRefusesIsNone(t *testing.T) {
+	ctx := context.Background()
+	now := time.Unix(1_800_000_000, 0)
+	s, _ := openSender(t, &now)
+	f, told := startHub(t)
+	s.Linked(testHubID, strings.Replace(told, testKey, strings.Repeat("0", 63)+"e", 1), true)
+	now = now.Add(quietFor)
+	s.tick(ctx)
+	if s.Status() != nil || f.asked != 0 {
+		t.Errorf("Status() with a wrong key = %v, want none", s.Status())
 	}
 }

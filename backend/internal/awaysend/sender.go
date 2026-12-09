@@ -52,6 +52,14 @@ const (
 	maxPushesPerSend = 24
 	// maxAnswerBytes is the largest answer of the hub that is read.
 	maxAnswerBytes = 64 << 10
+	// statusEvery is how often the device asks the away port how the hub's
+	// devices are while away, for the tray icon; statusTimeout is how long
+	// that may take.
+	statusEvery   = 5 * time.Minute
+	statusTimeout = 30 * time.Second
+	// maxStatusBytes is the largest answer to it that is read: a hub with
+	// some hundreds of devices.
+	maxStatusBytes = 1 << 20
 )
 
 const schema = `
@@ -130,9 +138,15 @@ type Sender struct {
 	// logged once.
 	keepFailing bool
 
+	// status is how the hub's devices were when the away port last told,
+	// while away; nil at home, or when it did not answer the last time.
+	status []hub.AwayDevice
+
 	// The state of Run.
-	next     time.Time
-	failures int
+	// statusNext is when to ask the away port how the devices are next.
+	statusNext time.Time
+	next       time.Time
+	failures   int
 	// values is how many values one push has at most; zero is
 	// hub.ValuesPerAnswer. It halves after a push ran out of time, as over a
 	// slow connection, and doubles back after one that took less than half.
@@ -461,8 +475,18 @@ func (s *Sender) tick(ctx context.Context) {
 	if t.address == "" || t.key == "" || refused || now.Sub(asked) < quietFor {
 		// At home, the hub fetches the minutes itself; once it stops, the
 		// device sends after quietFor.
-		s.next, s.failures = time.Time{}, 0
+		s.next, s.failures, s.statusNext = time.Time{}, 0, time.Time{}
+		s.setStatus(nil)
 		return
+	}
+	if !now.Before(s.statusNext) {
+		// Before sending, which can take minutes.
+		s.statusNext = now.Add(statusEvery)
+		status, err := s.askStatus(ctx, t)
+		if err != nil && ctx.Err() == nil {
+			slog.Debug("could not ask the hub's away port how its devices are", "address", t.address, "error", err)
+		}
+		s.setStatus(status)
 	}
 	if now.Before(s.next) {
 		return
@@ -563,6 +587,60 @@ func (s *Sender) send(ctx context.Context, t target) error {
 	// minute, so none counts as handed out that was not.
 	_, _, err = s.source.Since(ctx, t.hub, after, 0, 1)
 	return err
+}
+
+// Status is how the hub's devices are, as its remote status page shows them,
+// the last time its away port told, while the device is away from home and
+// sends there; nil at home, or while the away port does not answer. The tray
+// icon on Windows shows it.
+func (s *Sender) Status() []hub.AwayDevice {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	// Back home, before the next tick.
+	if s.clock().Sub(s.asked) < quietFor {
+		return nil
+	}
+	return s.status
+}
+
+func (s *Sender) setStatus(status []hub.AwayDevice) {
+	s.mu.Lock()
+	s.status = status
+	s.mu.Unlock()
+}
+
+// askStatus asks the away port how the hub's devices are, with the device's
+// pairing code and key.
+func (s *Sender) askStatus(ctx context.Context, t target) ([]hub.AwayDevice, error) {
+	code := s.code()
+	if code == "" {
+		return nil, errors.New("this device has no pairing code, which the hub knows it by")
+	}
+	client := newClient(t.pin, cmp.Or(s.timeout, statusTimeout))
+	defer client.CloseIdleConnections()
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://"+t.address+hub.AwayStatusPath, http.NoBody)
+	if err != nil {
+		return nil, err
+	}
+	pairing.SetHeader(request.Header, pairing.CodeHeader, code)
+	request.Header.Set(hub.DeviceKeyHeader, t.key)
+	response, err := client.Do(request)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = response.Body.Close() }()
+	if response.StatusCode != http.StatusOK {
+		// A hub before this one answers 404; one that removed the device 403.
+		return nil, fmt.Errorf("the away port answered %s", response.Status)
+	}
+	var status hub.AwayStatus
+	if err := json.NewDecoder(io.LimitReader(response.Body, maxStatusBytes)).Decode(&status); err != nil {
+		return nil, fmt.Errorf("read the answer of the away port: %w", err)
+	}
+	if status.Devices == nil {
+		status.Devices = []hub.AwayDevice{}
+	}
+	return status.Devices, nil
 }
 
 // hubAsked reports whether the hub asked within quietFor.

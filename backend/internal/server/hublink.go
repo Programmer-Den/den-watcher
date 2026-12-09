@@ -121,6 +121,9 @@ type AwayFollower interface {
 	// Asked notes that a hub that does not hold the link asked with its
 	// hub.AwayHeader; it changes nothing but when the hub last asked.
 	Asked(hubID, away string)
+	// Status is how the hub's devices are, as its away port last told while
+	// this machine is away from home; nil at home.
+	Status() []hub.AwayDevice
 }
 
 // ownCode reports whether a request showed the pairing code code: by a proof
@@ -155,6 +158,9 @@ func hubURL(r *http.Request) (string, bool) {
 type hubLinkResponse struct {
 	// URL is the hub's page, or empty when no hub has asked yet.
 	URL string `json:"url"`
+	// Away is how the hub's devices are, as its away port told while this
+	// machine is away from home; left out at home.
+	Away []hub.AwayDevice `json:"away,omitempty"`
 }
 
 // handler serves GET /api/hub, only to programs on this machine: the tray
@@ -168,5 +174,8 @@ func (l *hubLink) handler(w http.ResponseWriter, r *http.Request) {
 	l.mu.Lock()
 	response := hubLinkResponse{URL: l.url}
 	l.mu.Unlock()
+	if l.away != nil {
+		response.Away = l.away.Status()
+	}
 	writeJSON(w, http.StatusOK, response)
 }
