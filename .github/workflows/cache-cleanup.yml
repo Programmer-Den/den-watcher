@@ -1,0 +1,33 @@
+name: Cache cleanup
+
+# Deletes a pull request's Actions caches once it is merged or closed: only that
+# pull request can read them, and they would otherwise take up the repository's
+# 10 GB of cache until they go unused for 7 days.
+# pull_request_target so that the token may delete for pull requests from forks
+# too; the job checks out no code.
+on:
+  pull_request_target:
+    types: [closed]
+
+permissions:
+  contents: read
+
+jobs:
+  delete:
+    name: Delete the pull request's caches
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Delete the caches
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          REF: refs/pull/${{ github.event.pull_request.number }}/merge
+        run: |
+          set -euo pipefail
+          ids="$(gh cache list --ref "$REF" --limit 1000 --json id --jq '.[].id')"
+          for id in $ids; do
+            gh cache delete "$id"
+          done
+          echo "Deleted $(wc -w <<<"$ids") caches of $REF."

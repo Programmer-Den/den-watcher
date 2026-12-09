@@ -168,15 +168,17 @@ jobs:
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       # Builds both architectures without pushing, to catch a broken image before merge.
+      # It reads the layer cache that the Docker image workflow saves on main but saves
+      # none itself: every pull request would keep its own copy of every layer, and
+      # those filled the repository's 10 GB of Actions cache.
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           platforms: linux/amd64,linux/arm64
           push: false
           cache-from: type=gha
-          cache-to: type=gha,mode=max
 
-      # The amd64 image again, from the build above's cache, loaded into the
+      # The amd64 image again, from the builder's cache of the build above, loaded into the
       # runner's Docker for the check below.
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
