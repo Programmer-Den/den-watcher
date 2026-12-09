@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The hub's address and the scan of its code: on Today until the hub took a push, and in Settings. -->
+<!-- The hub's address and the scan of its code: on Today until the hub took a push, and in Settings;
+     once paired, also the away port the hub told the phone. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/address_card"
     style="@style/Card">
@@ -28,4 +29,29 @@
         android:id="@+id/scan"
         style="@style/Button.Outlined"
         android:text="@string/scan" />
+
+    <LinearLayout
+        android:id="@+id/away_group"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <TextView
+            style="@style/Heading"
+            android:layout_marginTop="20dp"
+            android:text="@string/away_title" />
+
+        <TextView
+            android:id="@+id/away_address"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:textColor="@color/on_surface"
+            android:textIsSelectable="true"
+            android:textSize="20sp" />
+
+        <TextView
+            android:id="@+id/away_hint"
+            style="@style/Hint" />
+    </LinearLayout>
 </LinearLayout>
