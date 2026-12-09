@@ -7,6 +7,8 @@ import {
   HOURS_PER_MONTH,
   RETRY_MILLIS,
   currencyName,
+  deviceEnergy,
+  devicePowerIds,
   energyCost,
   energyUsed,
   formatEnergy,
@@ -138,5 +140,58 @@ describe('EnergyPriceService', () => {
     expect(put.request.body).toEqual(price);
     put.flush(null);
     expect(service.price()).toEqual(price);
+  });
+});
+
+describe('devicePowerIds', () => {
+  it('takes the whole machine where a value tells it', () => {
+    expect(devicePowerIds(['raspberry-pi', 'hwmon-x-power1'])).toEqual(['raspberry-pi']);
+    expect(devicePowerIds(['rapl-0-package-0', 'rapl-1-psys'])).toEqual(['rapl-1-psys']);
+  });
+
+  it('else adds up the parts that are not within another one', () => {
+    expect(
+      devicePowerIds([
+        'rapl-0-package-0',
+        'rapl-0-0-core',
+        'rapl-0-1-uncore',
+        'rapl-0-2-dram',
+        'nvidia-0',
+        'battery-0',
+        'meter-oem-total',
+      ]),
+    ).toEqual(['rapl-0-package-0', 'rapl-0-2-dram', 'nvidia-0']);
+  });
+});
+
+describe('deviceEnergy', () => {
+  const history = {
+    from: 0,
+    to: 7200,
+    stepSeconds: 3600,
+    retentionDays: 30,
+    series: [
+      { metric: 'cpu', points: [{ time: 0, value: 50 }] },
+      { metric: 'extra:power/rapl-0-package-0', points: [{ time: 0, value: 20 }] },
+      { metric: 'extra:power/rapl-0-0-core', points: [{ time: 0, value: 15 }] },
+      {
+        metric: 'extra:power/nvidia-0',
+        points: [
+          { time: 0, value: 100 },
+          { time: 3600, value: 50 },
+        ],
+      },
+    ],
+  };
+
+  it('adds up the counted values over the range', () => {
+    expect(deviceEnergy(history, 0, 7200)).toEqual({
+      wattHours: 20 + 150,
+      metrics: ['extra:power/rapl-0-package-0', 'extra:power/nvidia-0'],
+    });
+  });
+
+  it('is null for a device without power values', () => {
+    expect(deviceEnergy({ ...history, series: history.series.slice(0, 1) }, 0, 7200)).toBeNull();
   });
 });

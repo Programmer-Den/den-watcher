@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { Device, DeviceService, LOCAL_DEVICE } from '../devices/devices';
 import { I18n } from '../i18n/i18n';
-import { Home, problemsOf } from './home';
+import { ENERGY_SECONDS, Home, problemsOf } from './home';
 
 const DEVICES: Device[] = [
   LOCAL_DEVICE,
@@ -85,5 +85,55 @@ describe('Home', () => {
     expect(devices.selectedId()).toBe('nas');
 
     TestBed.inject(HttpTestingController).match(() => true);
+  });
+
+  it('shows what the energy of each device costs a month once a price is set', () => {
+    vi.useFakeTimers();
+    TestBed.configureTestingModule({
+      imports: [Home],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    const http = TestBed.inject(HttpTestingController);
+    TestBed.inject(DeviceService).devices.set([DEVICES[1], DEVICES[4]]);
+    const fixture = TestBed.createComponent(Home);
+    fixture.detectChanges();
+    http.expectOne('/api/energy-price').flush({ perKwh: 0.5, currency: 'EUR' });
+    TestBed.tick();
+    vi.advanceTimersByTime(0);
+
+    // Only the device, not the check, is read: 2.4 kWh a day at 0.50 is 1.20 a day.
+    const read = http.expectOne((r) => r.url === '/api/history');
+    expect(read.request.params.get('device')).toBe('nas');
+    const to = Number(read.request.params.get('to'));
+    read.flush({
+      from: to - ENERGY_SECONDS,
+      to,
+      stepSeconds: 3600,
+      retentionDays: 30,
+      series: [
+        {
+          metric: 'extra:power/raspberry-pi',
+          points: Array.from({ length: 24 }, (_, i) => ({
+            time: to - ENERGY_SECONDS + i * 3600,
+            value: 100,
+          })),
+        },
+      ],
+      extras: {
+        'extra:power/raspberry-pi': {
+          title: 'Power',
+          label: 'Raspberry Pi (total)',
+          unit: 'watts',
+        },
+      },
+    });
+    fixture.detectChanges();
+
+    const cost = (fixture.nativeElement as HTMLElement).querySelector('.cost')!;
+    // 1.20 a day for an average month of 730.5 hours.
+    expect(cost.textContent!.trim()).toBe('≈ €36.53 a month in energy');
+    expect(cost.getAttribute('title')).toContain('Raspberry Pi (total) used 2.4 kWh');
+    http.match(() => true);
+    vi.useRealTimers();
   });
 });

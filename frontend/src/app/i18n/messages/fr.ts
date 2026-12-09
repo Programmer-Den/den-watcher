@@ -564,6 +564,9 @@ export const fr: Messages = {
   'home.pairing': "Attend son code d'appairage",
   'home.unknown': 'Inconnu pour le moment',
   'home.disk': 'Disque',
+  'home.energyCost': '≈ {cost} d’électricité par mois',
+  'home.energyCostHint':
+    'D’après les dernières 24 heures : {parts} ont consommé {energy}, à {price} le kWh. Les composants sans capteur de puissance ne sont pas comptés.',
   'compare.title': 'Comparer les appareils',
   'compare.intro':
     'Les principales valeurs de chaque appareil côte à côte. Triez par une colonne pour voir l’appareil le plus occupé, le plus plein ou le plus chaud, ou choisissez un nom pour voir l’appareil seul.',

@@ -557,6 +557,9 @@ export const en = {
   'home.pairing': 'Waits for its pairing code',
   'home.unknown': 'Unknown right now',
   'home.disk': 'Disk',
+  'home.energyCost': '≈ {cost} a month in energy',
+  'home.energyCostHint':
+    'From the last 24 hours: {parts} used {energy}, at {price} per kWh. Parts without a power sensor are not counted.',
   'compare.title': 'Compare devices',
   'compare.intro':
     'The main values of every device side by side. Sort by a column to see which device is the busiest, fullest or hottest, or pick a name to see the device on its own.',

@@ -4,7 +4,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { Observable, tap } from 'rxjs';
 
 import { LanguageCode } from '../i18n/i18n';
-import { Point } from '../metrics/metrics';
+import { History, Point } from '../metrics/metrics';
 
 /** What a kilowatt-hour costs, as GET and PUT /api/energy-price carry it. */
 export interface EnergyPrice {
@@ -138,4 +138,51 @@ export function formatEnergy(wattHours: number, language: LanguageCode): string 
   return wattHours < 1000
     ? `${formatNumber(wattHours, language, '1.0-0')} Wh`
     : `${formatNumber(wattHours / 1000, language, '1.0-2')} kWh`;
+}
+
+/** A value of the power add-on that is the whole machine: a Raspberry Pi 5's total, or RAPL's platform. */
+const WHOLE_MACHINE = /^(raspberry-pi|rapl-.+-psys)$/;
+
+/**
+ * Values of the power add-on a device's energy leaves out: the CPU's cores and the rest of it, which
+ * its package holds already, a battery, which tells only while the PC runs on it, and the other
+ * meters Windows offers, whose parts are not known.
+ */
+const WITHIN_OTHERS = /^(rapl-.+-(core|uncore)|battery-.+|meter-.+)$/;
+
+/**
+ * The values of the power add-on, by id, that add up to what a device draws: the whole machine where
+ * a value tells it, else each part that is not within another one.
+ */
+export function devicePowerIds(ids: readonly string[]): string[] {
+  const whole = ids.filter((id) => WHOLE_MACHINE.test(id));
+  return whole.length > 0 ? whole : ids.filter((id) => !WITHIN_OTHERS.test(id));
+}
+
+/**
+ * The energy a device used from `from` to `to` by its history, in watt-hours, added up from the
+ * values devicePowerIds picks, with their metrics; null for a device whose history has none.
+ */
+export function deviceEnergy(
+  history: History,
+  from: number,
+  to: number,
+): { wattHours: number; metrics: string[] } | null {
+  const prefix = 'extra:power/';
+  const byId = new Map(
+    history.series
+      .filter((s) => s.metric.startsWith(prefix))
+      .map((s) => [s.metric.slice(prefix.length), s]),
+  );
+  const series = devicePowerIds([...byId.keys()]).map((id) => byId.get(id)!);
+  if (series.length === 0 || history.stepSeconds <= 0) {
+    return null;
+  }
+  return {
+    wattHours: series.reduce(
+      (sum, s) => sum + energyUsed(s.points, history.stepSeconds, from, to),
+      0,
+    ),
+    metrics: series.map((s) => s.metric),
+  };
 }
