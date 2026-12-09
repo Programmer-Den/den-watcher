@@ -58,4 +58,15 @@ class HubConfigTest {
         // Without an IPv4 network, as on mobile data, it is never home.
         assertEquals(false, HubConfig.atHome(null, setOf(home)))
     }
+
+    @Test
+    fun theWifiNameTellsApartNetworksWithTheSameRange() {
+        val range = "192.168.1.0/24 via 192.168.1.1"
+        val home = HubConfig.network(range, "Den")!!
+        assertEquals("$range on Den", home)
+        assertEquals(false, HubConfig.atHome(HubConfig.network(range, "Cafe"), setOf(home)))
+        // Without the name, it is not taken for the home kept with it.
+        assertEquals(false, HubConfig.atHome(HubConfig.network(range, null), setOf(home)))
+        assertEquals(null, HubConfig.network(null, "Den"))
+    }
 }

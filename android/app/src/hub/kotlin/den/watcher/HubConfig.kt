@@ -51,7 +51,18 @@ object HubConfig {
     }
 
     /**
-     * The home networks after the device joined network (see Networks): the
+     * The network for homes: network (see Networks) with the name of its
+     * Wi-Fi, when Android tells it, as many routers hand out the same range
+     * from the same address, such as 192.168.1.0/24 via 192.168.1.1, and a
+     * café's would pass for home by that alone. Without the name, as without
+     * the location permission, it is a network of its own, so a home kept
+     * with the name is not taken for it.
+     */
+    fun network(network: String?, wifiName: String?): String? =
+        if (network != null && !wifiName.isNullOrEmpty()) "$network on $wifiName" else network
+
+    /**
+     * The home networks after the device joined network (see network): the
      * first one it runs on becomes home. Away from them the hub shows its
      * page and talks only to this device, as every guest on a café's Wi-Fi
      * has a private address too. No network at all, as on mobile data, is
