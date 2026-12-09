@@ -13,7 +13,7 @@
 
 // The build's files below the page, the page itself as '', and a version that changes with any
 // of them; scripts/precache.mjs puts them in after each build.
-const BUILD = {"version":"11a5cc19cfe11a9b","files":["apple-touch-icon.png","chunk-B6ILTKBS.js","chunk-Bf6GxjLp.js","chunk-CL0zb4Uu.js","chunk-CZUHygh_.js","chunk-CrUXKbaB.js","chunk-CuXaNuUr.js","chunk-D0ySghi1.js","chunk-D1dA61Vo.js","chunk-DFJpWx_e.js","chunk-IJUAzR-W.js","chunk-zrFaZ-vB.js","flags/de.svg","flags/en-GB.svg","flags/en-US.svg","flags/es.svg","flags/fr.svg","icon-192.png","icon-512.png","icon-maskable-512.png","","main-Q7E4BUCH.js","manifest.webmanifest","mascot.svg","styles-L2XH4KDW.css"]};
+const BUILD = {"version":"8f65f8be415a03cc","files":["apple-touch-icon.png","chunk-7EFydBwi.js","chunk-BTnsd573.js","chunk-BuD5TtYq.js","chunk-CukxmmvC.js","chunk-DVHilpxi.js","chunk-DdF7thIu.js","chunk-Dy4ExMVM.js","chunk-LHpChrCT.js","chunk-QRJUVoQ_.js","chunk-Z6d1mQJX.js","chunk-lEjWxY-9.js","flags/de.svg","flags/en-GB.svg","flags/en-US.svg","flags/es.svg","flags/fr.svg","icon-192.png","icon-512.png","icon-maskable-512.png","","main-GHGOVWLL.js","manifest.webmanifest","mascot.svg","styles-L2XH4KDW.css"]};
 
 const scope = new URL(self.registration.scope);
 /** Each page its own caches, as the demo has two pages on one site, one inside the other. */
