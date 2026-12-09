@@ -12,6 +12,10 @@
     <string name="scan_prompt">Richte die Kamera auf den Code auf der Seite des Hubs</string>
     <string name="scan_invalid">Dieser Code enthält keine Adresse eines Hubs. Scanne den unter Geräte auf der Seite des Hubs.</string>
     <string name="address_saved">Gespeichert</string>
+    <string name="away_title">Adresse unterwegs</string>
+    <string name="away_none">Noch nicht festgelegt</string>
+    <string name="away_hint">An diese Adresse schickt das Handy über das Internet, wenn die Adresse des Hubs nicht antwortet, einmal pro Stunde. Der Hub teilt sie zu Hause mit.</string>
+    <string name="away_none_hint">Der Hub hat noch keinen Port für unterwegs. Richtet ihn der Besitzer ein, teilt der Hub dem Handy die Adresse mit, sobald es das nächste Mal zu Hause sendet.</string>
     <string name="status_title">Status</string>
     <string name="start">Aufzeichnung starten</string>
     <string name="stop">Aufzeichnung beenden</string>

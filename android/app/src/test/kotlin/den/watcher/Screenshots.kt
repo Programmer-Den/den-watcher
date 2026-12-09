@@ -185,6 +185,25 @@ class Screenshots {
     }
 
     @Test
+    fun awayAddress() = shot("24-away-address", screen = SettingsActivity::class.java) {
+        hubAddress = "192.168.1.20:9393"
+        recording = true
+        lastPush = LAST_PUSH
+        paired = true
+        hubKey = "00".repeat(31) + "01"
+        awayAddress = "home.example.org:9444"
+        awayPin = "yrs2A2deep3x2QJFwd0nmXuonUzYc96Fb/7G/+YmulQ="
+    }
+
+    @Test
+    fun awayAddressNone() = shot("25-away-address-none", screen = SettingsActivity::class.java) {
+        hubAddress = "192.168.1.20:9393"
+        recording = true
+        lastPush = LAST_PUSH
+        paired = true
+    }
+
+    @Test
     fun map() = shot("12-map", screen = MapActivity::class.java, fill = ::keepRoute) {
         hubAddress = "192.168.1.20:9393"
         recording = true

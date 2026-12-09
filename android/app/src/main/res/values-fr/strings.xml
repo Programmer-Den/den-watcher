@@ -12,6 +12,10 @@
     <string name="scan_prompt">Visez le code sur la page du hub</string>
     <string name="scan_invalid">Ce code ne contient pas l\'adresse d\'un hub. Scannez celui de la page du hub, dans Appareils.</string>
     <string name="address_saved">Enregistré</string>
+    <string name="away_title">Adresse hors de chez vous</string>
+    <string name="away_none">Pas encore définie</string>
+    <string name="away_hint">Le téléphone envoie à cette adresse par Internet quand l\'adresse du hub ne répond pas, une fois par heure. Le hub la lui donne à la maison.</string>
+    <string name="away_none_hint">Le hub n\'a pas encore de port pour l\'extérieur. Dès que son propriétaire en configure un, le hub donne l\'adresse au téléphone lors de son prochain envoi à la maison.</string>
     <string name="status_title">État</string>
     <string name="start">Démarrer l\'enregistrement</string>
     <string name="stop">Arrêter l\'enregistrement</string>

@@ -13,6 +13,10 @@
     <string name="scan_prompt">Point the camera at the code on the hub\'s page</string>
     <string name="scan_invalid">This code holds no hub\'s address. Scan the one under Devices on the hub\'s page.</string>
     <string name="address_saved">Saved</string>
+    <string name="away_title">Away address</string>
+    <string name="away_none">Not set yet</string>
+    <string name="away_hint">The phone sends to this address over the internet when the hub\'s address does not answer, once an hour. The hub tells it the address at home.</string>
+    <string name="away_none_hint">The hub has no away port yet. Once its owner sets one up, the hub tells the phone the address the next time the phone sends at home.</string>
     <string name="status_title">Status</string>
     <string name="start">Start recording</string>
     <string name="stop">Stop recording</string>

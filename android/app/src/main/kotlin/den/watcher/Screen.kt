@@ -162,6 +162,19 @@ abstract class Screen : Activity() {
         // Scanning is the first thing to do without a hub, and of no use while the hub locks it.
         scan.visibility = if (locked) View.GONE else View.VISIBLE
         showPicked(scan, settings.hubAddress.isEmpty())
+        showAway()
+    }
+
+    /**
+     * The away port the hub told the phone, read only: the hub hands it over
+     * in its answers at home, so it shows only once the phone is paired.
+     */
+    private fun showAway() {
+        findViewById<View>(R.id.away_group).visibility = if (settings.paired) View.VISIBLE else View.GONE
+        val known = Away.pushUrl(settings.awayAddress) != null
+        findViewById<TextView>(R.id.away_address).text =
+            if (known) settings.awayAddress else getString(R.string.away_none)
+        findViewById<TextView>(R.id.away_hint).setText(if (known) R.string.away_hint else R.string.away_none_hint)
     }
 
     /** A choice filled while picked and outlined otherwise, as the map's ranges. */
