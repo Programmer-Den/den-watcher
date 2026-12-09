@@ -329,7 +329,7 @@ jobs:
         with:
           name: den-watcher-${{ env.VERSION }}-windows
           path: msi/*.msi
-          retention-days: 14
+          retention-days: 1
 
   release:
     name: Attach the installers to the release

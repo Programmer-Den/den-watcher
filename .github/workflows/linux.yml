@@ -132,7 +132,7 @@ jobs:
         with:
           name: den-watcher-${{ steps.version.outputs.version }}-linux
           path: dist/*.tar.gz
-          retention-days: 14
+          retention-days: 1
 
   release:
     name: Attach the archives to the release
