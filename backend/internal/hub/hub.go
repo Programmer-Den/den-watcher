@@ -518,6 +518,16 @@ func (h *Hub) start(device Device, fixed bool, own []netip.Addr) {
 			slog.Error("read the pairing code of a device; sending none", "name", device.Name, "error", err)
 		}
 		agent.code = code
+		if code != "" {
+			if agent.provesCode, err = readProven(h.ctx, h.store.DB(), device.ID, code); err != nil {
+				slog.Error("read whether a device takes pairing proofs; taking it as not", "name", device.Name, "error", err)
+			}
+		}
+		agent.proven = func(code string) {
+			if err := storeProven(context.WithoutCancel(h.ctx), h.store.DB(), device.ID, code); err != nil {
+				slog.Error("store that a device takes pairing proofs", "name", device.Name, "error", err)
+			}
+		}
 	}
 	if err := watch(h.ctx, h.store.DB(), device.ID, time.Now()); err != nil {
 		slog.Error("store when the hub started collecting from a device", "name", device.Name, "error", err)

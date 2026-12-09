@@ -73,7 +73,9 @@ func (l *hubLink) followAway(next http.HandlerFunc) http.HandlerFunc {
 			l.mu.Unlock()
 			switch {
 			case linked:
-				if kept := l.away.Linked(id, r.Header.Get(hub.AwayHeader)); kept != "" {
+				proved, _ := r.Context().Value(codeShown{}).(bool)
+				proved = proved && r.Header.Get(pairing.ProofHeader) != ""
+				if kept := l.away.Linked(id, r.Header.Get(hub.AwayHeader), proved); kept != "" {
 					w.Header().Set(hub.AwayKeptHeader, kept)
 				}
 			case id != "":
@@ -111,10 +113,11 @@ type InternetFollower interface {
 // AwayFollower sends this machine's usage to the away port of the hub that
 // collects from it while that hub cannot reach it; see awaysend.Sender.
 type AwayFollower interface {
-	// Linked takes the id of the hub that asked and its hub.AwayHeader,
-	// empty when it has no away port, and returns the hub.AwayKeptHeader to
-	// answer with, or empty.
-	Linked(hubID, away string) string
+	// Linked takes the id of the hub that asked, its hub.AwayHeader, empty
+	// when it has no away port, and whether it proved the pairing code
+	// rather than sent it, and returns the hub.AwayKeptHeader to answer
+	// with, or empty.
+	Linked(hubID, away string, proved bool) string
 	// Asked notes that a hub that does not hold the link asked with its
 	// hub.AwayHeader; it changes nothing but when the hub last asked.
 	Asked(hubID, away string)

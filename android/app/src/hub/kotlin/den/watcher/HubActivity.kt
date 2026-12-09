@@ -108,7 +108,7 @@ class HubActivity : Activity() {
      */
     private fun homeToo() {
         val state = HubState(this)
-        val network = Networks.current(this) ?: return
+        val network = HubConfig.network(Networks.current(this), WifiLog.connected(this)) ?: return
         state.homes = state.homes + network
         state.away = false
         if (state.wanted) {

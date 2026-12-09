@@ -43,6 +43,11 @@ const (
 	// "<Unix seconds> <random nonce in hex> <HMAC-SHA256 in hex>", made with
 	// Prove.
 	ProofHeader = "Den-Watcher-Pairing-Proof"
+	// ProvenHeader is sent, as "1", with an answer to a request whose proof
+	// the device checked and took, so the hub knows it need never send the
+	// code itself: a device of a version before proofs answers without
+	// checking it.
+	ProvenHeader = "Den-Watcher-Pairing-Proven"
 )
 
 // ProofWindow is how far the time of a proof may be from this machine's
@@ -116,7 +121,7 @@ type Pairing struct {
 	paired map[string]bool
 	// proven are the hubs that proved the code (see ProofHeader).
 	proven map[string]bool
-	// seen are the proofs taken, until they are too old to be taken again.
+	// seen are the nonces of the proofs taken, until they are too old to be taken again.
 	seen map[string]time.Time
 	// openPaired counts the hubs paired without a code for OpenFor.
 	openPaired int
@@ -303,7 +308,9 @@ func (p *Pairing) Check(ctx context.Context, hub, code, proof, method, target st
 	if diff := now.Sub(time.Unix(unix, 0)); diff > ProofWindow || diff < -ProofWindow {
 		return Stale, false
 	}
-	if _, taken := p.seen[proof]; taken || !p.keepSeen(proof, now) {
+	// By the nonce, which the MAC covers as sent: the whole header could be
+	// sent again as another text, in upper case or with more spaces.
+	if _, taken := p.seen[parts[1]]; taken || !p.keepSeen(parts[1], now) {
 		return Stale, false
 	}
 	if !p.proven[hub] {
@@ -320,10 +327,10 @@ func (p *Pairing) Check(ctx context.Context, hub, code, proof, method, target st
 	return Paired, true
 }
 
-// keepSeen keeps proof as taken at now, forgetting the ones too old to be
-// taken again, and reports false, keeping nothing, when maxSeenProofs newer
-// ones are kept. The caller holds mu.
-func (p *Pairing) keepSeen(proof string, now time.Time) bool {
+// keepSeen keeps the nonce of a proof as taken at now, forgetting the ones
+// too old to be taken again, and reports false, keeping nothing, when
+// maxSeenProofs newer ones are kept. The caller holds mu.
+func (p *Pairing) keepSeen(nonce string, now time.Time) bool {
 	if len(p.seen) >= maxSeenProofs {
 		for old, taken := range p.seen {
 			if now.Sub(taken) > 2*ProofWindow {
@@ -334,7 +341,7 @@ func (p *Pairing) keepSeen(proof string, now time.Time) bool {
 			return false
 		}
 	}
-	p.seen[proof] = now
+	p.seen[nonce] = now
 	return true
 }
 

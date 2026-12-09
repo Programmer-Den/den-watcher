@@ -58,4 +58,20 @@ class HubConfigTest {
         // Without an IPv4 network, as on mobile data, it is never home.
         assertEquals(false, HubConfig.atHome(null, setOf(home)))
     }
+
+    @Test
+    fun theWifiNameTellsApartNetworksWithTheSameRange() {
+        val range = "192.168.1.0/24 via 192.168.1.1"
+        val home = HubConfig.network(range, "Den")!!
+        assertEquals("$range on Den", home)
+        assertEquals(false, HubConfig.atHome(HubConfig.network(range, "Cafe"), setOf(home)))
+        // While Android does not tell the name, the range decides.
+        assertEquals(true, HubConfig.atHome(HubConfig.network(range, null), setOf(home)))
+        assertEquals(null, HubConfig.network(null, "Den"))
+        // A home kept without the name learns it, and then tells another Wi-Fi apart.
+        val homes = HubConfig.homes(home, setOf(range))
+        assertEquals(setOf(home), homes)
+        assertEquals(true, HubConfig.atHome(home, setOf(range)))
+        assertEquals(false, HubConfig.atHome(HubConfig.network(range, "Cafe"), homes))
+    }
 }

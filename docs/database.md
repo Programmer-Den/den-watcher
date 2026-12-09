@@ -48,6 +48,7 @@ Every device with a website keeps its history in one SQLite file. A hub keeps th
 | `pairing_code` | this device's [pairing code](architecture.md#pairing), which a hub must be given to collect its usage; made at random once, one row | for good |
 | `pairing_hubs` | per hub that gave the pairing code, by the id it sends, or that already collected when the device was updated to pairing: `hub`, `paired` (Unix seconds) | for good |
 | `hub_pairing_codes` | per other device that was given one on the hub: `device`, `code`, the pairing code the hub sends it, or the one a phone sends the hub | as long as the device is collected from, or kept with its history |
+| `hub_pairing_proven` | per other device that took a proof of its pairing code: `device`, `code`, the code it proved, which the hub never sends it itself | until the code is given again, or the device is forgotten |
 | `hub_watched` | per other device, since when the hub collects from it | as long as the device is collected from, or kept with its history |
 | `hub_outages` | per other device, every time it did not answer: `started`, `ended` (Unix milliseconds) | as long as the device is collected from, or kept with its history |
 | `hub_phone_secret` | the secret the hub makes each phone's key from (see [Phones](architecture.md#phones)); made at random once | for good |

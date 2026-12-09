@@ -19,6 +19,12 @@ CREATE TABLE IF NOT EXISTS hub_pairing_codes (
 	device TEXT PRIMARY KEY,
 	code   TEXT NOT NULL
 );
+-- The devices that took a proof of their code, with that code, which the
+-- hub never sends itself to them again (see Agent.provesCode).
+CREATE TABLE IF NOT EXISTS hub_pairing_proven (
+	device TEXT PRIMARY KEY,
+	code   TEXT NOT NULL
+);
 `
 
 // maxCodeLength is the longest pairing code the page may send. A device's
@@ -60,8 +66,31 @@ func readCode(ctx context.Context, db *sql.DB, device string) (string, error) {
 	return code, err
 }
 
-// storeCode keeps the pairing code of device; an empty one is stored as no row.
+// readProven tells whether device took a proof of code.
+func readProven(ctx context.Context, db *sql.DB, device, code string) (bool, error) {
+	var one int
+	err := db.QueryRowContext(ctx, `SELECT 1 FROM hub_pairing_proven WHERE device = ? AND code = ?`, device, code).Scan(&one)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+// storeProven keeps that device took a proof of code.
+func storeProven(ctx context.Context, db execer, device, code string) error {
+	_, err := db.ExecContext(ctx, `
+		INSERT INTO hub_pairing_proven (device, code) VALUES (?, ?)
+		ON CONFLICT (device) DO UPDATE SET code = excluded.code`, device, code)
+	return err
+}
+
+// storeCode keeps the pairing code of device; an empty one is stored as no
+// row. A code given anew may be sent itself again, to a device of a version
+// before proofs.
 func storeCode(ctx context.Context, db execer, device, code string) error {
+	if _, err := db.ExecContext(ctx, `DELETE FROM hub_pairing_proven WHERE device = ?`, device); err != nil {
+		return err
+	}
 	if code == "" {
 		_, err := db.ExecContext(ctx, `DELETE FROM hub_pairing_codes WHERE device = ?`, device)
 		return err

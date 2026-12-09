@@ -8,6 +8,9 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.ConnectivityManager
+import android.net.LinkProperties
+import android.net.Network
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Handler
@@ -20,6 +23,7 @@ import java.io.File
 import java.util.TimeZone
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Runs the den-watcher hub inside the app's own process, with a notification
@@ -43,6 +47,41 @@ class HubService : Service() {
         }
     }
 
+    /**
+     * Tells the hub at once when the network changes, not only with the next
+     * check: until then it would serve a new network, such as a hotel's, as
+     * home. Lost, it is away right away.
+     */
+    private val networkChanges = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+            // Away until the new network was checked.
+            Mobile.setHome(false)
+            checkSoon()
+        }
+
+        override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) {
+            checkSoon()
+        }
+
+        override fun onLost(network: Network) {
+            Mobile.setHome(false)
+            checkSoon()
+        }
+    }
+
+    /** Set while a check for a network change waits, so a flurry of changes queues one. */
+    private val checkQueued = AtomicBoolean(false)
+
+    private fun checkSoon() {
+        if (checkQueued.compareAndSet(false, true)) {
+            worker.execute {
+                checkQueued.set(false)
+                keepRunning()
+            }
+        }
+    }
+    private var watchingNetworks = false
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val notification = notification(this)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -51,6 +90,10 @@ class HubService : Service() {
             startForeground(NOTIFICATION_ID, notification)
         }
         holdLocks()
+        if (!watchingNetworks) {
+            getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(networkChanges)
+            watchingNetworks = true
+        }
         handler.removeCallbacks(check)
         handler.post(check)
         return START_STICKY
@@ -58,6 +101,10 @@ class HubService : Service() {
 
     override fun onDestroy() {
         handler.removeCallbacks(check)
+        if (watchingNetworks) {
+            getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(networkChanges)
+            watchingNetworks = false
+        }
         // The locks are let go only once the hub has written its database,
         // so the device does not sleep while it stops.
         worker.execute {
@@ -80,7 +127,7 @@ class HubService : Service() {
      */
     private fun keepRunning() {
         val state = HubState(this)
-        val network = Networks.current(this)
+        val network = HubConfig.network(Networks.current(this), WifiLog.connected(this))
         state.homes = HubConfig.homes(network, state.homes)
         val home = HubConfig.atHome(network, state.homes)
         Mobile.setHome(home)

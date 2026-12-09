@@ -296,9 +296,10 @@ func New(site Site) http.Handler {
 		}))
 	}
 	if site.WiFiConnections != nil {
-		mux.HandleFunc("GET /api/phone/wifi", forDevice(site.Devices, func(d Device) http.HandlerFunc {
+		// Which networks a phone joined and when tell where it was too.
+		mux.HandleFunc("GET /api/phone/wifi", located(forDevice(site.Devices, func(d Device) http.HandlerFunc {
 			return wifiConnectionHandler(d, site.WiFiConnections, site.PhoneRetention)
-		}))
+		})))
 	}
 	if site.Route != nil {
 		mux.HandleFunc("GET /api/phone/route", located(forDevice(site.Devices, func(d Device) http.HandlerFunc {

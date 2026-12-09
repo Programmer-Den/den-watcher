@@ -51,17 +51,53 @@ object HubConfig {
     }
 
     /**
-     * The home networks after the device joined network (see Networks): the
+     * The network for homes: network (see Networks) with the name of its
+     * Wi-Fi, when Android tells it, as many routers hand out the same range
+     * from the same address, such as 192.168.1.0/24 via 192.168.1.1, and a
+     * café's would pass for home by that alone. Without the location
+     * permission Android does not tell the name, and the range alone decides
+     * (see atHome).
+     */
+    fun network(network: String?, wifiName: String?): String? =
+        if (network != null && !wifiName.isNullOrEmpty()) "$network on $wifiName" else network
+
+    /**
+     * The home networks after the device joined network (see network): the
      * first one it runs on becomes home. Away from them the hub shows its
      * page and talks only to this device, as every guest on a café's Wi-Fi
      * has a private address too. No network at all, as on mobile data, is
      * never home.
      */
-    fun homes(network: String?, homes: Set<String>): Set<String> =
-        if (network != null && homes.isEmpty()) setOf(network) else homes
+    fun homes(network: String?, homes: Set<String>): Set<String> {
+        if (network == null) {
+            return homes
+        }
+        if (homes.isEmpty()) {
+            return setOf(network)
+        }
+        // A home kept without the Wi-Fi's name, as while Android withheld
+        // it, learns it the first time it is told, so another Wi-Fi with the
+        // same range is not taken for it from then on.
+        val range = range(network)
+        return if (range != network && range in homes) homes - range + network else homes
+    }
 
-    /** Whether network is one of homes. */
-    fun atHome(network: String?, homes: Set<String>): Boolean = network != null && network in homes
+    /**
+     * Whether network is one of homes: with the Wi-Fi's name, the home kept
+     * with it, or one kept without; without the name, as when Android does
+     * not tell it for a while, any home with the same range, so the hub does
+     * not go away on its own Wi-Fi.
+     */
+    fun atHome(network: String?, homes: Set<String>): Boolean {
+        if (network == null) {
+            return false
+        }
+        val range = range(network)
+        return network in homes || range in homes || (range == network && homes.any { range(it) == network })
+    }
+
+    /** The range and router of network, without the Wi-Fi's name. */
+    private fun range(network: String): String = network.substringBefore(" on ")
 
     /** The hub's page at an address of this device, such as 192.168.1.20, or null without one. */
     fun pageUrl(ip: String?): String? = ip?.let { "http://${if (':' in it) "[$it]" else it}:$PORT/" }

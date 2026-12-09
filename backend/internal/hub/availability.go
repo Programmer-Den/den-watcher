@@ -74,6 +74,7 @@ func forget(ctx context.Context, db *sql.DB, device string) error {
 		`DELETE FROM hub_watched WHERE device = ?`,
 		`DELETE FROM hub_device_kinds WHERE device = ?`,
 		`DELETE FROM hub_pairing_codes WHERE device = ?`,
+		`DELETE FROM hub_pairing_proven WHERE device = ?`,
 		`DELETE FROM hub_kept WHERE device = ?`,
 	} {
 		if _, err := db.ExecContext(ctx, query, device); err != nil {
