@@ -887,6 +887,13 @@ export const en = {
   'locationLock.failed': 'The hub could not be reached.',
   'passwordDialog.internetCheck': 'Change the targets of the internet check for every device?',
   'passwordDialog.confirmInternetCheck': 'Change',
+  'manageMenu.hubSettings': 'Hub settings',
+  'manageMenu.thisHub': 'This hub',
+  'manageMenu.ownTargets': 'Own targets',
+  'manageMenu.defaultTargets': 'Defaults',
+  'manageMenu.locked': 'Locked',
+  'manageMenu.off': 'Off',
+  'manageMenu.statusOn': 'On · port {port}',
 } as const;
 
 /** The key of one text on the website. */

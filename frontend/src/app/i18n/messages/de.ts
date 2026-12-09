@@ -901,4 +901,11 @@ export const de: Messages = {
   'locationLock.failed': 'Der Hub war nicht erreichbar.',
   'passwordDialog.internetCheck': 'Die Ziele der Internetprüfung für alle Geräte ändern?',
   'passwordDialog.confirmInternetCheck': 'Ändern',
+  'manageMenu.hubSettings': 'Hub-Einstellungen',
+  'manageMenu.thisHub': 'Dieser Hub',
+  'manageMenu.ownTargets': 'Eigene Ziele',
+  'manageMenu.defaultTargets': 'Standard',
+  'manageMenu.locked': 'Gesperrt',
+  'manageMenu.off': 'Aus',
+  'manageMenu.statusOn': 'An · Port {port}',
 };

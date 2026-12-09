@@ -3,12 +3,14 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { catchError, of } from 'rxjs';
 
+import { EnergyPriceService, formatMoney } from '../energy/energy-price';
 import { I18n } from '../i18n/i18n';
 import { MessageKey } from '../i18n/messages/en';
 import { AddDeviceDialog } from './add-device-dialog';
 import { BackupDialog } from './backup-dialog';
 import { ChangeLogDialog } from './change-log-dialog';
-import { DeviceService, LOCAL_DEVICE, StatusPage } from './devices';
+import { DeviceGroups } from './device-groups';
+import { DeviceService, InternetCheck, LOCAL_DEVICE, LocationLock, StatusPage } from './devices';
 import { EditDevicesDialog } from './edit-devices-dialog';
 import { EnergyPriceDialog } from './energy-price-dialog';
 import { GroupsDialog } from './groups-dialog';
@@ -17,11 +19,23 @@ import { LocationLockDialog } from './location-lock-dialog';
 import { PairingCodeDialog } from './pairing-code-dialog';
 import { StatusPageDialog } from './status-page-dialog';
 
-/** One entry of the menu: what it is called, and the dialog it opens with what that is given. */
+/**
+ * One entry of the menu: what it is called, the dialog it opens with what that is given, and what
+ * it is set to now, if anything, shown on its right; `badge` shows that as a badge.
+ */
 interface Entry {
   label: string;
   dialog: Type<unknown>;
   data?: unknown;
+  value?: string;
+  badge?: boolean;
+  code?: boolean;
+}
+
+/** A group of entries under a heading. */
+interface Section {
+  title: string;
+  entries: Entry[];
 }
 
 /** Where the menu was opened from. */
@@ -31,36 +45,87 @@ interface ManageMenuData {
 }
 
 /** About as wide as the menu is, to keep it on the screen next to its button. */
-const MENU_WIDTH = 288;
+const MENU_WIDTH = 340;
 /**
  * About as tall as the menu is at most, to open it above its button near the bottom: ten entries
- * of 3rem and its padding of 1rem.
+ * of 3rem, the Add button, three headings and the padding.
  */
-const MENU_HEIGHT = 10 * 48 + 16;
+const MENU_HEIGHT = 10 * 48 + 64 + 3 * 36 + 16;
 
 /**
  * What can be done with the devices, each in a dialog of its own named after what it does: the
- * Devices button opens it as a menu below or above itself.
+ * Devices button opens it as a menu below or above itself. Adding a device comes first; the rest is
+ * grouped into the devices, the hub's settings with what each is set to, and this hub's own things.
  */
 @Component({
   selector: 'app-manage-menu',
   template: `
-    <ul>
-      @for (entry of entries(); track entry.label) {
-        <li>
-          <button type="button" (click)="open(entry)">{{ entry.label }}</button>
-        </li>
-      }
-    </ul>
+    <div class="add">
+      <button type="button" (click)="open(add())">{{ add().label }}</button>
+    </div>
+    @for (section of sections(); track section.title) {
+      <h2 class="heading">{{ section.title }}</h2>
+      <ul>
+        @for (entry of section.entries; track entry.label) {
+          <li>
+            <button type="button" (click)="open(entry)">
+              <span class="label">{{ entry.label }}</span>
+              @if (entry.value) {
+                <span class="value" [class.badge]="entry.badge" [class.code]="entry.code">{{
+                  entry.value
+                }}</span>
+              }
+            </button>
+          </li>
+        }
+      </ul>
+    }
   `,
   styles: `
+    :host {
+      display: block;
+      padding: 0.5rem 0;
+    }
+    .add {
+      padding: 0.25rem 0.75rem 0.5rem;
+    }
+    .add button {
+      width: 100%;
+      height: 2.5rem;
+      border: none;
+      border-radius: var(--mat-sys-corner-full);
+      background: var(--mat-sys-primary);
+      color: var(--mat-sys-on-primary);
+      font: var(--mat-sys-label-large);
+      cursor: pointer;
+    }
+    .add button:hover,
+    .add button:focus-visible {
+      background: color-mix(in srgb, var(--mat-sys-on-primary) 8%, var(--mat-sys-primary));
+      outline: 2px solid var(--mat-sys-primary);
+      outline-offset: 2px;
+    }
+    .heading {
+      margin: 0;
+      padding: 0.75rem 1.5rem 0.25rem;
+      border-top: 1px solid var(--mat-sys-outline-variant);
+      color: var(--mat-sys-on-surface-variant);
+      font: var(--mat-sys-label-small);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+    .add + .heading {
+      border-top: none;
+    }
     ul {
       margin: 0;
-      padding: 0.5rem 0;
+      padding: 0 0 0.25rem;
       list-style: none;
     }
-    button {
-      display: block;
+    li button {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
       width: 100%;
       min-height: 3rem;
       padding: 0.5rem 1.5rem;
@@ -71,19 +136,41 @@ const MENU_HEIGHT = 10 * 48 + 16;
       text-align: start;
       cursor: pointer;
     }
-    button:hover,
-    button:focus-visible {
+    li button:hover,
+    li button:focus-visible {
       background: color-mix(in srgb, var(--mat-sys-on-surface) 8%, transparent);
       outline: none;
     }
-    button:active {
+    li button:active {
       background: color-mix(in srgb, var(--mat-sys-on-surface) 12%, transparent);
+    }
+    .label {
+      flex: 1;
+    }
+    .value {
+      color: var(--mat-sys-on-surface-variant);
+      font: var(--mat-sys-body-small);
+      white-space: nowrap;
+    }
+    .value.badge {
+      padding: 0.125rem 0.625rem;
+      border-radius: var(--mat-sys-corner-full);
+      background: var(--mat-sys-secondary-container);
+      color: var(--mat-sys-on-secondary-container);
+      font: var(--mat-sys-label-medium);
+    }
+    .value.code {
+      color: var(--mat-sys-on-surface);
+      font-family: ui-monospace, monospace;
+      letter-spacing: 0.04em;
     }
   `,
 })
 export class ManageMenu {
   private readonly i18n = inject(I18n);
   private readonly devices = inject(DeviceService);
+  private readonly groups = inject(DeviceGroups);
+  private readonly energy = inject(EnergyPriceService);
   private readonly dialog = inject(MatDialog);
   private readonly ref = inject<MatDialogRef<ManageMenu>>(MatDialogRef);
   /**
@@ -96,36 +183,105 @@ export class ManageMenu {
   private readonly ownCode = signal('');
   /** The remote status page; null until it is read, and when the hub has none. */
   private readonly statusPage = signal<StatusPage | null>(null);
+  /** The internet check's targets; null until they are read, and when they cannot be. */
+  private readonly internetCheck = signal<InternetCheck | null>(null);
+  /** The location lock; null until it is read, and when it cannot be. */
+  private readonly locationLock = signal<LocationLock | null>(null);
 
-  protected readonly entries = computed((): Entry[] => {
-    const t = (key: MessageKey) => this.i18n.t(key);
-    const others = this.devices.devices().some((d) => d.id !== LOCAL_DEVICE.id);
+  protected readonly add = computed((): Entry => ({
+    label: this.i18n.t('devicesDialog.addTitle'),
+    dialog: AddDeviceDialog,
+  }));
+
+  protected readonly sections = computed((): Section[] => {
+    const t = (key: MessageKey, params?: Record<string, string>) => this.i18n.t(key, params);
+    const devices = this.devices.devices();
+    const others = devices.some((d) => d.id !== LOCAL_DEVICE.id);
+    const groups = this.groups.names().length;
+    const price = this.energy.price();
+    const check = this.internetCheck();
+    const lock = this.locationLock();
     const status = this.statusPage();
     const code = this.ownCode();
-    return [
-      { label: t('devicesDialog.addTitle'), dialog: AddDeviceDialog },
-      ...(others
-        ? [
-            { label: t('devicesDialog.editTitle'), dialog: EditDevicesDialog },
-            { label: t('groups.title'), dialog: GroupsDialog },
-          ]
-        : []),
-      { label: t('energy.title'), dialog: EnergyPriceDialog },
-      { label: t('internetCheck.title'), dialog: InternetCheckDialog },
-      { label: t('locationLock.title'), dialog: LocationLockDialog },
-      ...(status
-        ? [{ label: t('devicesDialog.statusTitle'), dialog: StatusPageDialog, data: status }]
-        : []),
-      ...(code
-        ? [{ label: t('devicesDialog.ownCodeTitle'), dialog: PairingCodeDialog, data: code }]
-        : []),
-      { label: t('devicesDialog.backupTitle'), dialog: BackupDialog },
-      { label: t('changeLog.title'), dialog: ChangeLogDialog },
+    const sections: Section[] = [
+      {
+        title: t('devices.manage'),
+        entries: others
+          ? [
+              {
+                label: t('devicesDialog.editTitle'),
+                dialog: EditDevicesDialog,
+                value: String(devices.length),
+              },
+              {
+                label: t('groups.title'),
+                dialog: GroupsDialog,
+                value: groups ? String(groups) : undefined,
+              },
+            ]
+          : [],
+      },
+      {
+        title: t('manageMenu.hubSettings'),
+        entries: [
+          {
+            label: t('energy.title'),
+            dialog: EnergyPriceDialog,
+            value:
+              price?.perKwh != null
+                ? `${formatMoney(price.perKwh, price.currency, this.i18n.language())}/kWh`
+                : undefined,
+          },
+          {
+            label: t('internetCheck.title'),
+            dialog: InternetCheckDialog,
+            value: check
+              ? t(check.chosen ? 'manageMenu.ownTargets' : 'manageMenu.defaultTargets')
+              : undefined,
+          },
+          {
+            label: t('locationLock.title'),
+            dialog: LocationLockDialog,
+            value: lock ? t(lock.locked ? 'manageMenu.locked' : 'manageMenu.off') : undefined,
+            badge: !!lock?.locked,
+          },
+          ...(status
+            ? [
+                {
+                  label: t('devicesDialog.statusTitle'),
+                  dialog: StatusPageDialog,
+                  data: status,
+                  value: t('manageMenu.statusOn', { port: status.port ?? '' }),
+                  badge: true,
+                },
+              ]
+            : []),
+        ],
+      },
+      {
+        title: t('manageMenu.thisHub'),
+        entries: [
+          ...(code
+            ? [
+                {
+                  label: t('devicesDialog.ownCodeTitle'),
+                  dialog: PairingCodeDialog,
+                  data: code,
+                  value: code,
+                  code: true,
+                },
+              ]
+            : []),
+          { label: t('devicesDialog.backupTitle'), dialog: BackupDialog },
+          { label: t('changeLog.title'), dialog: ChangeLogDialog },
+        ],
+      },
     ];
+    return sections.filter((s) => s.entries.length);
   });
 
   constructor() {
-    // Both are read when the menu opens; one that cannot be read leaves its entry out.
+    // Each is read when the menu opens; one that cannot be read leaves its entry or value out.
     this.devices
       .pairingCode()
       .pipe(
@@ -140,6 +296,21 @@ export class ManageMenu {
         takeUntilDestroyed(),
       )
       .subscribe((page) => this.statusPage.set(page?.enabled ? page : null));
+    this.devices
+      .internetCheck()
+      .pipe(
+        catchError(() => of(null)),
+        takeUntilDestroyed(),
+      )
+      .subscribe((check) => this.internetCheck.set(check));
+    this.devices
+      .locationLock()
+      .pipe(
+        catchError(() => of(null)),
+        takeUntilDestroyed(),
+      )
+      .subscribe((lock) => this.locationLock.set(lock));
+    this.energy.load();
   }
 
   /** Closes the menu and opens the entry's dialog in its place. */
