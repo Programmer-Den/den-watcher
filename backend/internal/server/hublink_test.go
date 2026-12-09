@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -136,7 +137,12 @@ func TestHubLinkOnlyForThisMachine(t *testing.T) {
 	}
 }
 
-type fakeAwayFollower struct{ linked, asked []string }
+type fakeAwayFollower struct {
+	linked, asked []string
+	status        []hub.AwayDevice
+}
+
+func (f *fakeAwayFollower) Status() []hub.AwayDevice { return f.status }
 
 func (f *fakeAwayFollower) Asked(hubID, away string) {
 	f.asked = append(f.asked, hubID+" "+away)
@@ -206,5 +212,21 @@ func TestNoAwayPortIsFollowedWithoutPairing(t *testing.T) {
 	}
 	if len(away.linked) != 0 {
 		t.Errorf("followed %q without a pairing code, want nothing", away.linked)
+	}
+}
+
+func TestTheTrayIsToldHowTheHubsDevicesAreWhileAway(t *testing.T) {
+	away := &fakeAwayFollower{}
+	handler := NewDataOnly(fakeCollector{}, nil, nil, nil, nil, away)
+	if rec := get(handler, "/api/hub", "127.0.0.1:5000"); strings.Contains(rec.Body.String(), "away") {
+		t.Errorf("GET /api/hub at home = %s, want no away", rec.Body)
+	}
+	away.status = []hub.AwayDevice{{Name: "NAS", State: "offline", Alerts: 2}}
+	rec := get(handler, "/api/hub", "127.0.0.1:5000")
+	if want := `{"url":"","away":[{"name":"NAS","state":"offline","alerts":2}]}`; strings.TrimSpace(rec.Body.String()) != want {
+		t.Errorf("GET /api/hub away = %s, want %s", rec.Body, want)
+	}
+	if rec := get(handler, "/api/hub", "192.168.1.20:5000"); rec.Code != http.StatusForbidden {
+		t.Errorf("GET /api/hub from the network = %d, want 403", rec.Code)
 	}
 }

@@ -57,6 +57,7 @@ type tray struct {
 	paused   bool
 	hub      string
 	code     string
+	away     []awayDevice
 	settings settings
 	state    state
 	shown    string
@@ -65,6 +66,9 @@ type tray struct {
 
 	icon                                                               notifyIcon
 	status, address, pairing, openHub, openPage, updates, toggle, stop *menuItem
+	// awayLines show how the hub's devices are away from home, hidden at
+	// home: a heading, maxAwayLines devices and a line with how many more.
+	awayLines [maxAwayLines + 2]*menuItem
 }
 
 // ready builds the menu. windows/check-installer.ps1 clicks its entries by
@@ -78,6 +82,11 @@ func (t *tray) ready() {
 	t.pairing = t.icon.addItem(t.text.pairing)
 	t.pairing.disable()
 	t.pairing.hide()
+	for i := range t.awayLines {
+		t.awayLines[i] = t.icon.addItem("")
+		t.awayLines[i].disable()
+		t.awayLines[i].hide()
+	}
 	t.icon.addSeparator()
 	t.openHub = t.icon.addItem(t.text.noHub)
 	t.openPage = t.icon.addItem(t.text.openPage)
@@ -118,10 +127,11 @@ func (t *tray) refresh() {
 	service := queryService()
 	answers, codeKnown := false, false
 	hub, code := "", ""
+	var away []awayDevice
 	if service == serviceRunning {
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-		link, err := askHub(ctx, t.client, current.port)
-		answers, hub = err == nil, link
+		link, devices, err := askHub(ctx, t.client, current.port)
+		answers, hub, away = err == nil, link, devices
 		if answers {
 			// A service without a code, as one whose database cannot be
 			// opened, answers 404, so an old code is not kept then.
@@ -143,6 +153,8 @@ func (t *tray) refresh() {
 	if codeKnown {
 		t.code = code
 	}
+	// Only what the running service tells now: at home, or stopped, none.
+	t.away = away
 	t.settings = current
 	t.state = stateOf(service, answers, t.paused)
 
@@ -169,6 +181,15 @@ func (t *tray) refresh() {
 		t.pairing.show()
 	} else {
 		t.pairing.hide()
+	}
+	lines := t.text.awayLines(t.away)
+	for i, item := range t.awayLines {
+		if i < len(lines) {
+			item.setTitle(lines[i])
+			item.show()
+		} else {
+			item.hide()
+		}
 	}
 	if t.hub != "" {
 		t.openHub.setTitle(t.text.hubText(t.hub))

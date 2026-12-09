@@ -7,6 +7,8 @@ import (
 	"net/netip"
 	"net/url"
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -95,14 +97,19 @@ func serveHub(t *testing.T, status int, body string) string {
 
 func TestAskHub(t *testing.T) {
 	port := serveHub(t, http.StatusOK, `{"url":"http://192.168.1.20:9393/"}`)
-	link, err := askHub(context.Background(), http.DefaultClient, port)
-	if err != nil || link != "http://192.168.1.20:9393/" {
-		t.Errorf("askHub() = %q, %v, want the hub's page", link, err)
+	link, away, err := askHub(context.Background(), http.DefaultClient, port)
+	if err != nil || link != "http://192.168.1.20:9393/" || away != nil {
+		t.Errorf("askHub() = %q, %v, %v, want the hub's page", link, away, err)
 	}
 
 	port = serveHub(t, http.StatusOK, `{"url":""}`)
-	if link, err := askHub(context.Background(), http.DefaultClient, port); err != nil || link != "" {
+	if link, _, err := askHub(context.Background(), http.DefaultClient, port); err != nil || link != "" {
 		t.Errorf("askHub() before a hub asked = %q, %v, want no link and no error", link, err)
+	}
+
+	port = serveHub(t, http.StatusOK, `{"url":"http://192.168.1.20:9393/","away":[{"name":"NAS","state":"offline","alerts":2}]}`)
+	if _, away, err := askHub(context.Background(), http.DefaultClient, port); err != nil || len(away) != 1 || away[0] != (awayDevice{"NAS", "offline", 2}) {
+		t.Errorf("askHub() away = %v, %v, want the hub's devices", away, err)
 	}
 }
 
@@ -118,7 +125,7 @@ func TestAskHubRefusesOtherAnswers(t *testing.T) {
 		{http.StatusOK, `{"url":"http:///"}`},
 	} {
 		port := serveHub(t, answer.status, answer.body)
-		if link, err := askHub(context.Background(), http.DefaultClient, port); err == nil {
+		if link, _, err := askHub(context.Background(), http.DefaultClient, port); err == nil {
 			t.Errorf("askHub() with %d %s = %q, want an error", answer.status, answer.body, link)
 		}
 	}
@@ -268,5 +275,48 @@ func TestAskPairing(t *testing.T) {
 func TestPairingText(t *testing.T) {
 	if got := translations["en"].pairingText("7KQM-X2RP"); got != "Pairing code for the hub: 7KQM-X2RP" {
 		t.Errorf("pairingText() = %q", got)
+	}
+}
+
+func TestAwayLinesListWhatNeedsALookFirst(t *testing.T) {
+	text := translations["en"]
+	if lines := text.awayLines(nil); lines != nil {
+		t.Errorf("awayLines() at home = %q, want none", lines)
+	}
+	got := text.awayLines([]awayDevice{
+		{Name: "Pi", State: "online"},
+		{Name: "Laptop", State: "off"},
+		{Name: "Router", State: "online", Alerts: 1},
+		{Name: "NAS\x00\n", State: "offline", Alerts: 3},
+	})
+	want := []string{
+		"Hub, from away: 2 of 4 answer",
+		"    NAS: no answer, 3 alerts",
+		"    Router: online, 1 alert",
+		"    Pi: online",
+		"    Laptop: not in use",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("awayLines() = %q, want %q", got, want)
+	}
+
+	many := make([]awayDevice, maxAwayLines+3)
+	for i := range many {
+		many[i] = awayDevice{Name: strings.Repeat("x", 50), State: "online"}
+	}
+	lines := text.awayLines(many)
+	if len(lines) != maxAwayLines+2 || lines[len(lines)-1] != "    and 3 more" {
+		t.Errorf("awayLines() of %d devices = %d lines ending %q, want %d ending with the 3 more", len(many), len(lines), lines[len(lines)-1], maxAwayLines+2)
+	}
+	if name := strings.TrimSuffix(strings.TrimPrefix(lines[1], "    "), ": online"); len([]rune(name)) != 40 {
+		t.Errorf("a long name is shown as %q, want it cut to 40 characters", name)
+	}
+}
+
+func TestEveryLanguageHasTheAwayTexts(t *testing.T) {
+	for language, text := range translations {
+		if text.awayHeading == "" || text.awayOnline == "" || text.awayOffline == "" || text.awayOff == "" || text.awayAlert == "" || text.awayAlerts == "" || text.awayMore == "" {
+			t.Errorf("%s lacks an away text", language)
+		}
 	}
 }

@@ -298,7 +298,7 @@ func (n *notifyIcon) updateLocked() {
 func (n *notifyIcon) addItem(title string) *menuItem {
 	n.mu.Lock()
 	defer n.mu.Unlock()
-	item := &menuItem{owner: n, id: uint16(len(n.items) + 1), title: title, clicked: make(chan struct{}, 1)} //nolint:gosec // ten entries
+	item := &menuItem{owner: n, id: uint16(len(n.items) + 1), title: title, clicked: make(chan struct{}, 1)} //nolint:gosec // a few dozen entries
 	n.items = append(n.items, item)
 	return item
 }
@@ -306,7 +306,7 @@ func (n *notifyIcon) addItem(title string) *menuItem {
 func (n *notifyIcon) addSeparator() {
 	n.mu.Lock()
 	defer n.mu.Unlock()
-	n.items = append(n.items, &menuItem{owner: n, id: uint16(len(n.items) + 1), separator: true}) //nolint:gosec // ten entries
+	n.items = append(n.items, &menuItem{owner: n, id: uint16(len(n.items) + 1), separator: true}) //nolint:gosec // a few dozen entries
 }
 
 // showMenu opens the menu where the pointer is.

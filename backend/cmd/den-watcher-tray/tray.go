@@ -4,7 +4,9 @@
 // while it is paused or starting. Its menu pauses and resumes the service,
 // stops it and closes the icon, opens the page of the hub that collects
 // from this PC, or this PC's own page when it shows one, and tells the
-// pairing code a hub asks for when this PC is added there. It also opens
+// pairing code a hub asks for when this PC is added there. Away from home,
+// it lists how the hub's devices are, as the hub's away port tells the
+// service, the same as the hub's remote status page. It also opens
 // the newest release on GitHub, where the updates are downloaded. The menu's
 // first line and the tooltip name the installed version.
 //
@@ -13,16 +15,20 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/Programmer-Den/den-watcher/backend/internal/pairing"
 	"github.com/Programmer-Den/den-watcher/backend/internal/version"
@@ -209,34 +215,120 @@ func (t texts) hubText(link string) string {
 	return t.openHub
 }
 
+// awayDevice is one of the hub's devices as its away port tells it: online,
+// offline (a server that does not answer) or off (a PC or phone that does
+// not), with how many alerts it has.
+type awayDevice struct {
+	Name   string `json:"name"`
+	State  string `json:"state"`
+	Alerts int    `json:"alerts"`
+}
+
 // askHub asks the service on this PC where the page of the hub that collects
-// from it is. An empty link means no hub has asked yet; an error means the
-// service does not answer.
-func askHub(ctx context.Context, client *http.Client, port string) (string, error) {
+// from it is, and, while away from home, how the hub's devices are. An empty
+// link means no hub has asked yet; no devices mean the PC is at home, or
+// does not hear from the hub's away port; an error means the service does
+// not answer.
+func askHub(ctx context.Context, client *http.Client, port string) (string, []awayDevice, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://127.0.0.1:"+port+"/api/hub", http.NoBody)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	response, err := client.Do(request)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("GET /api/hub answered %s", response.Status)
+		return "", nil, fmt.Errorf("GET /api/hub answered %s", response.Status)
 	}
 	var body struct {
-		URL string `json:"url"`
+		URL  string       `json:"url"`
+		Away []awayDevice `json:"away"`
 	}
-	if err := json.NewDecoder(response.Body).Decode(&body); err != nil {
-		return "", err
+	if err := json.NewDecoder(io.LimitReader(response.Body, 1<<20)).Decode(&body); err != nil {
+		return "", nil, err
 	}
 	// The link is opened in the browser, so only a plain http address is
 	// taken.
 	if link, err := url.Parse(body.URL); body.URL != "" && (err != nil || link.Scheme != "http" || link.Host == "" || link.User != nil) {
-		return "", fmt.Errorf("GET /api/hub answered %q, which is not an http address", body.URL)
+		return "", nil, fmt.Errorf("GET /api/hub answered %q, which is not an http address", body.URL)
 	}
-	return body.URL, nil
+	return body.URL, body.Away, nil
+}
+
+// maxAwayLines is how many of the hub's devices the menu lists away from
+// home; the rest is counted in one more line.
+const maxAwayLines = 12
+
+// awayLines are the menu's lines on how the hub's devices are away from
+// home: a heading with how many answer, then one line per device, the ones
+// that do not answer or have alerts first, at most maxAwayLines and a line
+// with how many more. None without devices.
+func (t texts) awayLines(devices []awayDevice) []string {
+	if len(devices) == 0 {
+		return nil
+	}
+	sorted := slices.Clone(devices)
+	// Stable, so devices keep the hub's order among themselves.
+	slices.SortStableFunc(sorted, func(a, b awayDevice) int {
+		return cmp.Compare(rank(a), rank(b))
+	})
+	online := 0
+	for _, d := range devices {
+		if d.State == "online" {
+			online++
+		}
+	}
+	lines := []string{fmt.Sprintf(t.awayHeading, online, len(devices))}
+	for i, d := range sorted {
+		if i == maxAwayLines {
+			lines = append(lines, fmt.Sprintf(t.awayMore, len(sorted)-i))
+			break
+		}
+		state := t.awayOffline
+		switch d.State {
+		case "online":
+			state = t.awayOnline
+		case "off":
+			state = t.awayOff
+		}
+		if d.Alerts == 1 {
+			state += ", " + t.awayAlert
+		} else if d.Alerts > 1 {
+			state += ", " + fmt.Sprintf(t.awayAlerts, d.Alerts)
+		}
+		lines = append(lines, "    "+menuName(d.Name)+": "+state)
+	}
+	return lines
+}
+
+// rank sorts what needs a look first: a server that does not answer, then
+// a device with alerts, then the rest.
+func rank(d awayDevice) int {
+	switch {
+	case d.State != "online" && d.State != "off":
+		return 0
+	case d.Alerts > 0:
+		return 1
+	}
+	return 2
+}
+
+// menuName is a device's name as a menu line can show it: without control
+// characters, which Windows cannot show or a NUL would end the line at, and
+// at most 40 characters.
+func menuName(name string) string {
+	name = strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return -1
+		}
+		return r
+	}, name)
+	if runes := []rune(name); len(runes) > 40 {
+		return string(runes[:39]) + "…"
+	}
+	return name
 }
 
 // askPairing asks the service on this PC for its pairing code. An empty code
@@ -286,6 +378,10 @@ type texts struct {
 	pairing string
 
 	openHub, noHub, openPage, updates, pause, resume, start, stopAndExit string
+
+	// awayHeading takes how many of the hub's devices answer and how many
+	// it has; awayAlerts and awayMore take a count.
+	awayHeading, awayOnline, awayOffline, awayOff, awayAlert, awayAlerts, awayMore string
 	// startFailed and stopFailed take the error.
 	startFailed, stopFailed string
 }
@@ -311,6 +407,8 @@ func (t texts) stateText(s state) string {
 // translations has the languages of the website.
 var translations = map[string]texts{
 	"en": {
+		awayHeading: "Hub, from away: %d of %d answer", awayOnline: "online", awayOffline: "no answer", awayOff: "not in use",
+		awayAlert: "1 alert", awayAlerts: "%d alerts", awayMore: "    and %d more",
 		address: "Address", noNetwork: "no local network", pairing: "Pairing code for the hub",
 		running: "Running", starting: "Starting", stopping: "Stopping",
 		notAnswering: "Running, but not answering", stopped: "Stopped", paused: "Paused", missing: "Not installed",
@@ -319,6 +417,8 @@ var translations = map[string]texts{
 		startFailed: "Could not start Den-Watcher: %v", stopFailed: "Could not stop Den-Watcher: %v",
 	},
 	"de": {
+		awayHeading: "Hub, von unterwegs: %d von %d antworten", awayOnline: "online", awayOffline: "keine Antwort", awayOff: "nicht in Benutzung",
+		awayAlert: "1 Warnung", awayAlerts: "%d Warnungen", awayMore: "    und %d weitere",
 		address: "Adresse", noNetwork: "kein lokales Netzwerk", pairing: "Kopplungscode für den Hub",
 		running: "Läuft", starting: "Startet", stopping: "Wird gestoppt",
 		notAnswering: "Läuft, antwortet aber nicht", stopped: "Gestoppt", paused: "Pausiert", missing: "Nicht installiert",
@@ -327,6 +427,8 @@ var translations = map[string]texts{
 		startFailed: "Den-Watcher konnte nicht gestartet werden: %v", stopFailed: "Den-Watcher konnte nicht gestoppt werden: %v",
 	},
 	"fr": {
+		awayHeading: "Hub, à distance : %d sur %d répondent", awayOnline: "en ligne", awayOffline: "pas de réponse", awayOff: "pas utilisé",
+		awayAlert: "1 alerte", awayAlerts: "%d alertes", awayMore: "    et %d de plus",
 		address: "Adresse", noNetwork: "aucun réseau local", pairing: "Code d'appairage pour le hub",
 		running: "En marche", starting: "Lancement", stopping: "Arrêt en cours",
 		notAnswering: "En marche, mais ne répond pas", stopped: "Arrêté", paused: "En pause", missing: "Non installé",
@@ -335,6 +437,8 @@ var translations = map[string]texts{
 		startFailed: "Impossible de démarrer Den-Watcher : %v", stopFailed: "Impossible d'arrêter Den-Watcher : %v",
 	},
 	"es": {
+		awayHeading: "Hub, desde fuera: %d de %d responden", awayOnline: "en línea", awayOffline: "sin respuesta", awayOff: "sin uso",
+		awayAlert: "1 alerta", awayAlerts: "%d alertas", awayMore: "    y %d más",
 		address: "Dirección", noNetwork: "sin red local", pairing: "Código de emparejamiento para el hub",
 		running: "En marcha", starting: "Iniciando", stopping: "Deteniendo",
 		notAnswering: "En marcha, pero no responde", stopped: "Detenido", paused: "En pausa", missing: "No instalado",
