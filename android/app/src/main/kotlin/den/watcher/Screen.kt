@@ -14,7 +14,8 @@ import android.view.View
 import android.widget.Button
 import android.widget.TextView
 import android.widget.Toast
-import com.google.zxing.integration.android.IntentIntegrator
+import com.google.zxing.client.android.Intents
+import com.journeyapps.barcodescanner.CaptureActivity
 
 /**
  * What Today (MainActivity) and Settings (SettingsActivity) share: the
@@ -71,22 +72,23 @@ abstract class Screen : Activity() {
             show()
             return
         }
-        IntentIntegrator(this)
-            .setDesiredBarcodeFormats(IntentIntegrator.QR_CODE)
-            .setPrompt(getString(R.string.scan_prompt))
-            .setBeepEnabled(false)
-            .setOrientationLocked(false)
-            .initiateScan()
+        // Not the library's IntentIntegrator, which needs androidx.fragment for its fragment support.
+        val intent = Intent(this, CaptureActivity::class.java)
+            .setAction(Intents.Scan.ACTION)
+            .putExtra(Intents.Scan.FORMATS, "QR_CODE")
+            .putExtra(Intents.Scan.PROMPT_MESSAGE, getString(R.string.scan_prompt))
+            .putExtra(Intents.Scan.BEEP_ENABLED, false)
+            .putExtra(Intents.Scan.ORIENTATION_LOCKED, false)
+        startActivityForResult(intent, SCAN_REQUEST)
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        val result = IntentIntegrator.parseActivityResult(requestCode, resultCode, data)
-        if (result == null) {
+        if (requestCode != SCAN_REQUEST) {
             super.onActivityResult(requestCode, resultCode, data)
             return
         }
         // Null when the scan was cancelled.
-        val code = result.contents ?: return
+        val code = data?.takeIf { resultCode == RESULT_OK }?.getStringExtra(Intents.Scan.RESULT) ?: return
         val scanned = HubAddress.fromCode(code)
         if (scanned == null) {
             Toast.makeText(this, R.string.scan_invalid, Toast.LENGTH_LONG).show()
@@ -193,6 +195,7 @@ abstract class Screen : Activity() {
 
     protected companion object {
         const val REFRESH_MILLIS = 5_000L
+        private const val SCAN_REQUEST = 1
         const val DISABLED_ALPHA = 0.5f
     }
 }
