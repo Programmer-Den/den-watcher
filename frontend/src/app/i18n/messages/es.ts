@@ -900,4 +900,11 @@ export const es: Messages = {
   'passwordDialog.internetCheck':
     '¿Cambiar los destinos de la comprobación de Internet para todos los dispositivos?',
   'passwordDialog.confirmInternetCheck': 'Cambiar',
+  'manageMenu.hubSettings': 'Ajustes del hub',
+  'manageMenu.thisHub': 'Este hub',
+  'manageMenu.ownTargets': 'Destinos propios',
+  'manageMenu.defaultTargets': 'Predeterminados',
+  'manageMenu.locked': 'Bloqueados',
+  'manageMenu.off': 'Desactivado',
+  'manageMenu.statusOn': 'Activa · puerto {port}',
 };

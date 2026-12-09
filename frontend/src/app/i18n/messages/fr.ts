@@ -898,4 +898,11 @@ export const fr: Messages = {
   'passwordDialog.internetCheck':
     'Changer les cibles de la vérification Internet pour tous les appareils ?',
   'passwordDialog.confirmInternetCheck': 'Changer',
+  'manageMenu.hubSettings': 'Réglages du hub',
+  'manageMenu.thisHub': 'Ce hub',
+  'manageMenu.ownTargets': 'Cibles choisies',
+  'manageMenu.defaultTargets': 'Par défaut',
+  'manageMenu.locked': 'Verrouillés',
+  'manageMenu.off': 'Désactivé',
+  'manageMenu.statusOn': 'Activée · port {port}',
 };
