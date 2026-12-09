@@ -129,8 +129,8 @@ func TestTheAwayPortTellsHowDevicesAreOnlyToAPhoneOrPCWithItsKey(t *testing.T) {
 	delay := wrongCodeDelay
 	wrongCodeDelay = 0
 	t.Cleanup(func() { wrongCodeDelay = delay })
-	handler := NewAway(&awayHub{fakeHub: fakeHub{phoneCode: "7KQMX2RP"}}, func() []AwayDevice {
-		return []AwayDevice{{Name: "Pi", State: "online"}, {Name: "NAS", State: "offline", Alerts: 2}}
+	handler := NewAway(&awayHub{fakeHub: fakeHub{phoneCode: "7KQMX2RP"}}, func() []hub.AwayDevice {
+		return []hub.AwayDevice{{Name: "Pi", State: "online"}, {Name: "NAS", State: "offline", Alerts: 2}}
 	})
 	ask := func(method, code, header, key string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(method, hub.AwayStatusPath, nil)

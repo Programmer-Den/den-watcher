@@ -96,16 +96,16 @@ func openAwayPort(ctx context.Context, db *sql.DB, h server.Hub, devices server.
 	}
 	away.SetAway(hub.Away{Address: public, Pin: cert.Pin})
 	slog.Info("phones and data-only devices send their usage from away to the away port", "address", public, "pin", cert.Pin)
-	return awayport.NewServer(server.NewAway(away, func() []server.AwayDevice { return awayDevices(devices.List()) })), listener, nil
+	return awayport.NewServer(server.NewAway(away, func() []hub.AwayDevice { return awayDevices(devices.List()) })), listener, nil
 }
 
 // awayDevices is what the away port tells a phone or PC away from home of
 // devices: what the remote status page shows.
-func awayDevices(devices []server.Device) []server.AwayDevice {
+func awayDevices(devices []server.Device) []hub.AwayDevice {
 	shown := statusDevices(devices)
-	away := make([]server.AwayDevice, len(shown))
+	away := make([]hub.AwayDevice, len(shown))
 	for i, d := range shown {
-		away[i] = server.AwayDevice{Name: d.Name, State: string(d.State), Alerts: d.Alerts}
+		away[i] = hub.AwayDevice{Name: d.Name, State: string(d.State), Alerts: d.Alerts}
 	}
 	return away
 }

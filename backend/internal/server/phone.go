@@ -24,35 +24,20 @@ type AwayHub interface {
 	AwayMember(code, phoneKey, deviceKey string) bool
 }
 
-// AwayDevice is one device as GET hub.AwayStatusPath tells it: what the
-// remote status page shows, its name, whether it answers (online, offline
-// for a server that does not, off for a PC or phone that does not) and how
-// many alerts it has.
-type AwayDevice struct {
-	Name   string `json:"name"`
-	State  string `json:"state"`
-	Alerts int    `json:"alerts"`
-}
-
-// awayStatusResponse is the body of GET hub.AwayStatusPath.
-type awayStatusResponse struct {
-	Devices []AwayDevice `json:"devices"`
-}
-
 // NewAway returns the handler for the away port: POST /api/phone/minutes
 // and POST /api/device/minutes, which take a push only with the
 // phone's key in hub.KeyHeader, or the device's in hub.DeviceKeyHeader,
 // checked before the body is read, and GET hub.AwayStatusPath, which
 // answers status, the remote status page's devices, to a phone or PC the
 // hub has, with its key. Everything else is not found.
-func NewAway(h AwayHub, status func() []AwayDevice) http.Handler {
+func NewAway(h AwayHub, status func() []hub.AwayDevice) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+hub.AwayStatusPath, func(w http.ResponseWriter, r *http.Request) {
 		if !h.AwayMember(pairing.Header(r.Header, pairing.CodeHeader), r.Header.Get(hub.KeyHeader), r.Header.Get(hub.DeviceKeyHeader)) {
 			answerLate(w, r, "no phone or PC on this hub has this pairing code and key; pair it at home first")
 			return
 		}
-		writeJSON(w, http.StatusOK, awayStatusResponse{Devices: status()})
+		writeJSON(w, http.StatusOK, hub.AwayStatus{Devices: status()})
 	})
 	push := pushHandler(func(r *http.Request, push hub.Push) (hub.PushAnswer, error) {
 		return h.ReceiveAway(r.Context(), pairing.Header(r.Header, pairing.CodeHeader), r.Header.Get(hub.KeyHeader), push)
