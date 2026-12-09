@@ -1,6 +1,7 @@
 import { DecimalPipe, formatDate } from '@angular/common';
-import { Component, computed, inject } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Component, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { Observable, catchError, forkJoin, map, of, switchMap } from 'rxjs';
 
 import { AlertLevel } from '../alerts/alert';
 import { AlertIcon } from '../alerts/alert-icon';
@@ -16,8 +17,19 @@ import {
   deviceState,
 } from '../devices/devices';
 import { StatusDot } from '../devices/status-dot';
+import {
+  EnergyPriceService,
+  HOURS_PER_MONTH,
+  deviceEnergy,
+  energyCost,
+  formatEnergy,
+  formatMoney,
+} from '../energy/energy-price';
 import { I18n } from '../i18n/i18n';
+import { localized } from '../metrics/extras';
+import { MetricsService, nowSeconds } from '../metrics/metrics';
 import { Summary } from '../metrics/summary';
+import { PageVisibility } from '../page-visibility';
 
 /** Something on a device that needs a look, for the list at the top of the home page. */
 export interface Problem {
@@ -35,6 +47,20 @@ interface Tile {
   summary: Summary | null;
   /** What it does instead of values: that it does not answer, is not in use or is only checked. */
   note: string;
+  /** What its energy costs a month, with how that was worked out; null without a price or power values. */
+  cost: { text: string; hint: string } | null;
+}
+
+/** The stretch of history a device's cost a month is worked out from: the last day. */
+export const ENERGY_SECONDS = 86400;
+
+/** How often the energy of the last day is read again: every 5 minutes, as it changes slowly. */
+const ENERGY_REFRESH_MS = 5 * 60 * 1000;
+
+/** What a device used in the last day by its history, and the names of the values that tell it. */
+interface DayEnergy {
+  wattHours: number;
+  parts: { label: string; labels?: Record<string, string> }[];
 }
 
 /**
@@ -53,6 +79,9 @@ export class Home {
   protected readonly i18n = inject(I18n);
   private readonly connection = inject(HubConnection);
   private readonly fleet = inject(FleetValues);
+  private readonly metrics = inject(MetricsService);
+  private readonly page = inject(PageVisibility);
+  private readonly energy = inject(EnergyPriceService);
   protected readonly deviceName = (device: Device) => deviceName(device, this.i18n);
 
   /** Alerts first, then the devices that do not answer, each device's worst first. */
@@ -71,9 +100,29 @@ export class Home {
     };
   });
 
+  /**
+   * The devices whose energy is read while a price is set: all but checks, phones and routers,
+   * which have no power add-on. Null without a price, so nothing is read then.
+   */
+  private readonly priced = computed(
+    () =>
+      this.energy.price()?.perKwh == null
+        ? null
+        : this.devices
+            .devices()
+            .filter((d) => !d.checked && !d.router && d.kind !== 'phone')
+            .map((d) => d.id),
+    // The list is read again every few seconds; the energy is read again only when it changes.
+    { equal: (a, b) => a?.join('\n') === b?.join('\n') },
+  );
+
+  /** What each device used in the last day, by id; a device without power values is missing. */
+  private readonly dayEnergy = signal<ReadonlyMap<string, DayEnergy>>(new Map());
+
   protected readonly groups = computed(() => {
     const lost = this.connection.lost();
     const summaries = this.fleet.summaries();
+    const energy = this.dayEnergy();
     return DEVICE_GROUPS.map((kind) => ({
       kind,
       tiles: this.devices
@@ -88,6 +137,7 @@ export class Home {
             alert: worstLevel(device.alerts ?? []),
             summary: state === 'reachable' ? (summaries.get(device.id) ?? null) : null,
             note: this.noteOf(device, state),
+            cost: this.costOf(energy.get(device.id)),
           };
         }),
     })).filter((group) => group.tiles.length > 0);
@@ -95,6 +145,65 @@ export class Home {
 
   constructor() {
     this.fleet.watch.pipe(takeUntilDestroyed()).subscribe();
+    this.energy.load();
+    toObservable(this.priced)
+      .pipe(
+        switchMap((ids) =>
+          ids ? this.page.poll(ENERGY_REFRESH_MS, () => this.readEnergy(ids)) : of(new Map()),
+        ),
+        takeUntilDestroyed(),
+      )
+      .subscribe((energy) => this.dayEnergy.set(energy));
+  }
+
+  /** What each device used in the last day, from its history; one that cannot be read is left out. */
+  private readEnergy(ids: string[]): Observable<Map<string, DayEnergy>> {
+    if (ids.length === 0) {
+      return of(new Map());
+    }
+    const to = nowSeconds();
+    const from = to - ENERGY_SECONDS;
+    return forkJoin(
+      ids.map((id) =>
+        this.metrics.history(from, to, id).pipe(
+          map((history): [string, DayEnergy] | null => {
+            const used = deviceEnergy(history, from, to);
+            return (
+              used && [
+                id,
+                {
+                  wattHours: used.wattHours,
+                  parts: used.metrics.map(
+                    (metric) => history.extras?.[metric] ?? { label: metric },
+                  ),
+                },
+              ]
+            );
+          }),
+          catchError(() => of(null)),
+        ),
+      ),
+    ).pipe(map((read) => new Map(read.filter((r) => r !== null))));
+  }
+
+  /** What a device's energy of the last day costs a month at the price; null without either. */
+  private costOf(day: DayEnergy | undefined): Tile['cost'] {
+    const price = this.energy.price();
+    const cost = day
+      ? energyCost((day.wattHours * HOURS_PER_MONTH * 3600) / ENERGY_SECONDS, price)
+      : null;
+    if (!day || !price || cost === null) {
+      return null;
+    }
+    const language = this.i18n.language();
+    return {
+      text: this.i18n.t('home.energyCost', { cost: formatMoney(cost, price.currency, language) }),
+      hint: this.i18n.t('home.energyCostHint', {
+        parts: day.parts.map((p) => localized(p.label, p.labels, language)).join(', '),
+        energy: formatEnergy(day.wattHours, language),
+        price: formatMoney(price.perKwh ?? 0, price.currency, language),
+      }),
+    };
   }
 
   private noteOf(device: Device, state: DeviceState): string {

@@ -565,6 +565,9 @@ export const es: Messages = {
   'home.pairing': 'Espera su código de emparejamiento',
   'home.unknown': 'Desconocido ahora',
   'home.disk': 'Disco',
+  'home.energyCost': '≈ {cost} de electricidad al mes',
+  'home.energyCostHint':
+    'Según las últimas 24 horas: {parts} consumieron {energy}, a {price} por kWh. No se cuentan las partes sin sensor de potencia.',
   'compare.title': 'Comparar dispositivos',
   'compare.intro':
     'Los valores principales de cada dispositivo uno al lado del otro. Ordena por una columna para ver qué dispositivo está más ocupado, más lleno o más caliente, o elige un nombre para ver el dispositivo solo.',

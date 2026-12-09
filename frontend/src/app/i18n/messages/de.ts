@@ -565,6 +565,9 @@ export const de: Messages = {
   'home.pairing': 'Wartet auf seinen Kopplungscode',
   'home.unknown': 'Gerade unbekannt',
   'home.disk': 'Laufwerk',
+  'home.energyCost': '≈ {cost} Strom im Monat',
+  'home.energyCostHint':
+    'Aus den letzten 24 Stunden: {parts} verbrauchten {energy}, bei {price} pro kWh. Teile ohne Leistungssensor zählen nicht mit.',
   'compare.title': 'Geräte vergleichen',
   'compare.intro':
     'Die wichtigsten Werte aller Geräte nebeneinander. Nach einer Spalte sortiert sieht man, welches Gerät am stärksten ausgelastet, am vollsten oder am heißesten ist; ein Klick auf den Namen zeigt das Gerät allein.',

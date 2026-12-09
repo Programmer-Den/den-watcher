@@ -81,6 +81,9 @@
             } @else if (tile.note) {
               <span class="note">{{ tile.note }}</span>
             }
+            @if (tile.cost; as cost) {
+              <span class="note cost" [title]="cost.hint">{{ cost.text }}</span>
+            }
           </button>
         </li>
       }
