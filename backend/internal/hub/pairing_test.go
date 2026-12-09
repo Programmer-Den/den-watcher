@@ -242,3 +242,52 @@ func TestTheHubProvesWithTheDevicesTime(t *testing.T) {
 		t.Errorf("the code itself went with %d requests, want none", n)
 	}
 }
+
+func TestTheHubNeverSendsTheCodeToWhatAsksForItAfterTheDeviceTookAProof(t *testing.T) {
+	ctx := context.Background()
+	store := openTestStore(t)
+	h := openTestHub(t, store, nil)
+	// Once the laptop left, a stranger takes its address and asks for the
+	// code, as a device before proofs would.
+	var stranger atomic.Bool
+	var sent atomic.Int32
+	device := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get(pairing.CodeHeader) != "" {
+			sent.Add(1)
+		}
+		if stranger.Load() || r.Header.Get(pairing.ProofHeader) == "" {
+			w.Header().Set(pairing.ProblemHeader, "needed")
+			http.Error(w, "needed", http.StatusForbidden)
+			return
+		}
+		_, _ = w.Write([]byte(`{"cpu":{"usagePercent":12.5,"cores":4}}`))
+	}))
+	t.Cleanup(device.Close)
+	address := strings.TrimPrefix(device.URL, "http://")
+	if _, err := h.Add(ctx, "Laptop", address, KindPC, "7KQM-X2RP"); err != nil {
+		t.Fatalf("Add() = %v", err)
+	}
+	if _, err := h.Remotes()[0].watched.Collect(ctx); err != nil {
+		t.Fatalf("Collect() = %v", err)
+	}
+	stranger.Store(true)
+	if _, err := h.Remotes()[0].watched.Collect(ctx); err == nil {
+		t.Fatal("Collect() from the stranger = nil, want an error")
+	}
+	// Also after a restart.
+	again := openTestHub(t, store, nil)
+	if _, err := again.Remotes()[0].watched.Collect(ctx); err == nil {
+		t.Fatal("Collect() from the stranger after a restart = nil, want an error")
+	}
+	if n := sent.Load(); n != 0 {
+		t.Errorf("the code itself went with %d requests, want none", n)
+	}
+	// Given again on the page, as for a device put back to a version before
+	// proofs, it is sent once more.
+	if err := again.SetCode(ctx, again.Remotes()[0].ID, "7KQM-X2RP"); err != nil && problemOf(err) != ProblemPairingNeeded {
+		t.Fatalf("SetCode() = %v", err)
+	}
+	if _, err := again.Remotes()[0].watched.Collect(ctx); err == nil || sent.Load() == 0 {
+		t.Errorf("Collect() after the code was given again = %v with the code sent %d times, want it sent", err, sent.Load())
+	}
+}

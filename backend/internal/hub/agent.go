@@ -106,6 +106,14 @@ type Agent struct {
 	// it, of a version before proofs; empty sends neither. Guarded by mu, as
 	// the page can change it.
 	code string
+	// provesCode is set once the device took a proof of code. From then on
+	// the code itself is never sent: only a version before proofs, or
+	// whatever took the device's address since, asks for it. Guarded by mu,
+	// and cleared when the code is given again on the page.
+	provesCode bool
+	// proven, when set, is called with the code once the device first took
+	// a proof of it, to keep that it did.
+	proven func(code string)
 	// proofSkew is how far the device's clock is ahead of the hub's, in
 	// nanoseconds, as the Date of its last answer that refused a proof
 	// told; a proof is made with the device's time.
@@ -364,7 +372,7 @@ func (a *Agent) getOnce(ctx context.Context, url string, limit int64, answer any
 	if response.StatusCode == http.StatusForbidden {
 		switch pairing.Header(response.Header, pairing.ProblemHeader) {
 		case "needed":
-			if code != "" && !plain {
+			if code != "" && !plain && !a.provingCode() {
 				return 0, &proofRefused{url: url, plain: true}
 			}
 			return 0, fmt.Errorf("ask %s: %w", url, errPairingNeeded)
@@ -379,6 +387,9 @@ func (a *Agent) getOnce(ctx context.Context, url string, limit int64, answer any
 	}
 	if response.StatusCode != http.StatusOK {
 		return 0, &statusError{URL: url, Status: response.Status, Code: response.StatusCode}
+	}
+	if code != "" && !plain {
+		a.noteProven(code)
 	}
 	if a.awayKept != nil && url != a.url {
 		if proof := response.Header.Get(AwayKeptHeader); proof != "" {
@@ -403,11 +414,35 @@ func (a *Agent) pairingCode() string {
 	return a.code
 }
 
-// setPairingCode changes the device's pairing code the agent sends.
+// setPairingCode changes the device's pairing code the agent sends, which
+// it may send itself again to a device that asks for it.
 func (a *Agent) setPairingCode(code string) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.code = code
+	a.provesCode = false
+}
+
+// provingCode tells whether the device took a proof of its code, so the code
+// itself is not sent to it.
+func (a *Agent) provingCode() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.provesCode
+}
+
+// noteProven notes that the device took a proof of code, unless the code
+// changed meanwhile, and calls proven the first time.
+func (a *Agent) noteProven(code string) {
+	a.mu.Lock()
+	first := a.code == code && !a.provesCode
+	if first {
+		a.provesCode = true
+	}
+	a.mu.Unlock()
+	if first && a.proven != nil {
+		a.proven(code)
+	}
 }
 
 // closeKeptBefore closes the connections kept idle from before generation
