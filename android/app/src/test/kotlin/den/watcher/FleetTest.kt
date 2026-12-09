@@ -90,4 +90,27 @@ class FleetTest {
         assertFalse(Fleet.home(hub, setOf("Den")) { null })
         assertFalse(Fleet.home("", emptySet()) { "Den" })
     }
+
+    @Test
+    fun readsWhatTheStatusPageShowsAway() {
+        val away = Fleet.parseAway(
+            JSONObject(
+                """
+                {"devices": [
+                  {"name": "Host Hub", "state": "online", "alerts": 0},
+                  {"name": "Garage Pi", "state": "offline", "alerts": 2},
+                  {"name": "Desktop PC", "state": "off", "alerts": 0},
+                  {"state": "online"}
+                ]}
+                """,
+            ),
+        )
+        assertEquals(listOf("Host Hub", "Garage Pi", "Desktop PC"), away.map { it.name })
+        assertEquals(listOf(true, false, false), away.map { it.answering })
+        // A server that does not answer is an outage, a PC that does not just not in use.
+        assertEquals(listOf("server", "server", "pc"), away.map { it.kind })
+        assertEquals(2, away[1].alerts)
+        assertNull(away[0].cpuPercent)
+        assertTrue(Fleet.parseAway(JSONObject("{}")).isEmpty())
+    }
 }

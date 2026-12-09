@@ -77,3 +77,32 @@ func TestTheAwayProofIsTheOneTheAppChecks(t *testing.T) {
 		t.Errorf("awayProof() of none = %s, want %s", got, want)
 	}
 }
+
+func TestOnlyAPhoneOrPCTheHubHasMayAskHowDevicesAreFromAway(t *testing.T) {
+	ctx := context.Background()
+	h := openTestHub(t, openTestStore(t), nil)
+	phone, err := h.AddPhone(ctx, "Pixel", "AAAA-BBBB")
+	if err != nil {
+		t.Fatalf("AddPhone() error = %v", err)
+	}
+	address, _ := startAwayDevice(t)
+	if _, err := h.Add(ctx, "Laptop", address, KindPC, "7KQM-X2RP"); err != nil {
+		t.Fatalf("Add() error = %v", err)
+	}
+	phoneKeyHex := hex.EncodeToString(phoneKey(h.phoneSecret, "AAAABBBB"))
+	deviceKeyHex := hex.EncodeToString(deviceKey(h.phoneSecret, "7KQMX2RP"))
+
+	if !h.AwayMember("aaaa-bbbb", phoneKeyHex, "") || !h.AwayMember("7KQM-X2RP", "", deviceKeyHex) {
+		t.Error("AwayMember() = false for the phone or the PC with its key")
+	}
+	if h.AwayMember("AAAA-BBBB", "", "") || h.AwayMember("AAAA-BBBB", phoneKeyHex[:62], "") ||
+		h.AwayMember("7KQM-X2RP", deviceKeyHex, "") || h.AwayMember("AAAA-BBBB", "", hex.EncodeToString(deviceKey(h.phoneSecret, "AAAABBBB"))) {
+		t.Error("AwayMember() = true without the right key")
+	}
+	if err := h.Remove(ctx, phone.ID, false); err != nil {
+		t.Fatalf("Remove() error = %v", err)
+	}
+	if h.AwayMember("AAAA-BBBB", phoneKeyHex, "") {
+		t.Error("AwayMember() = true for a removed phone, whose key still matches its code")
+	}
+}

@@ -161,6 +161,16 @@ class Screenshots {
     }
 
     @Test
+    fun devicesAwayStatus() = shot("26-devices-away-status", screen = DevicesActivity::class.java) {
+        hubAddress = "192.168.1.20:9393"
+        recording = true
+        lastPush = LAST_PUSH
+        awayAddress = "home.example.org:9444"
+        awayPin = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+        hubKey = "0".repeat(64)
+    }
+
+    @Test
     fun german() = shot("5-german", "de") {
         hubAddress = "192.168.1.20:9393"
         recording = true
@@ -296,6 +306,7 @@ class Screenshots {
         // On the home network the hub answers with a few devices; elsewhere it is not asked.
         Fleet.atHome = { home }
         Fleet.reader = { FLEET }
+        Fleet.awayReader = { AWAY_FLEET }
         for (mode in listOf("light", "dark")) {
             val qualifiers = listOfNotNull(language, if (mode == "dark") "night" else "notnight")
             RuntimeEnvironment.setQualifiers("+" + qualifiers.joinToString("-"))
@@ -318,7 +329,7 @@ class Screenshots {
                 // The map reads its points on its own thread.
                 waitFor { activity.findViewById<View>(R.id.route_group).visibility == View.VISIBLE }
             }
-            if (activity is DevicesActivity && home) {
+            if (activity is DevicesActivity && (home || Settings(app).sendsFromAway)) {
                 // The devices are read on the tab's own thread.
                 waitFor { activity.asked }
             }
@@ -379,6 +390,9 @@ class Screenshots {
             FleetDevice("phone", "Phone", "phone", true, 0, null, 64.0, 31.0, 71.0),
             FleetDevice("garage", "Garage Pi", "server", false, 1, null, null, null, null),
         )
+
+        /** The same devices away from home, as the hub's away port tells them. */
+        val AWAY_FLEET = FLEET.map { it.copy(cpuPercent = null, memoryPercent = null, celsius = null, batteryPercent = null) }
 
         /** A fixed time for the last push, so the screenshots stay the same. */
         const val LAST_PUSH = 1_793_000_000L

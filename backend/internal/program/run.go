@@ -259,7 +259,7 @@ func Run(ctx context.Context) error {
 			site.StatusPage = remoteStatus{Page: page, certs: certs, port: statusPort}
 		}
 		if awayAddr != "" {
-			awayServer, awayListener, err = openAwayPort(ctx, store.DB(), site.Hub, awayAddr, awayPublic)
+			awayServer, awayListener, err = openAwayPort(ctx, store.DB(), site.Hub, site.Devices, awayAddr, awayPublic)
 			if err != nil {
 				// The recorders stop before the database is closed.
 				stop()

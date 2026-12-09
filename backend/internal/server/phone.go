@@ -21,14 +21,24 @@ type AwayHub interface {
 	ReceiveAway(ctx context.Context, code, key string, push hub.Push) (hub.PushAnswer, error)
 	DeviceKey(code, key string) bool
 	ReceiveDevice(ctx context.Context, code, key string, push hub.MinutesAnswer, received time.Time) (hub.DevicePushAnswer, error)
+	AwayMember(code, phoneKey, deviceKey string) bool
 }
 
 // NewAway returns the handler for the away port: POST /api/phone/minutes
-// and POST /api/device/minutes alone, which take a push only with the
+// and POST /api/device/minutes, which take a push only with the
 // phone's key in hub.KeyHeader, or the device's in hub.DeviceKeyHeader,
-// checked before the body is read. Everything else is not found.
-func NewAway(h AwayHub) http.Handler {
+// checked before the body is read, and GET hub.AwayStatusPath, which
+// answers status, the remote status page's devices, to a phone or PC the
+// hub has, with its key. Everything else is not found.
+func NewAway(h AwayHub, status func() []hub.AwayDevice) http.Handler {
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET "+hub.AwayStatusPath, func(w http.ResponseWriter, r *http.Request) {
+		if !h.AwayMember(pairing.Header(r.Header, pairing.CodeHeader), r.Header.Get(hub.KeyHeader), r.Header.Get(hub.DeviceKeyHeader)) {
+			answerLate(w, r, "no phone or PC on this hub has this pairing code and key; pair it at home first")
+			return
+		}
+		writeJSON(w, http.StatusOK, hub.AwayStatus{Devices: status()})
+	})
 	push := pushHandler(func(r *http.Request, push hub.Push) (hub.PushAnswer, error) {
 		return h.ReceiveAway(r.Context(), pairing.Header(r.Header, pairing.CodeHeader), r.Header.Get(hub.KeyHeader), push)
 	})

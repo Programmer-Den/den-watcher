@@ -44,6 +44,12 @@ object Away {
         return "https://$address${HubAddress.PUSH_PATH}"
     }
 
+    /** Where the away port at host:port tells a phone or PC the hub has how the hub's devices are, as pushUrl takes it. */
+    const val STATUS_PATH = "/api/away/status"
+
+    /** Returns https://host:port/api/away/status for the away port's host:port, or null for anything else. */
+    fun statusUrl(address: String): String? = pushUrl(address)?.removeSuffix(HubAddress.PUSH_PATH)?.plus(STATUS_PATH)
+
     /**
      * Whether a push over the internet is due at now, Unix seconds, when the
      * next was planned for nextAt; also when the clock was set back before

@@ -6,6 +6,7 @@ import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import javax.net.ssl.HttpsURLConnection
 
 /**
  * One device of the hub, as the Devices tab lists it: whether it answers
@@ -29,8 +30,9 @@ data class FleetDevice(
 /**
  * Reads the hub's devices and their usage now for the Devices tab, with
  * the same requests as the hub's page, GET /api/devices and GET
- * /api/devices/metrics, which need no password. Only on the home network,
- * where the hub answers, and only while the tab is open.
+ * /api/devices/metrics, which need no password, on the home network, where
+ * the hub answers; away from home, what the hub's remote status page shows
+ * of them, from its away port (see readAway). Only while the tab is open.
  */
 object Fleet {
     private const val TIMEOUT_MILLIS = 5_000
@@ -70,8 +72,36 @@ object Fleet {
         else -> current()?.let { it in usual } ?: false
     }
 
+    /** Asks the hub's away port, as readAway does; the screenshots set another. */
+    var awayReader: (Settings) -> List<FleetDevice>? = ::fetchAway
+
+    /**
+     * Whether the Devices tab can show the hub's devices now: at home, or
+     * away once the hub told the phone its away port.
+     */
+    fun available(context: Context): Boolean = reachable(context) || Settings(context).sendsFromAway
+
     /** The hub's devices with their usage now, or null when the hub did not answer. */
     fun read(address: String): List<FleetDevice>? = reader(address)
+
+    /**
+     * The hub's devices as its remote status page shows them, whether each
+     * answers and its alerts but not its usage, from the away port over the
+     * internet with the phone's key, trusting only the hub's certificate
+     * (see Away); null when the port did not answer or the app knows none.
+     */
+    fun readAway(settings: Settings): List<FleetDevice>? = awayReader(settings)
+
+    private fun fetchAway(settings: Settings): List<FleetDevice>? {
+        val url = Away.statusUrl(settings.awayAddress)?.takeIf { settings.sendsFromAway } ?: return null
+        return try {
+            parseAway(JSONObject(get(url, settings)))
+        } catch (_: IOException) {
+            null
+        } catch (_: org.json.JSONException) {
+            null
+        }
+    }
 
     private fun fetch(address: String): List<FleetDevice>? {
         val page = HubAddress.pageUrl(address) ?: return null
@@ -84,9 +114,19 @@ object Fleet {
         }
     }
 
-    private fun get(url: String): String {
+    /** GETs url, or with away the away port's url, with the pin, pairing code and key it needs. */
+    private fun get(url: String, away: Settings? = null): String {
         val connection = URL(url).openConnection() as HttpURLConnection
         try {
+            if (away != null) {
+                if (connection !is HttpsURLConnection) {
+                    throw IOException("the away port takes only HTTPS")
+                }
+                connection.sslSocketFactory = Away.socketFactory(away.awayPin)
+                connection.hostnameVerifier = Away.hostnameVerifier(away.awayPin)
+                connection.setRequestProperty(Push.CODE_HEADER, away.code)
+                connection.setRequestProperty(Hub.KEY_HEADER, away.hubKey)
+            }
             connection.connectTimeout = TIMEOUT_MILLIS
             connection.readTimeout = TIMEOUT_MILLIS
             connection.instanceFollowRedirects = false
@@ -140,6 +180,32 @@ object Fleet {
                 },
                 celsius = temperatures?.let { t -> (0 until t.length()).mapNotNull { t.optJSONObject(it)?.number("celsius") }.maxOrNull() },
                 batteryPercent = usage?.optJSONObject("battery")?.number("percent"),
+            )
+        }
+    }
+
+    /**
+     * The devices of GET /api/away/status, in its order: online answers,
+     * offline is a server that does not, an outage, and off a PC or phone
+     * that does not, just not in use; the kind stands for that, as the tab
+     * tells them apart by it.
+     */
+    fun parseAway(status: JSONObject): List<FleetDevice> {
+        val list = status.optJSONArray("devices") ?: JSONArray()
+        return (0 until list.length()).mapNotNull { i ->
+            val device = list.optJSONObject(i) ?: return@mapNotNull null
+            val name = device.optString("name").ifEmpty { return@mapNotNull null }
+            val state = device.optString("state")
+            FleetDevice(
+                id = i.toString(),
+                name = name,
+                kind = if (state == "off") "pc" else "server",
+                answering = state == "online",
+                alerts = device.optInt("alerts").coerceAtLeast(0),
+                cpuPercent = null,
+                memoryPercent = null,
+                celsius = null,
+                batteryPercent = null,
             )
         }
     }
