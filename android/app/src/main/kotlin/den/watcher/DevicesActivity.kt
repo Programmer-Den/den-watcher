@@ -154,6 +154,7 @@ class DevicesActivity : Activity() {
         else -> R.color.off
     }
 
+    /** What a device tells now, or that it answers, as away from home, where its usage is not known. */
     private fun detail(device: FleetDevice): String {
         if (!device.answering) {
             return getString(if (device.kind == "server") R.string.devices_no_answer else R.string.devices_not_in_use)
@@ -163,7 +164,7 @@ class DevicesActivity : Activity() {
             device.memoryPercent?.let { getString(R.string.devices_memory, Math.round(it)) },
             device.batteryPercent?.let { getString(R.string.devices_battery, Math.round(it)) },
             device.celsius?.let { getString(R.string.devices_celsius, Math.round(it)) },
-        ).joinToString(" · ")
+        ).joinToString(" · ").ifEmpty { getString(R.string.devices_answers) }
     }
 
     private companion object {

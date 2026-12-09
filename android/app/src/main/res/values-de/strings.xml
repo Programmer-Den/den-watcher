@@ -201,6 +201,7 @@
     <string name="devices_none">Der Hub hat noch keine Geräte.</string>
     <string name="devices_no_answer">Keine Antwort</string>
     <string name="devices_not_in_use">Nicht in Benutzung</string>
+    <string name="devices_answers">Antwortet</string>
     <string name="devices_memory">Speicher %1$d %%</string>
     <string name="devices_battery">Akku %1$d %%</string>
     <plurals name="devices_alerts">
