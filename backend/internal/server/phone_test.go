@@ -121,12 +121,58 @@ func (a *awayHub) ReceiveDevice(_ context.Context, code, key string, push hub.Mi
 	return hub.DevicePushAnswer{After: push.Now}, nil
 }
 
+func (a *awayHub) AwayMember(code, phoneKey, deviceKey string) bool {
+	return phoneKey != "" && a.AwayKey(code, phoneKey) || deviceKey != "" && a.DeviceKey(code, deviceKey)
+}
+
+func TestTheAwayPortTellsHowDevicesAreOnlyToAPhoneOrPCWithItsKey(t *testing.T) {
+	delay := wrongCodeDelay
+	wrongCodeDelay = 0
+	t.Cleanup(func() { wrongCodeDelay = delay })
+	handler := NewAway(&awayHub{fakeHub: fakeHub{phoneCode: "7KQMX2RP"}}, func() []AwayDevice {
+		return []AwayDevice{{Name: "Pi", State: "online"}, {Name: "NAS", State: "offline", Alerts: 2}}
+	})
+	ask := func(method, code, header, key string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, hub.AwayStatusPath, nil)
+		req.RemoteAddr = "203.0.113.5:4000"
+		req.Host = "home.example.org:9444"
+		req.Header.Set(pairing.CodeHeader, code)
+		if key != "" {
+			req.Header.Set(header, key)
+		}
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		return rec
+	}
+	const want = `{"devices":[{"name":"Pi","state":"online","alerts":0},{"name":"NAS","state":"offline","alerts":2}]}`
+	for name, rec := range map[string]*httptest.ResponseRecorder{
+		"a phone": ask(http.MethodGet, "7kqm-x2rp", hub.KeyHeader, "k1"),
+		"a PC":    ask(http.MethodGet, "AAAA-BBBB", hub.DeviceKeyHeader, "d1"),
+	} {
+		if rec.Code != http.StatusOK || strings.TrimSpace(rec.Body.String()) != want || rec.Header().Get("Cache-Control") != "no-store" {
+			t.Errorf("status for %s = %d %s, want 200 %s, not kept", name, rec.Code, rec.Body, want)
+		}
+	}
+	for name, rec := range map[string]*httptest.ResponseRecorder{
+		"no key":                  ask(http.MethodGet, "7KQM-X2RP", hub.KeyHeader, ""),
+		"a wrong key":             ask(http.MethodGet, "7KQM-X2RP", hub.KeyHeader, "k2"),
+		"a PC's key as a phone's": ask(http.MethodGet, "AAAA-BBBB", hub.KeyHeader, "d1"),
+	} {
+		if rec.Code != http.StatusForbidden {
+			t.Errorf("status with %s = %d %s, want 403", name, rec.Code, rec.Body)
+		}
+	}
+	if rec := ask(http.MethodPost, "7KQM-X2RP", hub.KeyHeader, "k1"); rec.Code != http.StatusMethodNotAllowed {
+		t.Errorf("POST status = %d, want 405", rec.Code)
+	}
+}
+
 func TestTheAwayPortTakesOnlyDevicePushesWithTheKey(t *testing.T) {
 	delay := wrongCodeDelay
 	wrongCodeDelay = 0
 	t.Cleanup(func() { wrongCodeDelay = delay })
 	devices := &awayHub{fakeHub: fakeHub{phoneCode: "7KQMX2RP"}}
-	handler := NewAway(devices)
+	handler := NewAway(devices, nil)
 	send := func(code, key string, body io.Reader) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(http.MethodPost, hub.DeviceMinutesPath, body)
 		req.RemoteAddr = "203.0.113.5:4000"
@@ -181,7 +227,7 @@ func TestTheAwayPortTakesOnlyPushesWithTheKey(t *testing.T) {
 	wrongCodeDelay = 0
 	t.Cleanup(func() { wrongCodeDelay = delay })
 	devices := &awayHub{fakeHub: fakeHub{phoneCode: "7KQMX2RP"}}
-	handler := NewAway(devices)
+	handler := NewAway(devices, nil)
 	send := func(method, path, key string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(method, path, strings.NewReader(`{"now":1800000000,"minutes":[]}`))
 		// From the internet, to a name the hub does not know: the away

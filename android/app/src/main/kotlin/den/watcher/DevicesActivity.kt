@@ -18,8 +18,9 @@ import java.util.concurrent.Executors
  * The Devices tab: the hub's devices with whether they answer, their usage
  * now and their alerts, read from the hub every few seconds while the tab
  * is open (Fleet), on a thread of its own. Away from the home network the
- * hub cannot be reached, so the tab says so instead, and the bar shows it
- * greyed out.
+ * hub's address cannot be reached, so the tab reads what the hub's remote
+ * status page shows from its away port instead, without the usage, less
+ * often; without an away port it says so, and the bar shows it greyed out.
  */
 class DevicesActivity : Activity() {
     private lateinit var settings: Settings
@@ -30,6 +31,9 @@ class DevicesActivity : Activity() {
     /** The devices last read, or null before the first answer. */
     private var devices: List<FleetDevice>? = null
 
+    /** Whether devices came from the away port, so they are not shown at home, nor the home ones away. */
+    private var devicesAway = false
+
     /** Whether the hub did not answer the last time it was asked. */
     private var failed = false
 
@@ -39,8 +43,7 @@ class DevicesActivity : Activity() {
 
     private val refresh = object : Runnable {
         override fun run() {
-            read()
-            main.postDelayed(this, REFRESH_MILLIS)
+            main.postDelayed(this, if (read()) REFRESH_MILLIS else AWAY_REFRESH_MILLIS)
         }
     }
 
@@ -77,19 +80,28 @@ class DevicesActivity : Activity() {
         super.onDestroy()
     }
 
-    /** Asks the hub for its devices, only on the home network, and shows the answer. */
-    private fun read() {
+    /**
+     * Asks the hub for its devices, at its address on the home network and
+     * at its away port elsewhere, and shows the answer; returns whether the
+     * phone is at home.
+     */
+    private fun read(): Boolean {
         Tabs.show(this)
-        if (!Fleet.reachable(this)) {
+        val home = Fleet.reachable(this)
+        if (devicesAway == home) {
             devices = null
+            failed = false
+            devicesAway = !home
+        }
+        if (!home && !settings.sendsFromAway) {
             show()
-            return
+            return false
         }
         val address = settings.hubAddress
         background.execute {
-            val read = Fleet.read(address)
+            val read = if (home) Fleet.read(address) else Fleet.readAway(settings)
             main.post {
-                if (!resumed) return@post
+                if (!resumed || devicesAway == home) return@post
                 asked = true
                 failed = read == null
                 if (read != null) {
@@ -99,22 +111,24 @@ class DevicesActivity : Activity() {
             }
         }
         show()
+        return home
     }
 
     private fun show() {
         val home = Fleet.reachable(this)
         val list = findViewById<LinearLayout>(R.id.devices_list)
         val state = findViewById<TextView>(R.id.devices_state)
-        val shown = if (home) devices else null
+        val shown = devices?.takeIf { devicesAway != home && (home || settings.sendsFromAway) }
         findViewById<TextView>(R.id.devices_heading).text = shown?.let { all ->
             resources.getQuantityString(R.plurals.devices_answering, all.size, all.count { it.answering }, all.size)
         } ?: getString(R.string.tab_devices)
         state.text = when {
             HubAddress.pageUrl(settings.hubAddress) == null -> getString(R.string.devices_no_hub)
-            !home -> getString(R.string.devices_away)
+            !home && !settings.sendsFromAway -> getString(R.string.devices_away)
             failed -> getString(R.string.devices_failed)
             shown == null -> getString(R.string.devices_asking)
             shown.isEmpty() -> getString(R.string.devices_none)
+            !home -> getString(R.string.devices_away_status)
             else -> ""
         }
         state.visibility = if (state.text.isEmpty()) View.GONE else View.VISIBLE
@@ -155,5 +169,8 @@ class DevicesActivity : Activity() {
     private companion object {
         /** How often the hub is asked while the tab is open, as often as its own page asks. */
         const val REFRESH_MILLIS = 5_000L
+
+        /** How often the away port is asked instead: over mobile data, and the hub notices a device gone only after some time anyway. */
+        const val AWAY_REFRESH_MILLIS = 30_000L
     }
 }

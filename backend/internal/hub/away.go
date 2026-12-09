@@ -76,3 +76,26 @@ func (h *Hub) ReceiveAway(ctx context.Context, code, key string, push Push) (Pus
 	push.NeedKey = false
 	return h.Receive(ctx, code, push)
 }
+
+// AwayStatusPath is where a phone or a PC away from home asks how the hub's
+// devices are, as the remote status page tells: with its pairing code in
+// pairing.CodeHeader and its key in KeyHeader, or a PC's in DeviceKeyHeader.
+const AwayStatusPath = "/api/away/status"
+
+// AwayMember reports whether the pairing code with the phone's key, or with
+// the device's, is of a phone or PC the hub still has, which may ask
+// AwayStatusPath: a key alone is no proof, as a removed one's key still
+// matches its code.
+func (h *Hub) AwayMember(code, phoneKey, deviceKey string) bool {
+	switch {
+	case phoneKey != "" && h.AwayKey(code, phoneKey):
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		return h.phoneWith(pairing.Normalize(code)) != nil
+	case deviceKey != "" && h.DeviceKey(code, deviceKey):
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		return h.deviceWith(pairing.Normalize(code)) != nil
+	}
+	return false
+}

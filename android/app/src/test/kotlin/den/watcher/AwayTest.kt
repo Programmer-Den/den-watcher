@@ -50,6 +50,13 @@ class AwayTest {
     }
 
     @Test
+    fun asksTheAwayPortHowTheDevicesAre() {
+        assertEquals("https://home.example.org:9444/api/away/status", Away.statusUrl("home.example.org:9444"))
+        assertNull(Away.statusUrl("home.example.org"))
+        assertNull(Away.statusUrl(""))
+    }
+
+    @Test
     fun sendsOnceAnHourAndRetriesSoonerAfterAFailure() {
         assertTrue(Away.due(0, 1_000))
         val next = Away.next(failures = 0, now = 1_000)

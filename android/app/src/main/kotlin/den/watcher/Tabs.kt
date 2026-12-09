@@ -40,8 +40,8 @@ object Tabs {
             label.setTextColor(activity.getColor(if (open) R.color.on_surface else R.color.on_surface_variant))
             label.typeface = if (open) Typeface.create("sans-serif-medium", Typeface.NORMAL) else Typeface.DEFAULT
             tab.isSelected = open
-            // The hub's devices only where the hub answers: at home.
-            val away = screen == DevicesActivity::class.java && !open && !Fleet.reachable(activity)
+            // The hub's devices only where the hub answers: at home, or at its away port.
+            val away = screen == DevicesActivity::class.java && !open && !Fleet.available(activity)
             tab.alpha = if (away) DISABLED_ALPHA else 1f
             tab.setOnClickListener {
                 when {

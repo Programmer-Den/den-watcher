@@ -205,7 +205,8 @@
         <item quantity="other">%1$d of %2$d answering</item>
     </plurals>
     <string name="devices_no_hub">Scan the hub\'s code under Settings first.</string>
-    <string name="devices_away">The devices show only on your home network, where the hub answers.</string>
+    <string name="devices_away">The devices show only on your home network, where the hub answers, or away from home once the hub has an away port.</string>
+    <string name="devices_away_status">Away from home: whether each device answers and its alerts, from the hub\'s away port. The usage shows at home.</string>
     <string name="devices_failed">The hub does not answer. It tries again in a few seconds.</string>
     <string name="devices_asking">Asking the hub…</string>
     <string name="devices_none">The hub has no devices yet.</string>

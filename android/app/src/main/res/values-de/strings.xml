@@ -194,7 +194,8 @@
         <item quantity="other">%1$d von %2$d antworten</item>
     </plurals>
     <string name="devices_no_hub">Scanne zuerst unter Einstellungen den Code des Hubs.</string>
-    <string name="devices_away">Die Geräte erscheinen nur in deinem Heimnetz, wo der Hub antwortet.</string>
+    <string name="devices_away">Die Geräte erscheinen nur in deinem Heimnetz, wo der Hub antwortet, oder unterwegs, sobald der Hub einen Port für unterwegs hat.</string>
+    <string name="devices_away_status">Unterwegs: ob jedes Gerät antwortet und seine Warnungen, über den Port des Hubs für unterwegs. Die Auslastung erscheint zu Hause.</string>
     <string name="devices_failed">Der Hub antwortet nicht. Neuer Versuch in ein paar Sekunden.</string>
     <string name="devices_asking">Frage den Hub …</string>
     <string name="devices_none">Der Hub hat noch keine Geräte.</string>

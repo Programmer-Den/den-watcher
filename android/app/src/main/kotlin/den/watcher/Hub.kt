@@ -21,7 +21,7 @@ object Hub {
     private const val HTTP_TOO_MANY_REQUESTS = 429
 
     /** Carries the phone's key on a push to the away port. */
-    private const val KEY_HEADER = "Den-Watcher-Phone-Key"
+    const val KEY_HEADER = "Den-Watcher-Phone-Key"
 
     /**
      * How long the phone waits before it tries the hub again on a network
