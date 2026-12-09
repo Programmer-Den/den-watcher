@@ -142,7 +142,7 @@ func (f *fakeAwayFollower) Asked(hubID, away string) {
 	f.asked = append(f.asked, hubID+" "+away)
 }
 
-func (f *fakeAwayFollower) Linked(hubID, away string) string {
+func (f *fakeAwayFollower) Linked(hubID, away string, _ bool) string {
 	f.linked = append(f.linked, hubID+" "+away)
 	if away == "" {
 		return ""

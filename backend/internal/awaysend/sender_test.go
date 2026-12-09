@@ -163,7 +163,7 @@ func TestOnlyTheHubsProofChangesWhereToSend(t *testing.T) {
 	now := time.Unix(1_800_000_000, 0)
 	s, _ := openSender(t, &now)
 	_, told := startHub(t)
-	s.Linked(testHubID, told)
+	s.Linked(testHubID, told, true)
 	want := s.target
 	pin := base64.StdEncoding.EncodeToString(make([]byte, 32))
 	otherKey := strings.Repeat("ab", 32)
@@ -172,14 +172,27 @@ func TestOnlyTheHubsProofChangesWhereToSend(t *testing.T) {
 		"another's proof": "evil.example:443 " + pin + " " + proofOf(otherKey, "evil.example:443", pin),
 		"another key":     "evil.example:443 " + pin + " " + proofOf(otherKey, "evil.example:443", pin) + " " + otherKey,
 	} {
-		if got := s.Linked(testHubID, away); got != "" || s.target != want || s.keys[testHubID] != testKey {
+		if got := s.Linked(testHubID, away, true); got != "" || s.target != want || s.keys[testHubID] != testKey {
 			t.Errorf("Linked() with %s = %q, %+v, key %q; want nothing changed", name, got, s.target, s.keys[testHubID])
 		}
 	}
 	// The hub's own proof of a new address is taken.
 	moved := "home.example.org:9444 " + pin + " " + proofOf(testKey, "home.example.org:9444", pin)
-	if s.Linked(testHubID, moved); s.target.address != "home.example.org:9444" || s.target.key != testKey {
+	if s.Linked(testHubID, moved, true); s.target.address != "home.example.org:9444" || s.target.key != testKey {
 		t.Errorf("target after the hub's proof = %+v, want the new address with the key", s.target)
+	}
+}
+
+func TestTheFirstKeyIsTakenOnlyWithAProofOfTheCode(t *testing.T) {
+	now := time.Unix(1_800_000_000, 0)
+	s, _ := openSender(t, &now)
+	_, told := startHub(t)
+	// Sent with the code itself, which may have been read off the network.
+	if got := s.Linked(testHubID, told, false); got != "" || s.target != (target{}) || s.keys[testHubID] != "" {
+		t.Errorf("Linked() with the code itself = %q, %+v, key %q; want nothing taken", got, s.target, s.keys[testHubID])
+	}
+	if s.Linked(testHubID, told, true); s.keys[testHubID] != testKey {
+		t.Errorf("key after a proof = %q, want %q", s.keys[testHubID], testKey)
 	}
 }
 
@@ -189,36 +202,36 @@ func TestTheKeyIsKeptOnceTheHubLeavesItOut(t *testing.T) {
 	_, told := startHub(t)
 	withoutKey := strings.Join(strings.Fields(told)[:3], " ")
 
-	if kept := s.Linked(testHubID, withoutKey); kept != "none" || s.target.key != "" {
+	if kept := s.Linked(testHubID, withoutKey, true); kept != "none" || s.target.key != "" {
 		t.Errorf("Linked() without ever a key = %q, key %q; want none, so the hub gives it", kept, s.target.key)
 	}
-	kept := s.Linked(testHubID, told)
+	kept := s.Linked(testHubID, told, true)
 	key, _ := hex.DecodeString(testKey)
 	mac := hmac.New(sha256.New, key)
 	mac.Write([]byte("den-watcher device key kept"))
 	if want := hex.EncodeToString(mac.Sum(nil)); kept != want {
 		t.Errorf("Linked() with the key = %q, want the proof %q", kept, want)
 	}
-	if again := s.Linked(testHubID, withoutKey); again != kept || s.target.key != testKey {
+	if again := s.Linked(testHubID, withoutKey, true); again != kept || s.target.key != testKey {
 		t.Errorf("Linked() once the hub leaves the key out = %q, key %q; want the proof and the key kept", again, s.target.key)
 	}
 	// The hub without an away port for a while, as when it restarts: the
 	// key stays.
-	s.Linked(testHubID, "")
+	s.Linked(testHubID, "", true)
 	now = now.Add(missingFor)
-	if none := s.Linked(testHubID, ""); none != "" || s.target != (target{}) || s.keys[testHubID] != testKey {
+	if none := s.Linked(testHubID, "", true); none != "" || s.target != (target{}) || s.keys[testHubID] != testKey {
 		t.Errorf("Linked() without an away port = %q, %+v, key %q; want no answer and the key kept", none, s.target, s.keys[testHubID])
 	}
-	if again := s.Linked(testHubID, withoutKey); again != kept {
+	if again := s.Linked(testHubID, withoutKey, true); again != kept {
 		t.Errorf("Linked() once the away port is back = %q, want the proof %q", again, kept)
 	}
 	// Another hub does not get this one's proof or key, and this one's key
 	// stays for when it collects again.
 	const otherHub = "fedcba9876543210fedcba9876543210"
-	if other := s.Linked(otherHub, withoutKey); other != "none" || s.target.hub != testHubID || s.keys[otherHub] != "" {
+	if other := s.Linked(otherHub, withoutKey, true); other != "none" || s.target.hub != testHubID || s.keys[otherHub] != "" {
 		t.Errorf("Linked() of another hub = %q, %+v; want none, so it gives its own key, and the first hub kept", other, s.target)
 	}
-	if back := s.Linked(testHubID, withoutKey); back != kept {
+	if back := s.Linked(testHubID, withoutKey, true); back != kept {
 		t.Errorf("Linked() once the first hub collects again = %q, want its proof %q", back, kept)
 	}
 }
@@ -228,7 +241,7 @@ func TestWhereToSendIsKeptAndForgotten(t *testing.T) {
 	now := time.Unix(1_800_000_000, 0)
 	s, buffer := openSender(t, &now)
 	_, told := startHub(t)
-	s.Linked(testHubID, told)
+	s.Linked(testHubID, told, true)
 
 	again, err := Open(ctx, buffer.DB(), buffer, func() string { return "7KQM-X2RP" })
 	if err != nil || again.target.hub != testHubID || again.target.key != testKey {
@@ -238,12 +251,12 @@ func TestWhereToSendIsKeptAndForgotten(t *testing.T) {
 	// Without an away port for a moment, as right after the hub started,
 	// nothing changes; for a while, the address is forgotten but the key
 	// kept, as the hub gives it once.
-	s.Linked(testHubID, "")
+	s.Linked(testHubID, "", true)
 	if s.target.address == "" {
 		t.Fatal("the away port was forgotten as soon as the hub told none")
 	}
 	now = now.Add(missingFor)
-	s.Linked(testHubID, "")
+	s.Linked(testHubID, "", true)
 	again, err = Open(ctx, buffer.DB(), buffer, func() string { return "7KQM-X2RP" })
 	if err != nil || again.target != (target{}) || again.keys[testHubID] != testKey {
 		t.Errorf("Open() once the hub has no away port = %+v, keys %v, %v; want no away port and the key", again.target, again.keys, err)
@@ -261,7 +274,7 @@ func TestSendsOnlyWhileTheHubDoesNotAskOnceAnHour(t *testing.T) {
 	if len(f.taken()) != 0 {
 		t.Fatal("sent without an away port")
 	}
-	s.Linked(testHubID, told)
+	s.Linked(testHubID, told, true)
 	now = now.Add(quietFor - time.Second)
 	s.tick(ctx)
 	if len(f.taken()) != 0 {
@@ -299,7 +312,7 @@ func TestSendsOnlyWhileTheHubDoesNotAskOnceAnHour(t *testing.T) {
 
 	// The hub asks again, as back home: nothing is sent.
 	now = now.Add(every)
-	s.Linked(testHubID, told)
+	s.Linked(testHubID, told, true)
 	now = now.Add(quietFor - time.Second)
 	s.tick(ctx)
 	if len(f.taken()) != 3 {
@@ -313,7 +326,7 @@ func TestSendingTriesAgainSoonerAfterAFailure(t *testing.T) {
 	s, buffer := openSender(t, &now)
 	f, told := startHub(t)
 	addMinutes(t, buffer, now.Add(-time.Hour), 10)
-	s.Linked(testHubID, told)
+	s.Linked(testHubID, told, true)
 	f.status = http.StatusServiceUnavailable
 
 	now = now.Add(quietFor)
@@ -378,7 +391,7 @@ func TestARefusedKeyStopsSendingUntilTheHubAsks(t *testing.T) {
 	s, buffer := openSender(t, &now)
 	f, told := startHub(t)
 	addMinutes(t, buffer, now.Add(-time.Hour), 10)
-	s.Linked(testHubID, told)
+	s.Linked(testHubID, told, true)
 	// The hub no longer takes the device, as after it was removed there.
 	f.mu.Lock()
 	f.status = http.StatusForbidden
@@ -398,7 +411,7 @@ func TestARefusedKeyStopsSendingUntilTheHubAsks(t *testing.T) {
 		t.Fatal("sent again after a refused key, before the hub asked")
 	}
 	// Taken again at home, as when it was added again.
-	s.Linked(testHubID, told)
+	s.Linked(testHubID, told, true)
 	now = now.Add(quietFor)
 	s.tick(ctx)
 	if len(f.taken()) != 1 {
@@ -413,7 +426,7 @@ func TestALongSendTellsTheBufferWhatTheHubHas(t *testing.T) {
 	f, told := startHub(t)
 	n := maxPushesPerSend*hub.MinutesPerAnswer + 30
 	addMinutes(t, buffer, now.Add(-time.Duration(n)*time.Minute), n)
-	s.Linked(testHubID, told)
+	s.Linked(testHubID, told, true)
 
 	now = now.Add(quietFor)
 	s.tick(ctx)
@@ -439,7 +452,7 @@ func TestAPushThatRunsOutOfTimeSendsFewerValues(t *testing.T) {
 	s.timeout = 200 * time.Millisecond
 	f, told := startHub(t)
 	addMinutes(t, buffer, now.Add(-time.Hour), 10)
-	s.Linked(testHubID, told)
+	s.Linked(testHubID, told, true)
 	now = now.Add(quietFor)
 
 	// The first push reaches the hub but takes too long, as over a slow
@@ -471,7 +484,7 @@ func TestAPushTooLargeForTheHubSendsFewerValues(t *testing.T) {
 	s, buffer := openSender(t, &now)
 	f, told := startHub(t)
 	addMinutes(t, buffer, now.Add(-time.Hour), 10)
-	s.Linked(testHubID, told)
+	s.Linked(testHubID, told, true)
 	f.mu.Lock()
 	f.status = http.StatusRequestEntityTooLarge
 	f.mu.Unlock()
@@ -487,9 +500,9 @@ func TestAnUnreadableHeaderKeepsWhereToSend(t *testing.T) {
 	now := time.Unix(1_800_000_000, 0)
 	s, _ := openSender(t, &now)
 	_, told := startHub(t)
-	s.Linked(testHubID, told)
+	s.Linked(testHubID, told, true)
 	want := s.target
-	if got := s.Linked(testHubID, told+" newfield extra"); got != "" || s.target != want {
+	if got := s.Linked(testHubID, told+" newfield extra", true); got != "" || s.target != want {
 		t.Errorf("Linked() with a header of a newer version = %q, %+v; want nothing changed", got, s.target)
 	}
 }
@@ -498,11 +511,11 @@ func TestAnUnprovenHeaderDoesNotCountAsTheHubAsking(t *testing.T) {
 	now := time.Unix(1_800_000_000, 0)
 	s, _ := openSender(t, &now)
 	_, told := startHub(t)
-	s.Linked(testHubID, told)
+	s.Linked(testHubID, told, true)
 	asked := s.asked
 	now = now.Add(quietFor)
 	pin := base64.StdEncoding.EncodeToString(make([]byte, 32))
-	s.Linked(testHubID, "evil.example:443 "+pin+" "+strings.Repeat("0", 64))
+	s.Linked(testHubID, "evil.example:443 "+pin+" "+strings.Repeat("0", 64), true)
 	if !s.asked.Equal(asked) {
 		t.Errorf("asked = %v after an unproven header, want %v as before", s.asked, asked)
 	}
@@ -514,12 +527,12 @@ func TestAnotherHubForAWhileKeepsSendingToTheFirst(t *testing.T) {
 	s, buffer := openSender(t, &now)
 	f, told := startHub(t)
 	addMinutes(t, buffer, now.Add(-time.Hour), 10)
-	s.Linked(testHubID, told)
+	s.Linked(testHubID, told, true)
 
 	// At an office, another hub without an away port collects every minute.
 	for range 15 {
 		now = now.Add(time.Minute)
-		s.Linked("fedcba9876543210fedcba9876543210", "")
+		s.Linked("fedcba9876543210fedcba9876543210", "", true)
 	}
 	s.tick(ctx)
 	if len(f.taken()) != 1 || s.target.hub != testHubID {
@@ -533,7 +546,7 @@ func TestTheTargetAskingWithoutTheLinkCountsAsAsking(t *testing.T) {
 	s, buffer := openSender(t, &now)
 	f, told := startHub(t)
 	addMinutes(t, buffer, now.Add(-time.Hour), 10)
-	s.Linked(testHubID, told)
+	s.Linked(testHubID, told, true)
 
 	// Another hub took the link while the first was off; the first fetches
 	// at home again, so nothing is sent from away.
@@ -565,13 +578,13 @@ func TestNoAwayPortIsCountedAgainAfterAPause(t *testing.T) {
 	now := time.Unix(1_800_000_000, 0)
 	s, _ := openSender(t, &now)
 	_, told := startHub(t)
-	s.Linked(testHubID, told)
+	s.Linked(testHubID, told, true)
 
 	// The hub told none once, then the device slept for days; told none
 	// once again, as right after another restart, the port is kept.
-	s.Linked(testHubID, "")
+	s.Linked(testHubID, "", true)
 	now = now.Add(72 * time.Hour)
-	s.Linked(testHubID, "")
+	s.Linked(testHubID, "", true)
 	if s.target.address == "" {
 		t.Error("the away port was forgotten as the hub told none once before and once after a pause")
 	}
@@ -582,7 +595,7 @@ func TestTheKeyOfTheHubSentToIsNeverTrimmed(t *testing.T) {
 	now := time.Unix(1_800_000_000, 0)
 	s, buffer := openSender(t, &now)
 	_, told := startHub(t)
-	s.Linked(testHubID, told)
+	s.Linked(testHubID, told, true)
 
 	// Many hubs give a key later, as the device travels.
 	for i := range maxKeys + 2 {
@@ -605,7 +618,7 @@ func TestAPushHasTheScansAmongItsMinutes(t *testing.T) {
 	from := now.Add(-time.Hour)
 	addMinutes(t, buffer, from, 10)
 	buffer.AddWiFi("", from.Add(3*time.Minute), &metrics.NearbyWiFi{AccessPoints: []metrics.NearbyAccessPoint{{ID: "0123456789ab", Box: "0123456789ab", SSID: "Café"}}})
-	s.Linked(testHubID, told)
+	s.Linked(testHubID, told, true)
 	now = now.Add(quietFor)
 	s.tick(ctx)
 	pushes := f.taken()

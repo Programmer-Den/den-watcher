@@ -165,10 +165,11 @@ func (s *Sender) clock() time.Time {
 
 // Linked takes what the hub that collects from the device told with a
 // request for the minutes: its id and its hub.AwayHeader, empty when it has
-// no away port. It returns the hub.AwayKeptHeader to answer with: the proof
+// no away port, and whether the request proved the pairing code rather than
+// sent it itself. It returns the hub.AwayKeptHeader to answer with: the proof
 // that the device keeps the key, "none" while it has none, or empty without
 // an away port.
-func (s *Sender) Linked(hubID, away string) string {
+func (s *Sender) Linked(hubID, away string, proved bool) string {
 	t, proof, withKey, ok := parse(away)
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -178,8 +179,17 @@ func (s *Sender) Linked(hubID, away string) string {
 	// the device would send its usage and key to. A hub gives the same key
 	// again, as after its owner gave the pairing code again; another key
 	// would be anyone's but the hub's. Without a key yet there is nothing to
-	// check with, and nothing is sent without one either.
-	if held := s.keys[hubID]; ok && (held != "" || withKey) {
+	// check with, so the first one is taken only from a request that proved
+	// the pairing code: the code itself may have been read off the network.
+	held := s.keys[hubID]
+	if ok && held == "" && withKey && !proved {
+		if !s.unproven {
+			s.unproven = true
+			slog.Warn("a request with the hub's id gave an away key with the pairing code itself instead of a proof of it; ignored. Update the hub to this device's version", "address", t.address)
+		}
+		return ""
+	}
+	if ok && (held != "" || withKey) {
 		with := cmp.Or(held, t.key)
 		if withKey && t.key != with || !proves(with, proof, t) {
 			if !s.unproven {
@@ -250,8 +260,8 @@ func (s *Sender) Linked(hubID, away string) string {
 	case s.target.key == "":
 		return "none"
 	}
-	held, _ := hex.DecodeString(s.target.key)
-	mac := hmac.New(sha256.New, held)
+	key, _ := hex.DecodeString(s.target.key)
+	mac := hmac.New(sha256.New, key)
 	mac.Write([]byte("den-watcher device key kept"))
 	return hex.EncodeToString(mac.Sum(nil))
 }
