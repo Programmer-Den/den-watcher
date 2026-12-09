@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"testing"
 	"time"
 
@@ -182,6 +183,13 @@ func TestAHubProvesTheCodeWithoutSendingIt(t *testing.T) {
 	// Read off the network, it cannot be sent again.
 	if got, _ := p.Check(ctx, office, "", proof, "GET", target); got != Stale {
 		t.Errorf("Check() with the same proof again = %v, want Stale", got)
+	}
+	// Nor written another way.
+	parts := strings.Fields(proof)
+	for _, again := range []string{parts[0] + " " + parts[1] + " " + strings.ToUpper(parts[2]), strings.ReplaceAll(proof, " ", "  "), "+" + proof} {
+		if got, _ := p.Check(ctx, office, "", again, "GET", target); got != Stale {
+			t.Errorf("Check() with the same proof as %q = %v, want Stale", again, got)
+		}
 	}
 	// Nor for another request.
 	if got, _ := p.Check(ctx, office, "", Prove(p.Code(), office, "GET", target, now.Add(time.Second)), "GET", "/api/metrics"); got != Wrong {
