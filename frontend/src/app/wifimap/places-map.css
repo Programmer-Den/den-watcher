@@ -38,16 +38,27 @@ figcaption {
   text-anchor: middle;
 }
 
-/* A name on the map: dark letters with a white halo, so it reads on any tile. */
-.place text.name {
+/* A name on the map: dark letters over a white halo, so it reads on any tile. The halo is its own
+   text drawn first, not a stroke under the letters by paint-order, which a browser that ignores it
+   draws over them, leaving a white blob. */
+text.halo,
+text.name {
   font-size: 13px;
-  text-anchor: start;
-  paint-order: stroke;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+/* Thin: a wider halo fills the gaps between the letters, and a filter rim blurs when the map is
+   drawn larger. */
+text.halo {
+  fill: var(--place-casing);
   stroke: var(--place-casing);
-  /* A thin halo, drawn as a stroke under the letters: a wider one fills the gaps between them and
-     turns the name into a blob, and a filter rim blurs it when the map is drawn larger. */
   stroke-width: 3px;
   stroke-linejoin: round;
+}
+
+text.name {
+  fill: #000;
 }
 
 .place.picked circle:not(.hit) {

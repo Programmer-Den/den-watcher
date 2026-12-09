@@ -53,15 +53,17 @@
             [attr.height]="$index === selected() ? 12 : 8"
             transform="rotate(45)"
           />
-          @if ($index === selected()) {
-            <text x="12" dy="0.35em">
-              {{ accessPoints()[$index].ssid ?? i18n.t('phoneRoute.hiddenNetwork') }}
-            </text>
-          }
           <circle class="hit" r="10" (click)="pick.emit($index)">
             <title>{{ accessPoints()[$index].ssid ?? i18n.t('phoneRoute.hiddenNetwork') }}</title>
           </circle>
         </g>
+      }
+      <!-- The picked network's name over every marker, so a marker drawn later never hides it: a
+           white halo, then the letters over it, which needs no browser to support paint-order. -->
+      @if (spots()[selected()]; as s) {
+        @let name = accessPoints()[selected()].ssid ?? i18n.t('phoneRoute.hiddenNetwork');
+        <text class="halo" [attr.x]="s.x + 12" [attr.y]="s.y" dy="0.35em">{{ name }}</text>
+        <text class="name" [attr.x]="s.x + 12" [attr.y]="s.y" dy="0.35em">{{ name }}</text>
       }
     </svg>
   </app-map-frame>

@@ -137,7 +137,7 @@ describe('the Wi-Fi map', () => {
   it('shows the places on the map and the networks of the first one from all phones', () => {
     reply(answer());
     expect(element.querySelectorAll('g.place').length).toBe(2);
-    expect(element.querySelector('g.place.picked text')?.textContent).toBe('Place 5357');
+    expect(element.querySelector('svg text.name')?.textContent).toBe('Place 5357');
     expect(element.querySelectorAll('.places li').length).toBe(2);
     expect(element.querySelector('.places')?.textContent?.replace(/\s+/g, ' ')).toContain(
       '2 Wi-Fi networks · Den',
@@ -167,7 +167,7 @@ describe('the Wi-Fi map', () => {
     chip.click();
     fixture.detectChanges();
     expect(heading()).toBe('Place 5356');
-    expect(element.querySelector('g.place.picked text')?.textContent).toBe('Place 5356');
+    expect(element.querySelector('svg text.name')?.textContent).toBe('Place 5356');
   });
 
   it('shows every network on its own tab, with where it was heard and how far it reaches', () => {
@@ -210,7 +210,7 @@ describe('the Wi-Fi map', () => {
     expect(rows[1].textContent).toContain('3 of 12 scans');
     expect(element.querySelectorAll('g.place circle.heard').length).toBe(2);
     // The best heard place is the one drawn as picked.
-    expect(element.querySelector('g.place.picked text')?.textContent).toBe('Place 5356');
+    expect(element.querySelector('svg text.name')?.textContent).toBe('Place 5356');
 
     search('den');
     expect(element.querySelectorAll('.places .pick').length).toBe(1);
@@ -266,7 +266,7 @@ describe('the Wi-Fi map', () => {
     const headings = [...element.querySelectorAll('.places h3')].map((h) => h.textContent?.trim());
     expect(headings).toEqual(['Named', 'Other places']);
     expect(element.querySelectorAll('.places .pick')[0].textContent).toContain('Café Nord');
-    expect(element.querySelector('g.place.named text')?.textContent).toBe('Café Nord');
+    expect(element.querySelector('svg text.name')?.textContent).toBe('Café Nord');
     expect(heading()).toBe('Café Nord');
   });
 
@@ -307,6 +307,22 @@ describe('the Wi-Fi map', () => {
     expect(element.querySelector('tbody tr')?.textContent).toContain('Cafe');
   });
 
+  it('draws the names over every circle, leaving out one that would cover another', () => {
+    const named = answer();
+    named.places.unshift(
+      place(53.5, 2, { name: 'Home' }),
+      place(53.50001, 2, { id: 9, name: 'Home too' }),
+      place(53.50002, 1, { id: 10 }),
+    );
+    reply(named);
+    const svg = element.querySelector('app-places-map svg')!;
+    const names = [...svg.querySelectorAll('text.name')];
+    // The picked place's name; the other one would lie on it.
+    expect(names.map((n) => n.textContent)).toEqual(['Home']);
+    // After the last circle, so none is drawn over it.
+    expect(svg.lastElementChild).toBe(names[0]);
+  });
+
   it('draws places close together as one numbered circle, which zooms in on them', () => {
     const close = answer();
     close.places.push(place(53.56001, 2, { id: 7 }), place(53.56002, 1, { id: 8 }));
@@ -318,14 +334,14 @@ describe('the Wi-Fi map', () => {
     );
     // A single place shows its name.
     expect(element.querySelector('g.place.picked title')?.textContent).toBe(
-      element.querySelector('g.place.picked text')?.textContent,
+      element.querySelector('svg text.name')?.textContent,
     );
     cluster.querySelector<SVGCircleElement>('circle.hit')!.dispatchEvent(new MouseEvent('click'));
     fixture.detectChanges();
     expect(element.querySelector<HTMLButtonElement>('app-map-frame .whole')!.disabled).toBe(false);
     // A place picked in the list is never part of one.
     pick(3);
-    expect(element.querySelector('g.place.picked text')?.textContent).toBe('Place 8');
+    expect(element.querySelector('svg text.name')?.textContent).toBe('Place 8');
   });
 
   it('names a place, and tells when the hub refuses the name', () => {

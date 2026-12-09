@@ -47,15 +47,11 @@
             } @else {
               <circle class="unheard" r="3" />
             }
-            @if (p.name || c.places[0] === selected()) {
-              <text class="name" x="11" dy="0.35em">{{ labels()[c.places[0]] }}</text>
-            }
           } @else if (c.places.length > 1) {
             <circle class="cluster" r="11" />
             <text dy="0.35em">{{ c.places.length }}</text>
           } @else if (p.name || c.places[0] === selected()) {
             <circle r="7" />
-            <text class="name" x="12" dy="0.35em">{{ labels()[c.places[0]] }}</text>
           } @else {
             <circle [attr.r]="p.scans > 1 ? 6 : 3.5" />
           }
@@ -63,6 +59,12 @@
             <title>{{ tip(c) }}</title>
           </circle>
         </g>
+      }
+      <!-- The names over every circle, so a circle drawn later never hides one: each a white halo,
+           then the letters over it, which needs no browser to support paint-order. -->
+      @for (n of names(); track n.place) {
+        <text class="halo" [attr.x]="n.x" [attr.y]="n.y" dy="0.35em">{{ n.text }}</text>
+        <text class="name" [attr.x]="n.x" [attr.y]="n.y" dy="0.35em">{{ n.text }}</text>
       }
     </svg>
   </app-map-frame>

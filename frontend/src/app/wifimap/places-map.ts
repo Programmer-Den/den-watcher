@@ -12,6 +12,14 @@ import { Cluster, clusters } from './places';
 export const MAP_WIDTH = 800;
 export const MAP_HEIGHT = 520;
 
+/** How tall a name on the map is, in map units, with its halo. */
+const NAME_HEIGHT = 16;
+
+/** About how wide a name on the map is, in map units: its 13 px letters are about 7.5 wide. */
+function nameWidth(text: string): number {
+  return text.length * 7.5 + 4;
+}
+
 /** How many zoom levels a click on a numbered circle zooms in, so its places come apart. */
 const CLUSTER_ZOOM = 2;
 
@@ -63,6 +71,42 @@ export class PlacesMap {
     return clusters(this.spots(), order, alone).sort(
       (a, b) => this.layer(a, alone, picked) - this.layer(b, alone, picked),
     );
+  });
+
+  /**
+   * The names drawn beside the named places and the picked one, over every circle. A name that
+   * would cover one already placed is left out, the picked place's placed first; its circle still
+   * tells it on hovering, and zooming in brings the places apart.
+   */
+  protected readonly names = computed(() => {
+    const places = this.places();
+    const labels = this.labels();
+    const gap = this.levels() ? 11 : 12;
+    const placed: { place: number; x: number; y: number; text: string; width: number }[] = [];
+    // The last drawn, the picked one, first.
+    for (const c of [...this.drawn()].reverse()) {
+      const place = c.places[0];
+      if (c.places.length > 1 || !(places[place].name || place === this.selected())) {
+        continue;
+      }
+      const name = {
+        place,
+        x: c.x + gap,
+        y: c.y,
+        text: labels[place],
+        width: nameWidth(labels[place]),
+      };
+      const covers = placed.some(
+        (o) =>
+          Math.abs(o.y - name.y) < NAME_HEIGHT &&
+          name.x < o.x + o.width &&
+          o.x < name.x + name.width,
+      );
+      if (!covers) {
+        placed.push(name);
+      }
+    }
+    return placed.reverse();
   });
 
   private layer(c: Cluster, alone: ReadonlySet<number>, picked: number): number {
