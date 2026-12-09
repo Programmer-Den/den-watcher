@@ -155,7 +155,7 @@ describe('the Wi-Fi around town', () => {
       'Hidden network Heard at 2 points ± 30 m',
     ]);
     expect(element.querySelectorAll('g.ap').length).toBe(2);
-    expect(element.querySelector('g.ap.picked text')?.textContent?.trim()).toBe('Den');
+    expect(element.querySelector('svg text.name')?.textContent?.trim()).toBe('Den');
     expect(element.querySelector('circle.reach')).toBeTruthy();
     expect(element.querySelector('.detail-card h3')?.textContent).toContain('Den');
     expect(element.querySelector('.detail-card dl')?.textContent).toContain('95 %');
