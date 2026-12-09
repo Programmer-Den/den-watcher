@@ -169,7 +169,8 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           annotations: ${{ steps.meta.outputs.annotations }}
           cache-from: type=gha
-          cache-to: type=gha,mode=max
+          # Saved on main only: a tag's cache is never read again.
+          cache-to: ${{ github.ref_type == 'branch' && 'type=gha,mode=max' || '' }}
 
       # Check it with: gh attestation verify oci://ghcr.io/<owner>/den-watcher:<tag> --owner <owner>
       - name: Attest the build provenance
