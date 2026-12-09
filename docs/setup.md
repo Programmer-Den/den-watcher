@@ -346,7 +346,7 @@ Before you put the app on a phone someone else uses, read [Intended use](../READ
 
 ### Lock where phones and laptops were
 
-The page shows everyone on the home network where the phones and laptops were: their routes, Wi-Fi places and ways. To keep that from guests on your Wi-Fi, open *Devices* › *Location lock* on the hub's page and tap *Lock*, with the password for changing devices. A browser then sees the locations only after it gave that password once (it is remembered for 30 days); everything else on the page stays open to the network. *Unlock* shows them to everyone again.
+The page shows everyone on the home network where the phones and laptops were: their routes, the Wi-Fi networks a phone joined, Wi-Fi places and ways. To keep that from guests on your Wi-Fi, open *Devices* › *Location lock* on the hub's page and tap *Lock*, with the password for changing devices. A browser then sees the locations only after it gave that password once (it is remembered for 30 days); everything else on the page stays open to the network, also the *Wi-Fi networks nearby* card, which a laptop fills only while the hub reaches it, and *Wi-Fi nearby* under *Compare devices*. *Unlock* shows them to everyone again.
 
 ## 5. Show the router
 

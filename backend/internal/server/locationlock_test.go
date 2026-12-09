@@ -43,6 +43,8 @@ func newLocationHandler(lock LocationLock) http.Handler {
 		Files:        site,
 		Positions:    &fakePositions{},
 		LocationLock: lock,
+		// The local device stands in for a phone; the lock is checked first.
+		WiFiConnections: &fakeWiFiConnections{},
 	})
 }
 
@@ -94,7 +96,7 @@ func TestLockedLocationsNeedThePasswordOnceInEachBrowser(t *testing.T) {
 	if _ = json.Unmarshal(rec.Body.Bytes(), &problem); rec.Code != http.StatusUnauthorized || problem.Problem != problemLocationLocked {
 		t.Fatalf("GET positions while locked = %d %s, want 401 locationLocked", rec.Code, rec.Body)
 	}
-	for _, path := range []string{"/api/wifi/town?from=0&to=100", "/api/device/way?from=0&to=100"} {
+	for _, path := range []string{"/api/wifi/town?from=0&to=100", "/api/device/way?from=0&to=100", "/api/phone/wifi?from=0&to=100"} {
 		if rec := send(handler, http.MethodGet, path, ""); rec.Code != http.StatusUnauthorized {
 			t.Errorf("GET %s while locked = %d, want 401", path, rec.Code)
 		}
