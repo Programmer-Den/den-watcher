@@ -122,9 +122,10 @@ type Sender struct {
 	// missing is since when the hub tells no away port, while the device
 	// still knows one; zero while it tells one.
 	missing time.Time
-	// unreadable is set once a header that cannot be read was logged, and
-	// unproven once one without the hub's proof was.
-	unreadable, unproven bool
+	// unreadable is set once a header that cannot be read was logged,
+	// unproven once one without the hub's proof was, and codeOnly once a
+	// first key that came with the code itself instead of a proof was.
+	unreadable, unproven, codeOnly bool
 	// keepFailing is set while keeping what the hub told fails, so that is
 	// logged once.
 	keepFailing bool
@@ -183,8 +184,8 @@ func (s *Sender) Linked(hubID, away string, proved bool) string {
 	// the pairing code: the code itself may have been read off the network.
 	held := s.keys[hubID]
 	if ok && held == "" && withKey && !proved {
-		if !s.unproven {
-			s.unproven = true
+		if !s.codeOnly {
+			s.codeOnly = true
 			slog.Warn("a request with the hub's id gave an away key with the pairing code itself instead of a proof of it; ignored. Update the hub to this device's version", "address", t.address)
 		}
 		return ""
@@ -204,6 +205,7 @@ func (s *Sender) Linked(hubID, away string, proved bool) string {
 	if ok {
 		t.hub = hubID
 		s.unreadable, s.unproven, s.missing = false, false, time.Time{}
+		s.codeOnly = s.codeOnly && !proved
 	} else if away != "" {
 		// Kept as it was, as the hub may be on a newer version whose away
 		// port still takes the pushes.

@@ -260,6 +260,7 @@ func TestTheHubNeverSendsTheCodeToWhatAsksForItAfterTheDeviceTookAProof(t *testi
 			http.Error(w, "needed", http.StatusForbidden)
 			return
 		}
+		w.Header().Set(pairing.ProvenHeader, "1")
 		_, _ = w.Write([]byte(`{"cpu":{"usagePercent":12.5,"cores":4}}`))
 	}))
 	t.Cleanup(device.Close)
@@ -289,5 +290,35 @@ func TestTheHubNeverSendsTheCodeToWhatAsksForItAfterTheDeviceTookAProof(t *testi
 	}
 	if _, err := again.Remotes()[0].watched.Collect(ctx); err == nil || sent.Load() == 0 {
 		t.Errorf("Collect() after the code was given again = %v with the code sent %d times, want it sent", err, sent.Load())
+	}
+}
+
+func TestTheHubStillSendsTheCodeToADeviceThatNeverCheckedAProof(t *testing.T) {
+	ctx := context.Background()
+	h := openTestHub(t, openTestStore(t), nil)
+	// A device of a version before proofs that had the hub paired answers
+	// without checking the proof, until it forgot the pairing.
+	var forgot atomic.Bool
+	var sent atomic.Int32
+	device := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get(pairing.CodeHeader) != "" {
+			sent.Add(1)
+		} else if forgot.Load() {
+			w.Header().Set(pairing.ProblemHeader, "needed")
+			http.Error(w, "needed", http.StatusForbidden)
+			return
+		}
+		_, _ = w.Write([]byte(`{"cpu":{"usagePercent":12.5,"cores":4}}`))
+	}))
+	t.Cleanup(device.Close)
+	if _, err := h.Add(ctx, "NAS", strings.TrimPrefix(device.URL, "http://"), KindServer, "7KQM-X2RP"); err != nil {
+		t.Fatalf("Add() = %v", err)
+	}
+	if _, err := h.Remotes()[0].watched.Collect(ctx); err != nil {
+		t.Fatalf("Collect() = %v", err)
+	}
+	forgot.Store(true)
+	if _, err := h.Remotes()[0].watched.Collect(ctx); err != nil || sent.Load() == 0 {
+		t.Errorf("Collect() after the device forgot the pairing = %v with the code sent %d times, want it sent", err, sent.Load())
 	}
 }

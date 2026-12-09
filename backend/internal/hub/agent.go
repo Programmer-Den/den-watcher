@@ -388,7 +388,7 @@ func (a *Agent) getOnce(ctx context.Context, url string, limit int64, answer any
 	if response.StatusCode != http.StatusOK {
 		return 0, &statusError{URL: url, Status: response.Status, Code: response.StatusCode}
 	}
-	if code != "" && !plain {
+	if code != "" && !plain && response.Header.Get(pairing.ProvenHeader) == "1" {
 		a.noteProven(code)
 	}
 	if a.awayKept != nil && url != a.url {

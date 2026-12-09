@@ -56,6 +56,9 @@ func pairedOnly(p Pairing, page bool, next http.HandlerFunc) http.HandlerFunc {
 		case pairing.Paired:
 			if shown {
 				r = r.WithContext(context.WithValue(r.Context(), codeShown{}, true))
+				if r.Header.Get(pairing.ProofHeader) != "" {
+					w.Header().Set(pairing.ProvenHeader, "1")
+				}
 			}
 			next(w, r)
 		case pairing.Stale:

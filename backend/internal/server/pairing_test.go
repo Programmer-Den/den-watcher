@@ -19,8 +19,11 @@ type fakePairing struct {
 	paired map[string]bool
 }
 
-func (f *fakePairing) Check(_ context.Context, id, code, _, _, _ string) (pairing.Answer, bool) {
+func (f *fakePairing) Check(_ context.Context, id, code, proof, _, _ string) (pairing.Answer, bool) {
 	switch {
+	case proof == "a right proof":
+		f.paired[id] = true
+		return pairing.Paired, true
 	case code == f.code:
 		f.paired[id] = true
 		return pairing.Paired, true
@@ -174,5 +177,24 @@ func TestARequestWithoutAHubIDIsNotPairedByTheCode(t *testing.T) {
 	}
 	if len(p.paired) != 0 {
 		t.Errorf("paired after a request without a hub id = %v, want none", p.paired)
+	}
+}
+
+func TestAnAnswerToARightProofSaysItWasTaken(t *testing.T) {
+	handler := NewDataOnly(fakeCollector{}, nil, &fakePairing{code: "7KQM-X2RP", paired: map[string]bool{}}, nil, nil, nil)
+	for proof, want := range map[string]string{"a right proof": "1", "": ""} {
+		req := httptest.NewRequest(http.MethodGet, "/api/metrics", nil)
+		req.RemoteAddr = "192.168.1.20:5000"
+		req.Host = "192.168.1.9:9393"
+		req.Header.Set(hub.HubIDHeader, testHubID)
+		req.Header.Set(pairing.CodeHeader, "7KQM-X2RP")
+		if proof != "" {
+			req.Header.Set(pairing.ProofHeader, proof)
+		}
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if got := rec.Header().Get(pairing.ProvenHeader); rec.Code != http.StatusOK || got != want {
+			t.Errorf("GET /api/metrics with proof %q = %d, %s %q; want 200, %q", proof, rec.Code, pairing.ProvenHeader, got, want)
+		}
 	}
 }

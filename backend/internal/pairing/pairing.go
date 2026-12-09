@@ -43,6 +43,11 @@ const (
 	// "<Unix seconds> <random nonce in hex> <HMAC-SHA256 in hex>", made with
 	// Prove.
 	ProofHeader = "Den-Watcher-Pairing-Proof"
+	// ProvenHeader is sent, as "1", with an answer to a request whose proof
+	// the device checked and took, so the hub knows it need never send the
+	// code itself: a device of a version before proofs answers without
+	// checking it.
+	ProvenHeader = "Den-Watcher-Pairing-Proven"
 )
 
 // ProofWindow is how far the time of a proof may be from this machine's

@@ -2,8 +2,6 @@ package den.watcher
 
 import android.content.Context
 import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
-import android.net.wifi.WifiManager
 import java.net.Inet4Address
 
 /**
@@ -25,22 +23,6 @@ object Networks {
             .filter { it.isDefaultRoute && it.gateway is Inet4Address }
             .mapNotNull { it.gateway?.hostAddress }
         return id(addresses, gateways)
-    }
-
-    /**
-     * The name of the Wi-Fi the phone is on, or null when it is on none or
-     * Android withholds it, as it does without the location permission.
-     */
-    fun wifiName(context: Context): String? {
-        val connectivity = context.getSystemService(ConnectivityManager::class.java)
-        val capabilities = connectivity.getNetworkCapabilities(connectivity.activeNetwork) ?: return null
-        if (!capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
-            return null
-        }
-        val wifi = context.applicationContext.getSystemService(WifiManager::class.java) ?: return null
-        @Suppress("DEPRECATION")
-        val ssid = runCatching { wifi.connectionInfo?.ssid }.getOrNull() ?: return null
-        return ssid.takeIf { it.startsWith('"') && it.endsWith('"') && it.length > 2 }?.removeSurrounding("\"")
     }
 
     /**

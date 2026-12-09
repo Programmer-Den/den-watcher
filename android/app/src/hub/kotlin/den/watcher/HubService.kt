@@ -23,6 +23,7 @@ import java.io.File
 import java.util.TimeZone
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Runs the den-watcher hub inside the app's own process, with a notification
@@ -53,16 +54,30 @@ class HubService : Service() {
      */
     private val networkChanges = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
-            worker.execute { keepRunning() }
+            // Away until the new network was checked.
+            Mobile.setHome(false)
+            checkSoon()
         }
 
         override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) {
-            worker.execute { keepRunning() }
+            checkSoon()
         }
 
         override fun onLost(network: Network) {
             Mobile.setHome(false)
-            worker.execute { keepRunning() }
+            checkSoon()
+        }
+    }
+
+    /** Set while a check for a network change waits, so a flurry of changes queues one. */
+    private val checkQueued = AtomicBoolean(false)
+
+    private fun checkSoon() {
+        if (checkQueued.compareAndSet(false, true)) {
+            worker.execute {
+                checkQueued.set(false)
+                keepRunning()
+            }
         }
     }
     private var watchingNetworks = false
@@ -112,7 +127,7 @@ class HubService : Service() {
      */
     private fun keepRunning() {
         val state = HubState(this)
-        val network = HubConfig.network(Networks.current(this), Networks.wifiName(this))
+        val network = HubConfig.network(Networks.current(this), WifiLog.connected(this))
         state.homes = HubConfig.homes(network, state.homes)
         val home = HubConfig.atHome(network, state.homes)
         Mobile.setHome(home)

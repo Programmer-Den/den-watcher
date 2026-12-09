@@ -65,8 +65,13 @@ class HubConfigTest {
         val home = HubConfig.network(range, "Den")!!
         assertEquals("$range on Den", home)
         assertEquals(false, HubConfig.atHome(HubConfig.network(range, "Cafe"), setOf(home)))
-        // Without the name, it is not taken for the home kept with it.
-        assertEquals(false, HubConfig.atHome(HubConfig.network(range, null), setOf(home)))
+        // While Android does not tell the name, the range decides.
+        assertEquals(true, HubConfig.atHome(HubConfig.network(range, null), setOf(home)))
         assertEquals(null, HubConfig.network(null, "Den"))
+        // A home kept without the name learns it, and then tells another Wi-Fi apart.
+        val homes = HubConfig.homes(home, setOf(range))
+        assertEquals(setOf(home), homes)
+        assertEquals(true, HubConfig.atHome(home, setOf(range)))
+        assertEquals(false, HubConfig.atHome(HubConfig.network(range, "Cafe"), homes))
     }
 }
