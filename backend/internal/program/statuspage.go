@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"net/netip"
 	"os"
 	"strconv"
 	"strings"
@@ -37,9 +38,29 @@ func statusPageSettings() (addr, port string, err error) {
 	return addr, port, nil
 }
 
+// statusProxies reads STATUS_TRUSTED_PROXIES: the addresses or networks,
+// comma-separated, of proxies in front of the status page, such as an HTTPS
+// gateway, whose X-Forwarded-For names the client.
+func statusProxies() ([]netip.Prefix, error) {
+	var proxies []netip.Prefix
+	for _, entry := range listSetting("STATUS_TRUSTED_PROXIES") {
+		prefix, err := netip.ParsePrefix(entry)
+		if err != nil {
+			addr, addrErr := netip.ParseAddr(entry)
+			if addrErr != nil {
+				return nil, fmt.Errorf("STATUS_TRUSTED_PROXIES has %q; give IP addresses or networks such as 172.16.0.0/12, separated by commas", entry)
+			}
+			prefix = netip.PrefixFrom(addr, addr.BitLen())
+		}
+		proxies = append(proxies, prefix.Masked())
+	}
+	return proxies, nil
+}
+
 // openStatusPage returns the remote status page for devices, with its
-// password and self-signed certificate kept in store.
-func openStatusPage(ctx context.Context, store *history.Store, devices server.Devices) (*statuspage.Page, *statuspage.Certificates, error) {
+// password and self-signed certificate kept in store, trusting proxies to
+// name the client.
+func openStatusPage(ctx context.Context, store *history.Store, devices server.Devices, proxies []netip.Prefix) (*statuspage.Page, *statuspage.Certificates, error) {
 	statusPassword, err := password.OpenTable(ctx, store.DB(), password.StatusTable)
 	if err != nil {
 		return nil, nil, err
@@ -49,7 +70,7 @@ func openStatusPage(ctx context.Context, store *history.Store, devices server.De
 		return nil, nil, err
 	}
 	slog.Info("the status page's certificate; check that a browser shows the same before trusting it", "sha256", certs.Fingerprint())
-	return statuspage.New(func() []statuspage.Device { return statusDevices(devices.List()) }, statusPassword), certs, nil
+	return statuspage.New(func() []statuspage.Device { return statusDevices(devices.List()) }, statusPassword, proxies...), certs, nil
 }
 
 // statusDevices is what the remote status page shows of devices: each one's

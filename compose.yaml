@@ -102,6 +102,7 @@ services:
       # see .env.example.
       STATUS_ADDR: ${STATUS_PORT:+:9443}
       STATUS_PUBLIC_PORT: ${STATUS_PORT:-}
+      STATUS_TRUSTED_PROXIES: ${STATUS_TRUSTED_PROXIES:-}
       # The away port for phones and laptops away from home, on with
       # AWAY_PORT; see .env.example.
       AWAY_ADDR: ${AWAY_PORT:+:9444}

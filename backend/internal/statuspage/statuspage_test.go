@@ -95,8 +95,8 @@ func send(h http.Handler, method, target, from, cookie string, form url.Values) 
 func signIn(t *testing.T, h http.Handler, from, word string) string {
 	t.Helper()
 	w := send(h, http.MethodPost, "https://status.example/login", from, "", url.Values{"password": {word}})
-	if w.Code != http.StatusSeeOther {
-		t.Fatalf("POST /login = %d, want 303; body %s", w.Code, w.Body)
+	if w.Code != http.StatusSeeOther || w.Header().Get("Location") != "./" {
+		t.Fatalf("POST /login = %d to %q, want 303 to ./ (relative, for a page under a path); body %s", w.Code, w.Header().Get("Location"), w.Body)
 	}
 	for _, c := range w.Result().Cookies() {
 		if c.Name == sessionCookie {
@@ -457,5 +457,28 @@ func TestAFullTableOfClientsIsSweptNowAndThen(t *testing.T) {
 	l.allow(netip.MustParseAddr("198.51.100.8"), now)
 	if len(l.clients) != 1 {
 		t.Fatalf("the table keeps %d clients once it may be swept again, want only the new one", len(l.clients))
+	}
+}
+
+func TestOnlyATrustedProxyNamesTheClient(t *testing.T) {
+	page := New(func() []Device { return testDevices }, &fakePassword{}, netip.MustParsePrefix("172.16.0.0/12"))
+	tests := []struct {
+		remote, forwarded, want string
+	}{
+		{"172.18.0.1:40000", "198.51.100.7", "198.51.100.7"},
+		{"172.18.0.1:40000", "10.0.0.1, 198.51.100.8", "198.51.100.8"},
+		{"172.18.0.1:40000", "", "172.18.0.1"},
+		{"172.18.0.1:40000", "not an address", "172.18.0.1"},
+		{"203.0.113.5:40000", "198.51.100.7", "203.0.113.5"},
+	}
+	for _, tt := range tests {
+		r := httptest.NewRequest(http.MethodGet, "/", nil)
+		r.RemoteAddr = tt.remote
+		if tt.forwarded != "" {
+			r.Header.Set("X-Forwarded-For", tt.forwarded)
+		}
+		if got := page.clientOf(r).String(); got != tt.want {
+			t.Errorf("from %s with X-Forwarded-For %q: client %s, want %s", tt.remote, tt.forwarded, got, tt.want)
+		}
 	}
 }

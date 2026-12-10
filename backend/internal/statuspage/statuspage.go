@@ -16,6 +16,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"strings"
 	"sync"
 	"time"
 
@@ -78,6 +79,9 @@ type Page struct {
 	devices  func() []Device
 	password Password
 	limits   *limiter
+	// proxies are the addresses of the proxies trusted to name the client
+	// in X-Forwarded-For.
+	proxies []netip.Prefix
 	// now is time.Now, but for the tests.
 	now func() time.Time
 
@@ -92,12 +96,15 @@ type Page struct {
 	known map[[sha256.Size]byte]time.Time
 }
 
-// New returns the page, which shows devices once password is given.
-func New(devices func() []Device, password Password) *Page {
+// New returns the page, which shows devices once password is given. A
+// request from one of proxies, such as an HTTPS gateway that serves the page
+// under a path of its own, is from the client its X-Forwarded-For names.
+func New(devices func() []Device, password Password, proxies ...netip.Prefix) *Page {
 	return &Page{
 		devices:  devices,
 		password: password,
 		limits:   newLimiter(),
+		proxies:  proxies,
 		now:      time.Now,
 		sessions: map[[sha256.Size]byte]time.Time{},
 		known:    map[[sha256.Size]byte]time.Time{},
@@ -136,7 +143,7 @@ func (p *Page) Handler() http.Handler {
 // limited answers 429 Too Many Requests to a client that asks too often.
 func (p *Page) limited(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !p.limits.allow(clientOf(r), p.now()) {
+		if !p.limits.allow(p.clientOf(r), p.now()) {
 			w.Header().Set("Retry-After", "60")
 			http.Error(w, "too many requests; try again in a minute", http.StatusTooManyRequests)
 			return
@@ -177,7 +184,7 @@ func (p *Page) login(w http.ResponseWriter, r *http.Request) {
 		p.render(w, http.StatusBadRequest, loginView(text, text.Failed, true))
 		return
 	}
-	client := clientOf(r)
+	client := p.clientOf(r)
 	now := p.now()
 	if !p.limits.guess(client, now, p.knownBrowser(r)) {
 		w.Header().Set("Retry-After", retryAfter(lockout))
@@ -229,7 +236,7 @@ func (p *Page) login(w http.ResponseWriter, r *http.Request) {
 			SameSite: http.SameSiteStrictMode,
 		})
 	}
-	http.Redirect(w, r, "/", http.StatusSeeOther)
+	seeOther(w)
 }
 
 // logout serves POST /logout: ends the visitor's session.
@@ -252,7 +259,7 @@ func (p *Page) logout(w http.ResponseWriter, r *http.Request) {
 		HttpOnly: true,
 		SameSite: http.SameSiteStrictMode,
 	})
-	http.Redirect(w, r, "/", http.StatusSeeOther)
+	seeOther(w)
 }
 
 // startSession returns the cookie of a new session that ends sessionLife
@@ -390,13 +397,36 @@ func sameOrigin(r *http.Request) bool {
 }
 
 // clientOf returns the address of the TCP connection the request came on,
-// not one from a header a client could fake.
-func clientOf(r *http.Request) netip.Addr {
+// not one from a header a client could fake; only when that is a trusted
+// proxy, the last address in X-Forwarded-For, the one the proxy added.
+func (p *Page) clientOf(r *http.Request) netip.Addr {
 	addrPort, err := netip.ParseAddrPort(r.RemoteAddr)
 	if err != nil {
 		return netip.Addr{}
 	}
-	return addrPort.Addr().Unmap()
+	addr := addrPort.Addr().Unmap()
+	for _, proxy := range p.proxies {
+		if !proxy.Contains(addr) {
+			continue
+		}
+		forwarded := r.Header.Values("X-Forwarded-For")
+		if len(forwarded) == 0 {
+			break
+		}
+		last := forwarded[len(forwarded)-1]
+		if client, err := netip.ParseAddr(strings.TrimSpace(last[strings.LastIndex(last, ",")+1:])); err == nil {
+			return client.Unmap()
+		}
+		break
+	}
+	return addr
+}
+
+// seeOther sends the browser back to the page with a relative address, so it
+// stays under the path a gateway serves the page at.
+func seeOther(w http.ResponseWriter) {
+	w.Header().Set("Location", "./")
+	w.WriteHeader(http.StatusSeeOther)
 }
 
 // withHeaders adds the headers every answer carries. The page loads nothing
