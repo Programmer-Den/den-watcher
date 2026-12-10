@@ -123,6 +123,10 @@ func Run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	statusTrusted, err := statusProxies()
+	if err != nil {
+		return err
+	}
 	// Before the other away settings are checked, so this is the error told.
 	if dataOnly && strings.TrimSpace(os.Getenv("AWAY_ADDR")) != "" {
 		return errors.New("AWAY_ADDR is set, but DATA_ONLY turns off the hub the phones send to; set it on the hub instead, or unset one of the two")
@@ -244,7 +248,7 @@ func Run(ctx context.Context) error {
 			slog.Info("serving the usage for Prometheus at /metrics")
 		}
 		if statusAddr != "" {
-			page, certs, err := openStatusPage(ctx, store, site.Devices)
+			page, certs, err := openStatusPage(ctx, store, site.Devices, statusTrusted)
 			if err == nil {
 				statusListener, err = statuspage.Listen(statusAddr, certs)
 			}

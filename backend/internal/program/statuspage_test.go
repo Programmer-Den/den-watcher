@@ -1,6 +1,7 @@
 package program
 
 import (
+	"net/netip"
 	"reflect"
 	"testing"
 	"time"
@@ -43,6 +44,19 @@ func TestStatusPageSettingsRefuseInvalidValues(t *testing.T) {
 		if _, _, err := statusPageSettings(); err == nil {
 			t.Errorf("STATUS_ADDR=%q STATUS_PUBLIC_PORT=%q: no error", tt.addr, tt.public)
 		}
+	}
+}
+
+func TestStatusProxies(t *testing.T) {
+	t.Setenv("STATUS_TRUSTED_PROXIES", " 172.16.0.0/12, 127.0.0.1,::1 ")
+	got, err := statusProxies()
+	want := []netip.Prefix{netip.MustParsePrefix("172.16.0.0/12"), netip.MustParsePrefix("127.0.0.1/32"), netip.MustParsePrefix("::1/128")}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("statusProxies() = %v, %v; want %v", got, err, want)
+	}
+	t.Setenv("STATUS_TRUSTED_PROXIES", "gateway")
+	if _, err := statusProxies(); err == nil {
+		t.Error("STATUS_TRUSTED_PROXIES=gateway: no error")
 	}
 }
 
