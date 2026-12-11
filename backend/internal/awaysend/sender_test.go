@@ -254,8 +254,14 @@ func TestWhereToSendIsKeptAndForgotten(t *testing.T) {
 	ctx := context.Background()
 	now := time.Unix(1_800_000_000, 0)
 	s, buffer := openSender(t, &now)
+	if got := s.Address(); got != "" {
+		t.Errorf("Address() before the hub told one = %q, want none", got)
+	}
 	_, told := startHub(t)
 	s.Linked(testHubID, told, true)
+	if got := s.Address(); got == "" || got != s.target.address {
+		t.Errorf("Address() = %q, want the away port %q", got, s.target.address)
+	}
 
 	again, err := Open(ctx, buffer.DB(), buffer, func() string { return "7KQM-X2RP" })
 	if err != nil || again.target.hub != testHubID || again.target.key != testKey {
@@ -274,6 +280,9 @@ func TestWhereToSendIsKeptAndForgotten(t *testing.T) {
 	again, err = Open(ctx, buffer.DB(), buffer, func() string { return "7KQM-X2RP" })
 	if err != nil || again.target != (target{}) || again.keys[testHubID] != testKey {
 		t.Errorf("Open() once the hub has no away port = %+v, keys %v, %v; want no away port and the key", again.target, again.keys, err)
+	}
+	if got := s.Address(); got != "" {
+		t.Errorf("Address() once the hub has no away port = %q, want none", got)
 	}
 }
 

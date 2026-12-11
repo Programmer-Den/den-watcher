@@ -175,8 +175,9 @@ function Start-Tray {
 }
 
 # Clicks a menu entry of the tray icon. The entries are numbered in the order
-# the tray program adds them: 23 is Pause, Resume or Start, 24 is Stop and exit
-# (after the 14 hidden lines on the hub's devices away from home).
+# the tray program adds them: 24 is Pause, Resume or Start, 25 is Stop and exit
+# (after the hidden away address line and the 14 hidden lines on the hub's
+# devices away from home).
 function Invoke-TrayMenu([int] $Entry) {
     $window = [Win32.Tray]::FindWindow('DenWatcherTray', '')
     $null = [Win32.Tray]::PostMessage($window, 0x0111, [IntPtr]$Entry, [IntPtr]::Zero)
@@ -192,14 +193,14 @@ function Assert-Tray {
     Start-Tray
     # The tray checks the service every 5 seconds; each wait gives it time to
     # notice the change before the next click.
-    Invoke-TrayMenu 23
+    Invoke-TrayMenu 24
     Wait-Until { (Get-Service DenWatcher).Status -eq 'Stopped' } 'Pause stopped the service'
     Assert-NoChildAddOns
     Start-Sleep -Seconds 6
-    Invoke-TrayMenu 23
+    Invoke-TrayMenu 24
     Wait-Until { (Get-Service DenWatcher).Status -eq 'Running' } 'Resume started the service'
     Start-Sleep -Seconds 6
-    Invoke-TrayMenu 24
+    Invoke-TrayMenu 25
     Wait-Until { (Get-Service DenWatcher).Status -eq 'Stopped' -and -not (Get-Process den-watcher-tray -ErrorAction SilentlyContinue) } 'Stop and exit stopped the service and closed the icon'
     Start-Service DenWatcher
 }

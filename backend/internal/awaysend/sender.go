@@ -603,6 +603,18 @@ func (s *Sender) Status() []hub.AwayDevice {
 	return s.status
 }
 
+// Address is the host:port of the hub's away port the device sends to from
+// away, empty while the hub has told none or no key for it yet. The tray icon
+// on Windows shows it.
+func (s *Sender) Address() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.target.key == "" {
+		return ""
+	}
+	return s.target.address
+}
+
 func (s *Sender) setStatus(status []hub.AwayDevice) {
 	s.mu.Lock()
 	s.status = status

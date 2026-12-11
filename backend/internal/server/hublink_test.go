@@ -140,9 +140,12 @@ func TestHubLinkOnlyForThisMachine(t *testing.T) {
 type fakeAwayFollower struct {
 	linked, asked []string
 	status        []hub.AwayDevice
+	address       string
 }
 
 func (f *fakeAwayFollower) Status() []hub.AwayDevice { return f.status }
+
+func (f *fakeAwayFollower) Address() string { return f.address }
 
 func (f *fakeAwayFollower) Asked(hubID, away string) {
 	f.asked = append(f.asked, hubID+" "+away)
@@ -225,6 +228,11 @@ func TestTheTrayIsToldHowTheHubsDevicesAreWhileAway(t *testing.T) {
 	rec := get(handler, "/api/hub", "127.0.0.1:5000")
 	if want := `{"url":"","away":[{"name":"NAS","state":"offline","alerts":2}]}`; strings.TrimSpace(rec.Body.String()) != want {
 		t.Errorf("GET /api/hub away = %s, want %s", rec.Body, want)
+	}
+	away.status, away.address = nil, "home.example.org:9444"
+	rec = get(handler, "/api/hub", "127.0.0.1:5000")
+	if want := `{"url":"","awayAddress":"home.example.org:9444"}`; strings.TrimSpace(rec.Body.String()) != want {
+		t.Errorf("GET /api/hub with an away port = %s, want %s", rec.Body, want)
 	}
 	if rec := get(handler, "/api/hub", "192.168.1.20:5000"); rec.Code != http.StatusForbidden {
 		t.Errorf("GET /api/hub from the network = %d, want 403", rec.Code)
