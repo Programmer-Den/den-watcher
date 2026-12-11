@@ -192,7 +192,7 @@ func (t *tray) refresh() {
 		t.pairing.hide()
 	}
 	if t.awayAt != "" {
-		t.awayAddress.setTitle(t.text.awayAddressText(t.awayAt))
+		t.awayAddress.setTitle(t.text.awayAddress + ": " + t.awayAt)
 		t.awayAddress.show()
 	} else {
 		t.awayAddress.hide()

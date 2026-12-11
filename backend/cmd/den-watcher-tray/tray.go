@@ -371,12 +371,6 @@ func askPairing(ctx context.Context, client *http.Client, port string) (string, 
 	return body.Code, nil
 }
 
-// awayAddressText is the menu line with the hub's away port, which this PC
-// sends to from away.
-func (t texts) awayAddressText(address string) string {
-	return t.awayAddress + ": " + address
-}
-
 // pairingText is the menu line with the pairing code.
 func (t texts) pairingText(code string) string {
 	return t.pairing + ": " + code
