@@ -1,7 +1,7 @@
 [versions]
 androidx-core = "1.16.0"
 agp = "9.5.3"
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 junit = "4.13.2"
 json = "20260814"
 robolectric = "4.18.1"
