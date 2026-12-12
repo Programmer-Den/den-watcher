@@ -24,6 +24,8 @@ type view struct {
 	Problem string
 	// Form shows the password field.
 	Form bool
+	// Base is what the forms' addresses start with; see Page.base.
+	Base string
 }
 
 type deviceView struct {
@@ -288,10 +290,10 @@ var pageTemplate = template.Must(template.New("page").Parse(`<!doctype html>
 <li class="{{.State}}"><span class="dot" aria-hidden="true"></span><span class="who"><span class="name">{{.Name}}</span><span class="state">{{.StateText}}</span></span><span class="alerts{{if .Alerts}} some{{end}}">{{.AlertsText}}</span></li>
 {{- end}}
 </ul>
-<footer><span>{{.Text.Refresh}}</span><form method="post" action="logout"><button class="quiet" type="submit">{{.Text.SignOut}}</button></form></footer>
+<footer><span>{{.Text.Refresh}}</span><form method="post" action="{{.Base}}logout"><button class="quiet" type="submit">{{.Text.SignOut}}</button></form></footer>
 {{- else -}}
 {{if .Problem}}<p class="problem" role="alert">{{.Problem}}</p>
-{{end}}{{if .Form}}<form class="login" method="post" action="login">
+{{end}}{{if .Form}}<form class="login" method="post" action="{{.Base}}login">
 <label for="password">{{.Text.Password}}</label>
 <input id="password" name="password" type="password" autocomplete="current-password" required autofocus>
 <button class="primary" type="submit">{{.Text.SignIn}}</button>

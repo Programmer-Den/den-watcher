@@ -229,7 +229,7 @@ export class ManageMenu {
             dialog: EnergyPriceDialog,
             value:
               price?.perKwh != null
-                ? `${formatMoney(price.perKwh, price.currency, this.i18n.language())}/kWh`
+                ? `${formatMoney(price.perKwh, price.currency, this.i18n.language(), 4)}/kWh`
                 : undefined,
           },
           {

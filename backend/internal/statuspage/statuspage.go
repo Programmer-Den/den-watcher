@@ -16,6 +16,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -156,54 +157,54 @@ func (p *Page) limited(next http.Handler) http.Handler {
 func (p *Page) show(w http.ResponseWriter, r *http.Request) {
 	text := messagesFor(r.Header.Get("Accept-Language"))
 	if p.signedIn(r) {
-		p.render(w, http.StatusOK, statusView(text, p.devices()))
+		p.render(w, r, http.StatusOK, statusView(text, p.devices()))
 		return
 	}
 	set, err := p.password.IsSet(r.Context())
 	if err != nil {
 		slog.Error("read whether the status page password is set", "error", err)
-		p.render(w, http.StatusInternalServerError, loginView(text, text.Failed, false))
+		p.render(w, r, http.StatusInternalServerError, loginView(text, text.Failed, false))
 		return
 	}
 	if !set {
-		p.render(w, http.StatusOK, loginView(text, text.NotSet, false))
+		p.render(w, r, http.StatusOK, loginView(text, text.NotSet, false))
 		return
 	}
-	p.render(w, http.StatusOK, loginView(text, "", true))
+	p.render(w, r, http.StatusOK, loginView(text, "", true))
 }
 
 // login serves POST /login: signs in with the password from the form.
 func (p *Page) login(w http.ResponseWriter, r *http.Request) {
 	text := messagesFor(r.Header.Get("Accept-Language"))
-	if !sameOrigin(r) {
+	if !p.sameOrigin(r) {
 		http.Error(w, "sign in from the status page itself", http.StatusForbidden)
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxFormBytes)
 	if err := r.ParseForm(); err != nil {
-		p.render(w, http.StatusBadRequest, loginView(text, text.Failed, true))
+		p.render(w, r, http.StatusBadRequest, loginView(text, text.Failed, true))
 		return
 	}
 	client := p.clientOf(r)
 	now := p.now()
 	if !p.limits.guess(client, now, p.knownBrowser(r)) {
 		w.Header().Set("Retry-After", retryAfter(lockout))
-		p.render(w, http.StatusTooManyRequests, loginView(text, text.TooMany, true))
+		p.render(w, r, http.StatusTooManyRequests, loginView(text, text.TooMany, true))
 		return
 	}
 	err := p.password.Check(r.Context(), client, r.PostForm.Get("password"))
 	switch {
 	case errors.Is(err, password.ErrNotSet):
 		p.limits.refund(client)
-		p.render(w, http.StatusForbidden, loginView(text, text.NotSet, false))
+		p.render(w, r, http.StatusForbidden, loginView(text, text.NotSet, false))
 		return
 	case errors.Is(err, password.ErrWrong):
-		p.render(w, http.StatusUnauthorized, loginView(text, text.Wrong, true))
+		p.render(w, r, http.StatusUnauthorized, loginView(text, text.Wrong, true))
 		return
 	case err != nil:
 		p.limits.refund(client)
 		slog.Error("check the status page password", "error", err)
-		p.render(w, http.StatusInternalServerError, loginView(text, text.Failed, true))
+		p.render(w, r, http.StatusInternalServerError, loginView(text, text.Failed, true))
 		return
 	}
 	p.limits.succeeded(client)
@@ -211,13 +212,12 @@ func (p *Page) login(w http.ResponseWriter, r *http.Request) {
 	token, err := p.startSession(now)
 	if err != nil {
 		slog.Error("start a session on the status page", "error", err)
-		p.render(w, http.StatusInternalServerError, loginView(text, text.Failed, true))
+		p.render(w, r, http.StatusInternalServerError, loginView(text, text.Failed, true))
 		return
 	}
 	http.SetCookie(w, &http.Cookie{
 		Name:     sessionCookie,
 		Value:    token,
-		Path:     "/",
 		MaxAge:   int(sessionLife / time.Second),
 		Secure:   true,
 		HttpOnly: true,
@@ -229,19 +229,18 @@ func (p *Page) login(w http.ResponseWriter, r *http.Request) {
 		http.SetCookie(w, &http.Cookie{
 			Name:     knownCookie,
 			Value:    known,
-			Path:     "/",
 			MaxAge:   int(knownLife / time.Second),
 			Secure:   true,
 			HttpOnly: true,
 			SameSite: http.SameSiteStrictMode,
 		})
 	}
-	seeOther(w)
+	p.seeOther(w, r)
 }
 
 // logout serves POST /logout: ends the visitor's session.
 func (p *Page) logout(w http.ResponseWriter, r *http.Request) {
-	if !sameOrigin(r) {
+	if !p.sameOrigin(r) {
 		http.Error(w, "sign out from the status page itself", http.StatusForbidden)
 		return
 	}
@@ -253,13 +252,12 @@ func (p *Page) logout(w http.ResponseWriter, r *http.Request) {
 	http.SetCookie(w, &http.Cookie{
 		Name:     sessionCookie,
 		Value:    "",
-		Path:     "/",
 		MaxAge:   -1,
 		Secure:   true,
 		HttpOnly: true,
 		SameSite: http.SameSiteStrictMode,
 	})
-	seeOther(w)
+	p.seeOther(w, r)
 }
 
 // startSession returns the cookie of a new session that ends sessionLife
@@ -368,7 +366,8 @@ func (p *Page) rememberBrowser(r *http.Request, now time.Time) (string, error) {
 }
 
 // render writes the page from view.
-func (p *Page) render(w http.ResponseWriter, status int, v view) {
+func (p *Page) render(w http.ResponseWriter, r *http.Request, status int, v view) {
+	v.Base = p.base(r)
 	var body bytes.Buffer
 	if err := pageTemplate.Execute(&body, v); err != nil {
 		slog.Error("render the status page", "error", err)
@@ -384,7 +383,7 @@ func (p *Page) render(w http.ResponseWriter, status int, v view) {
 // another site. Browsers tell where a form was sent from in Sec-Fetch-Site,
 // and older ones in Origin; a request with neither, from a program, has no
 // cookie of a visitor to misuse.
-func sameOrigin(r *http.Request) bool {
+func (p *Page) sameOrigin(r *http.Request) bool {
 	if site := r.Header.Get("Sec-Fetch-Site"); site != "" {
 		return site == "same-origin"
 	}
@@ -393,7 +392,58 @@ func sameOrigin(r *http.Request) bool {
 		return true
 	}
 	u, err := url.Parse(origin)
-	return err == nil && u.Host == r.Host
+	if err != nil {
+		return false
+	}
+	// A gateway may send the page's own name for the host it was asked
+	// for, and its public one in X-Forwarded-Host.
+	return u.Host == r.Host || p.fromProxy(r) && u.Host == lastValue(r.Header.Values("X-Forwarded-Host"))
+}
+
+// fromProxy reports whether the request came on a connection from one of
+// the trusted proxies.
+func (p *Page) fromProxy(r *http.Request) bool {
+	addrPort, err := netip.ParseAddrPort(r.RemoteAddr)
+	if err != nil {
+		return false
+	}
+	addr := addrPort.Addr().Unmap()
+	for _, proxy := range p.proxies {
+		if proxy.Contains(addr) {
+			return true
+		}
+	}
+	return false
+}
+
+// lastValue is the last entry of a header's comma-separated values: the
+// one the nearest proxy added.
+func lastValue(values []string) string {
+	if len(values) == 0 {
+		return ""
+	}
+	last := values[len(values)-1]
+	return strings.TrimSpace(last[strings.LastIndex(last, ",")+1:])
+}
+
+// safePrefix is a path a gateway may serve the page under: slash-separated
+// letters, digits and -._~ only, so it cannot break out of the page's
+// links.
+var safePrefix = regexp.MustCompile(`^(/[A-Za-z0-9._~-]+)+$`)
+
+// base is what the page's links start with: empty, so they are relative,
+// or the path a trusted gateway names in X-Forwarded-Prefix and a slash,
+// so the page also works when the gateway is asked for that path without
+// its trailing slash.
+func (p *Page) base(r *http.Request) string {
+	if !p.fromProxy(r) {
+		return ""
+	}
+	prefix := strings.TrimSuffix(lastValue(r.Header.Values("X-Forwarded-Prefix")), "/")
+	if !safePrefix.MatchString(prefix) {
+		return ""
+	}
+	return prefix + "/"
 }
 
 // clientOf returns the address of the TCP connection the request came on,
@@ -405,27 +455,22 @@ func (p *Page) clientOf(r *http.Request) netip.Addr {
 		return netip.Addr{}
 	}
 	addr := addrPort.Addr().Unmap()
-	for _, proxy := range p.proxies {
-		if !proxy.Contains(addr) {
-			continue
-		}
-		forwarded := r.Header.Values("X-Forwarded-For")
-		if len(forwarded) == 0 {
-			break
-		}
-		last := forwarded[len(forwarded)-1]
-		if client, err := netip.ParseAddr(strings.TrimSpace(last[strings.LastIndex(last, ",")+1:])); err == nil {
+	if p.fromProxy(r) {
+		if client, err := netip.ParseAddr(lastValue(r.Header.Values("X-Forwarded-For"))); err == nil {
 			return client.Unmap()
 		}
-		break
 	}
 	return addr
 }
 
-// seeOther sends the browser back to the page with a relative address, so it
-// stays under the path a gateway serves the page at.
-func seeOther(w http.ResponseWriter) {
-	w.Header().Set("Location", "./")
+// seeOther sends the browser back to the page with a relative address, or
+// the gateway's path, so it stays under the path a gateway serves it at.
+func (p *Page) seeOther(w http.ResponseWriter, r *http.Request) {
+	location := p.base(r)
+	if location == "" {
+		location = "./"
+	}
+	w.Header().Set("Location", location)
 	w.WriteHeader(http.StatusSeeOther)
 }
 

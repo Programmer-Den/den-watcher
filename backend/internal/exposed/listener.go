@@ -20,13 +20,17 @@ const (
 )
 
 // Listen listens on addr over TLS with config, with at most maxConnections
-// connections open at once, and maxClientConnections of one client.
-func Listen(addr string, config *tls.Config) (net.Listener, error) {
+// connections open at once, and maxClientConnections of one client. A
+// client in one of proxies, such as an HTTPS gateway that carries every
+// visitor's connections, is held only to maxConnections.
+func Listen(addr string, config *tls.Config, proxies ...netip.Prefix) (net.Listener, error) {
 	listener, err := net.Listen("tcp", addr)
 	if err != nil {
 		return nil, err
 	}
-	return tls.NewListener(newLimitListener(listener), config), nil
+	limited := newLimitListener(listener)
+	limited.proxies = proxies
+	return tls.NewListener(limited, config), nil
 }
 
 // limitListener closes a new connection right away while maxConnections
@@ -40,6 +44,8 @@ type limitListener struct {
 	// open counts the open connections, and clients those of each client.
 	open    int
 	clients map[netip.Addr]int
+	// proxies are the clients not held to maxClientConnections.
+	proxies []netip.Prefix
 }
 
 func newLimitListener(listener net.Listener) *limitListener {
@@ -52,8 +58,9 @@ func (l *limitListener) Accept() (net.Conn, error) {
 		if err != nil {
 			return nil, err
 		}
-		client := connClient(conn)
-		if !l.take(client) {
+		addr := connAddr(conn)
+		client := client(addr)
+		if !l.take(client, l.isProxy(addr)) {
 			_ = conn.Close()
 			continue
 		}
@@ -61,12 +68,22 @@ func (l *limitListener) Accept() (net.Conn, error) {
 	}
 }
 
+// isProxy reports whether addr is in one of l.proxies.
+func (l *limitListener) isProxy(addr netip.Addr) bool {
+	for _, proxy := range l.proxies {
+		if proxy.Contains(addr) {
+			return true
+		}
+	}
+	return false
+}
+
 // take counts a new connection of client, and reports false, counting
-// nothing, when it may not be open.
-func (l *limitListener) take(client netip.Addr) bool {
+// nothing, when it may not be open; a proxy is held only to maxConnections.
+func (l *limitListener) take(client netip.Addr, proxy bool) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if l.open >= maxConnections || l.clients[client] >= maxClientConnections {
+	if l.open >= maxConnections || !proxy && l.clients[client] >= maxClientConnections {
 		return false
 	}
 	l.open++
@@ -89,14 +106,14 @@ func (l *limitListener) release(client netip.Addr) {
 // connection with a few clients.
 const clientPrefix = 56
 
-// connClient is the client a connection comes from; the zero address when it
+// connAddr is the address a connection comes from; the zero address when it
 // cannot be told.
-func connClient(conn net.Conn) netip.Addr {
+func connAddr(conn net.Conn) netip.Addr {
 	addrPort, err := netip.ParseAddrPort(conn.RemoteAddr().String())
 	if err != nil {
 		return netip.Addr{}
 	}
-	return client(addrPort.Addr())
+	return addrPort.Addr().Unmap().WithZone("")
 }
 
 // client is who opens connections from addr: the address itself, or for

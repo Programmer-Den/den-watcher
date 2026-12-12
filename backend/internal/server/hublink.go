@@ -162,8 +162,9 @@ type hubLinkResponse struct {
 	// URL is the hub's page, or empty when no hub has asked yet.
 	URL string `json:"url"`
 	// Away is how the hub's devices are, as its away port told while this
-	// machine is away from home; left out at home.
-	Away []hub.AwayDevice `json:"away,omitempty"`
+	// machine is away from home; null at home, and empty, not null, away
+	// while the hub shows no devices.
+	Away []hub.AwayDevice `json:"away"`
 	// AwayAddress is the host:port of the hub's away port this machine sends
 	// to from away; left out while it knows none.
 	AwayAddress string `json:"awayAddress,omitempty"`

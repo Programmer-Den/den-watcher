@@ -196,7 +196,7 @@
     <string name="devices_no_hub">Primero escanea el código del hub en Ajustes.</string>
     <string name="devices_away">Los dispositivos solo se muestran en tu red de casa, donde responde el hub, o fuera de casa cuando el hub tiene un puerto remoto.</string>
     <string name="devices_away_status">Fuera de casa: si cada dispositivo responde y sus alertas, desde el puerto remoto del hub. El uso se muestra en casa.</string>
-    <string name="devices_failed">El hub no responde. Lo intenta de nuevo en unos segundos.</string>
+    <string name="devices_failed">El hub no responde. Lo intenta de nuevo en breve.</string>
     <string name="devices_asking">Preguntando al hub…</string>
     <string name="devices_none">El hub aún no tiene dispositivos.</string>
     <string name="devices_no_answer">Sin respuesta</string>

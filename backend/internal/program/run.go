@@ -250,7 +250,7 @@ func Run(ctx context.Context) error {
 		if statusAddr != "" {
 			page, certs, err := openStatusPage(ctx, store, site.Devices, statusTrusted)
 			if err == nil {
-				statusListener, err = statuspage.Listen(statusAddr, certs)
+				statusListener, err = statuspage.Listen(statusAddr, certs, statusTrusted...)
 			}
 			if err != nil {
 				// The recorders stop before the database is closed.

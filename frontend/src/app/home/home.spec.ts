@@ -104,6 +104,7 @@ describe('Home', () => {
     // Only the device, not the check, is read: 2.4 kWh a day at 0.50 is 1.20 a day.
     const read = http.expectOne((r) => r.url === '/api/history');
     expect(read.request.params.get('device')).toBe('nas');
+    expect(read.request.params.get('prefix')).toBe('extra:power/');
     const to = Number(read.request.params.get('to'));
     read.flush({
       from: to - ENERGY_SECONDS,
@@ -133,6 +134,30 @@ describe('Home', () => {
     // 1.20 a day for an average month of 730.5 hours.
     expect(cost.textContent!.trim()).toBe('≈ €36.53 a month in energy');
     expect(cost.getAttribute('title')).toContain('Raspberry Pi (total) used 2.4 kWh');
+    http.match(() => true);
+    vi.useRealTimers();
+  });
+
+  it('does not ask a device without power values again for an hour', () => {
+    vi.useFakeTimers();
+    TestBed.configureTestingModule({
+      imports: [Home],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    const http = TestBed.inject(HttpTestingController);
+    TestBed.inject(DeviceService).devices.set([DEVICES[1]]);
+    const fixture = TestBed.createComponent(Home);
+    fixture.detectChanges();
+    http.expectOne('/api/energy-price').flush({ perKwh: 0.5, currency: 'EUR' });
+    TestBed.tick();
+    vi.advanceTimersByTime(0);
+    const read = http.expectOne((r) => r.url === '/api/history');
+    read.flush({ from: 0, to: 1, stepSeconds: 60, retentionDays: 30, series: [] });
+
+    vi.advanceTimersByTime(5 * 60 * 1000);
+    expect(http.match((r) => r.url === '/api/history')).toHaveLength(0);
+    vi.advanceTimersByTime(60 * 60 * 1000);
+    expect(http.match((r) => r.url === '/api/history')).toHaveLength(1);
     http.match(() => true);
     vi.useRealTimers();
   });

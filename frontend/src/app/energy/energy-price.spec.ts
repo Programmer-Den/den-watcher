@@ -84,6 +84,11 @@ describe('formatMoney', () => {
     expect(formatMoney(2.7, 'EUR', 'de')).toBe('2,70 €');
     expect(formatMoney(1234.5, 'USD', 'en-US')).toBe('$1,234.50');
   });
+
+  it('keeps up to four decimals of a price per kWh', () => {
+    expect(formatMoney(0.2899, 'EUR', 'en-GB', 4)).toBe('€0.2899');
+    expect(formatMoney(0.3, 'EUR', 'en-GB', 4)).toBe('€0.30');
+  });
 });
 
 describe('currencyName', () => {
