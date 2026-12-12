@@ -797,7 +797,7 @@ export class Dashboard {
       }),
       hint: this.i18n.t(zoom ? 'energy.inZoomHint' : 'energy.inRangeHint', {
         energy,
-        price: formatMoney(price.perKwh ?? 0, price.currency, language),
+        price: formatMoney(price.perKwh ?? 0, price.currency, language, 4),
       }),
     };
   }

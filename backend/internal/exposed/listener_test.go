@@ -80,3 +80,20 @@ func TestAnIPv6ClientIsItsSlash56(t *testing.T) {
 		t.Errorf("client(::ffff:192.0.2.7) = %s, want 192.0.2.7", got)
 	}
 }
+
+func TestAProxyIsHeldOnlyToEveryConnection(t *testing.T) {
+	listener := newLimitListener(nil)
+	listener.proxies = []netip.Prefix{netip.MustParsePrefix("172.16.0.0/12")}
+	proxy := netip.MustParseAddr("172.18.0.2")
+	for i := range maxConnections {
+		if !listener.take(client(proxy), listener.isProxy(proxy)) {
+			t.Fatalf("connection %d of the proxy refused, want up to %d", i+1, maxConnections)
+		}
+	}
+	if listener.take(client(proxy), listener.isProxy(proxy)) {
+		t.Errorf("connection %d of the proxy taken, want refused past maxConnections", maxConnections+1)
+	}
+	if other := netip.MustParseAddr("192.0.2.7"); listener.isProxy(other) {
+		t.Errorf("isProxy(%s) = true, want false", other)
+	}
+}

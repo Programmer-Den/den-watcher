@@ -275,7 +275,8 @@ const maxAwayLines = 12
 // that do not answer or have alerts first, at most maxAwayLines and a line
 // with how many more. None without devices.
 func (t texts) awayLines(devices []awayDevice) []string {
-	if len(devices) == 0 {
+	// At home; away with a hub that shows no devices, only the heading.
+	if devices == nil {
 		return nil
 	}
 	sorted := slices.Clone(devices)
@@ -335,9 +336,10 @@ func menuName(name string) string {
 		return r
 	}, name)
 	if runes := []rune(name); len(runes) > 40 {
-		return string(runes[:39]) + "…"
+		name = string(runes[:39]) + "…"
 	}
-	return name
+	// A single & underlines the next letter in a Windows menu.
+	return strings.ReplaceAll(name, "&", "&&")
 }
 
 // askPairing asks the service on this PC for its pairing code. An empty code

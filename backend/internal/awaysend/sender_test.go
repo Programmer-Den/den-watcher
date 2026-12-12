@@ -425,6 +425,12 @@ func TestARefusedKeyStopsSendingUntilTheHubAsks(t *testing.T) {
 	if !s.refused {
 		t.Fatal("not refused after a refused key")
 	}
+	s.mu.Lock()
+	s.status = []hub.AwayDevice{{Name: "NAS", State: "online"}}
+	s.mu.Unlock()
+	if got := s.Status(); got != nil {
+		t.Errorf("Status() after a refused key = %v, want none", got)
+	}
 	f.mu.Lock()
 	f.status = 0
 	f.mu.Unlock()

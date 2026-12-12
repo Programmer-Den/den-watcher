@@ -221,8 +221,12 @@ func TestNoAwayPortIsFollowedWithoutPairing(t *testing.T) {
 func TestTheTrayIsToldHowTheHubsDevicesAreWhileAway(t *testing.T) {
 	away := &fakeAwayFollower{}
 	handler := NewDataOnly(fakeCollector{}, nil, nil, nil, nil, away)
-	if rec := get(handler, "/api/hub", "127.0.0.1:5000"); strings.Contains(rec.Body.String(), "away") {
-		t.Errorf("GET /api/hub at home = %s, want no away", rec.Body)
+	if rec := get(handler, "/api/hub", "127.0.0.1:5000"); strings.TrimSpace(rec.Body.String()) != `{"url":"","away":null}` {
+		t.Errorf("GET /api/hub at home = %s, want away null", rec.Body)
+	}
+	away.status = []hub.AwayDevice{}
+	if rec := get(handler, "/api/hub", "127.0.0.1:5000"); strings.TrimSpace(rec.Body.String()) != `{"url":"","away":[]}` {
+		t.Errorf("GET /api/hub away with no devices = %s, want away []", rec.Body)
 	}
 	away.status = []hub.AwayDevice{{Name: "NAS", State: "offline", Alerts: 2}}
 	rec := get(handler, "/api/hub", "127.0.0.1:5000")
@@ -231,7 +235,7 @@ func TestTheTrayIsToldHowTheHubsDevicesAreWhileAway(t *testing.T) {
 	}
 	away.status, away.address = nil, "home.example.org:9444"
 	rec = get(handler, "/api/hub", "127.0.0.1:5000")
-	if want := `{"url":"","awayAddress":"home.example.org:9444"}`; strings.TrimSpace(rec.Body.String()) != want {
+	if want := `{"url":"","away":null,"awayAddress":"home.example.org:9444"}`; strings.TrimSpace(rec.Body.String()) != want {
 		t.Errorf("GET /api/hub with an away port = %s, want %s", rec.Body, want)
 	}
 	if rec := get(handler, "/api/hub", "192.168.1.20:5000"); rec.Code != http.StatusForbidden {

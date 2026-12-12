@@ -82,8 +82,8 @@ class DevicesActivity : Activity() {
 
     /**
      * Asks the hub for its devices, at its address on the home network and
-     * at its away port elsewhere, and shows the answer; returns whether the
-     * phone is at home.
+     * at its away port elsewhere, and shows the answer; returns false when
+     * it asked the away port, which is asked less often.
      */
     private fun read(): Boolean {
         Tabs.show(this)
@@ -95,7 +95,8 @@ class DevicesActivity : Activity() {
         }
         if (!home && !settings.sendsFromAway) {
             show()
-            return false
+            // Nothing to read away, so back home it shows soon.
+            return true
         }
         val address = settings.hubAddress
         background.execute {

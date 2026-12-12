@@ -289,6 +289,12 @@ func TestAwayLinesListWhatNeedsALookFirst(t *testing.T) {
 	if lines := text.awayLines(nil); lines != nil {
 		t.Errorf("awayLines() at home = %q, want none", lines)
 	}
+	if lines := text.awayLines([]awayDevice{}); len(lines) != 1 || lines[0] != "Hub, from away: 0 of 0 answer" {
+		t.Errorf("awayLines() away with no devices = %q, want only the heading", lines)
+	}
+	if got := menuName("R&D NAS"); got != "R&&D NAS" {
+		t.Errorf("menuName(R&D NAS) = %q, want R&&D NAS", got)
+	}
 	got := text.awayLines([]awayDevice{
 		{Name: "Pi", State: "online"},
 		{Name: "Laptop", State: "off"},

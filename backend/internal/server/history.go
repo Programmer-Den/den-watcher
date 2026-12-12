@@ -35,7 +35,7 @@ type historyResponse struct {
 	Extras map[string]history.ExtraInfo `json:"extras,omitempty"`
 }
 
-// historyHandler serves GET /api/history?from=<unix seconds>&to=<unix seconds>:
+// historyHandler serves GET /api/history?from=<unix seconds>&to=<unix seconds>[&prefix=<metric prefix>]:
 // the machine's usage in that range, averaged over steps. The range ends now
 // at the latest; a range that reaches back past the retention period is read
 // in whole days, from the daily averages kept for good. For a device that is not answering, a range
@@ -90,6 +90,16 @@ func readHistory(w http.ResponseWriter, r *http.Request, d Device, retention tim
 		slog.Error("read history", "error", err)
 		http.Error(w, "could not read the history", http.StatusInternalServerError)
 		return historyResponse{}, false
+	}
+
+	// ?prefix= keeps only the metrics that start with it, such as
+	// extra:power/ for the energy a device used, so a page that needs a few
+	// series does not download every one. A new slice, as series may be
+	// shared with a cache.
+	if prefix := r.URL.Query().Get("prefix"); prefix != "" {
+		series = slices.DeleteFunc(slices.Clone(series), func(s history.Series) bool {
+			return !strings.HasPrefix(s.Metric, prefix)
+		})
 	}
 
 	series, extras, err := extrasOf(r.Context(), reader, series)

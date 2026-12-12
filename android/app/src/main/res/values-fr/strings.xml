@@ -196,7 +196,7 @@
     <string name="devices_no_hub">Scannez d\'abord le code du hub dans Réglages.</string>
     <string name="devices_away">Les appareils ne s\'affichent que sur votre réseau domestique, où le hub répond, ou hors de chez vous dès que le hub a un port pour l\'extérieur.</string>
     <string name="devices_away_status">Hors de chez vous : si chaque appareil répond et ses alertes, via le port pour l\'extérieur du hub. L\'utilisation s\'affiche à la maison.</string>
-    <string name="devices_failed">Le hub ne répond pas. Nouvel essai dans quelques secondes.</string>
+    <string name="devices_failed">Le hub ne répond pas. Nouvel essai sous peu.</string>
     <string name="devices_asking">Interrogation du hub…</string>
     <string name="devices_none">Le hub n\'a encore aucun appareil.</string>
     <string name="devices_no_answer">Pas de réponse</string>

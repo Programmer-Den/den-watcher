@@ -482,3 +482,66 @@ func TestOnlyATrustedProxyNamesTheClient(t *testing.T) {
 		}
 	}
 }
+
+func TestATrustedGatewayNamesThePathAndHost(t *testing.T) {
+	page := New(func() []Device { return testDevices }, &fakePassword{word: "pw"}, netip.MustParsePrefix("172.16.0.0/12"))
+	h := page.Handler()
+	tests := []struct {
+		remote, prefix, want string
+	}{
+		{"172.18.0.1", "/status", "/status/"},
+		{"172.18.0.1", "/status/", "/status/"},
+		{"172.18.0.1", "/a/b", "/a/b/"},
+		{"172.18.0.1", `/x"><script>`, ""},
+		{"172.18.0.1", "//evil.example", ""},
+		{"172.18.0.1", "", ""},
+		{"203.0.113.5", "/status", ""},
+	}
+	for _, tt := range tests {
+		r := httptest.NewRequest(http.MethodGet, "https://status.example/", nil)
+		r.RemoteAddr = tt.remote + ":40000"
+		r.Header.Set("X-Forwarded-Prefix", tt.prefix)
+		if got := page.base(r); got != tt.want {
+			t.Errorf("from %s with X-Forwarded-Prefix %q: base %q, want %q", tt.remote, tt.prefix, got, tt.want)
+		}
+	}
+
+	// Signing in through the gateway goes back to its path, and the form
+	// posts there, so /status without the slash works too.
+	r := httptest.NewRequest(http.MethodPost, "https://den-watcher:9443/login", strings.NewReader("password=pw"))
+	r.RemoteAddr = "172.18.0.1:40000"
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	r.Header.Set("Origin", "https://home.example.org")
+	r.Header.Set("X-Forwarded-Host", "home.example.org")
+	r.Header.Set("X-Forwarded-Prefix", "/status")
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	if w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/status/" {
+		t.Fatalf("POST /login through the gateway = %d to %q, want 303 to /status/; body %s", w.Code, w.Header().Get("Location"), w.Body)
+	}
+	for _, cookie := range w.Result().Cookies() {
+		if cookie.Path != "" {
+			t.Errorf("cookie %s has Path %q, want none, so it stays under the gateway's path", cookie.Name, cookie.Path)
+		}
+	}
+	r = httptest.NewRequest(http.MethodGet, "https://den-watcher:9443/", nil)
+	r.RemoteAddr = "172.18.0.1:40000"
+	r.Header.Set("X-Forwarded-Prefix", "/status")
+	w = httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	if !strings.Contains(w.Body.String(), `action="/status/login"`) {
+		t.Errorf("the sign-in form does not post to /status/login: %s", w.Body)
+	}
+
+	// The forwarded host counts only from the gateway.
+	r = httptest.NewRequest(http.MethodPost, "https://den-watcher:9443/login", strings.NewReader("password=pw"))
+	r.RemoteAddr = "203.0.113.5:40000"
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	r.Header.Set("Origin", "https://home.example.org")
+	r.Header.Set("X-Forwarded-Host", "home.example.org")
+	w = httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	if w.Code != http.StatusForbidden {
+		t.Errorf("POST /login from another site naming its host in X-Forwarded-Host = %d, want 403", w.Code)
+	}
+}

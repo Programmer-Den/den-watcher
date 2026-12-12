@@ -596,8 +596,8 @@ func (s *Sender) send(ctx context.Context, t target) error {
 func (s *Sender) Status() []hub.AwayDevice {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	// Back home, before the next tick.
-	if s.clock().Sub(s.asked) < quietFor {
+	// Back home, before the next tick, or refused by the away port.
+	if s.clock().Sub(s.asked) < quietFor || s.refused {
 		return nil
 	}
 	return s.status
