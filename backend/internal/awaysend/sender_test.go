@@ -357,6 +357,9 @@ func TestSendingTriesAgainSoonerAfterAFailure(t *testing.T) {
 	if s.failures != 1 || !s.next.Equal(now.Add(retry)) {
 		t.Fatalf("after a failure: %d failures, next at %v; want 1, in %v", s.failures, s.next, retry)
 	}
+	if !s.SentAt().IsZero() {
+		t.Errorf("SentAt() after a failed push = %v, want none", s.SentAt())
+	}
 	now = s.next
 	s.tick(ctx)
 	if s.failures != 2 || !s.next.Equal(now.Add(2*retry)) {
@@ -377,6 +380,9 @@ func TestSendingTriesAgainSoonerAfterAFailure(t *testing.T) {
 	s.tick(ctx)
 	if s.failures != 0 || len(f.taken()) != 1 || !s.next.Equal(now.Add(every)) {
 		t.Errorf("once it works: %d failures, %d pushes, next in %v; want 0, 1, %v", s.failures, len(f.taken()), s.next.Sub(now), every)
+	}
+	if !s.SentAt().Equal(now) {
+		t.Errorf("SentAt() = %v, want the push at %v", s.SentAt(), now)
 	}
 }
 

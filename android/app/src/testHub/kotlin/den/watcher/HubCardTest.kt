@@ -29,7 +29,7 @@ class HubCardTest {
     fun theHubTabComesFirstInTheBar() {
         val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
         try {
-            val bar = controller.get().findViewById<LinearLayout>(R.id.tab_bar)
+            val bar = controller.get().findViewById<LinearLayout>(R.id.tabs)
             assertEquals(R.id.tab_hub, bar.getChildAt(0).id)
             assertEquals(View.VISIBLE, bar.getChildAt(0).visibility)
         } finally {

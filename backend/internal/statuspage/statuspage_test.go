@@ -1,6 +1,7 @@
 package statuspage
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
@@ -66,7 +67,7 @@ var testDevices = []Device{
 
 func newTestPage(t *testing.T, word string) (*Page, http.Handler) {
 	t.Helper()
-	page := New(func() []Device { return testDevices }, &fakePassword{word: word})
+	page := New(func(context.Context) []Device { return testDevices }, &fakePassword{word: word})
 	return page, page.Handler()
 }
 
@@ -199,7 +200,7 @@ func TestWrongPasswordsLockAClientOut(t *testing.T) {
 }
 
 func TestGuessesSentAtOnceCountBeforeTheyAreAnswered(t *testing.T) {
-	page := New(func() []Device { return testDevices }, &fakePassword{word: "correct horse", wrongDelay: 50 * time.Millisecond})
+	page := New(func(context.Context) []Device { return testDevices }, &fakePassword{word: "correct horse", wrongDelay: 50 * time.Millisecond})
 	h := page.Handler()
 
 	const sent = 20
@@ -461,7 +462,7 @@ func TestAFullTableOfClientsIsSweptNowAndThen(t *testing.T) {
 }
 
 func TestOnlyATrustedProxyNamesTheClient(t *testing.T) {
-	page := New(func() []Device { return testDevices }, &fakePassword{}, netip.MustParsePrefix("172.16.0.0/12"))
+	page := New(func(context.Context) []Device { return testDevices }, &fakePassword{}, netip.MustParsePrefix("172.16.0.0/12"))
 	tests := []struct {
 		remote, forwarded, want string
 	}{
@@ -484,7 +485,7 @@ func TestOnlyATrustedProxyNamesTheClient(t *testing.T) {
 }
 
 func TestATrustedGatewayNamesThePathAndHost(t *testing.T) {
-	page := New(func() []Device { return testDevices }, &fakePassword{word: "pw"}, netip.MustParsePrefix("172.16.0.0/12"))
+	page := New(func(context.Context) []Device { return testDevices }, &fakePassword{word: "pw"}, netip.MustParsePrefix("172.16.0.0/12"))
 	h := page.Handler()
 	tests := []struct {
 		remote, prefix, want string
@@ -543,5 +544,26 @@ func TestATrustedGatewayNamesThePathAndHost(t *testing.T) {
 	h.ServeHTTP(w, r)
 	if w.Code != http.StatusForbidden {
 		t.Errorf("POST /login from another site naming its host in X-Forwarded-Host = %d, want 403", w.Code)
+	}
+}
+
+func TestEachDeviceTellsWhenItLastSent(t *testing.T) {
+	now := time.Date(2026, 12, 13, 19, 30, 0, 0, time.UTC)
+	view := statusView(languages[1], []Device{
+		{Name: "Hub", State: Online},
+		{Name: "Phone", State: Off, LastSent: now.Add(-time.Hour)},
+		{Name: "NAS", State: Offline, LastSent: time.Date(2026, 12, 11, 7, 5, 0, 0, time.UTC)},
+	}, now)
+	got := []string{view.Devices[0].LastSent, view.Devices[1].LastSent, view.Devices[2].LastSent}
+	want := []string{"", "Zuletzt gesendet: 18:30", "Zuletzt gesendet: 11.12.2026 07:05"}
+	if !slices.Equal(got, want) {
+		t.Errorf("last sent = %q, want %q", got, want)
+	}
+	var body bytes.Buffer
+	if err := pageTemplate.Execute(&body, view); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(body.String(), `<span class="last">Zuletzt gesendet: 18:30</span>`) || strings.Count(body.String(), `class="last"`) != 2 {
+		t.Errorf("the page shows the times as %s", body.String())
 	}
 }

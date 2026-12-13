@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // view is what the page template shows: the devices to a signed-in visitor,
@@ -35,13 +36,30 @@ type deviceView struct {
 	// Alerts is how many alerts the device has, AlertsText that in words.
 	Alerts     int
 	AlertsText string
+	// LastSent is when the hub last had the device's usage, in words; empty
+	// when that is not known.
+	LastSent string
 }
 
 // hostHub is how the page names the hub when DEVICE_NAME is not set, as the
 // website does.
 const hostHub = "Host Hub"
 
-func statusView(text messages, devices []Device) view {
+// lastSentText is when the hub last had a device's usage, at now: only the
+// time today, else the day too; empty when that is not known.
+func lastSentText(text messages, at, now time.Time) string {
+	if at.IsZero() {
+		return ""
+	}
+	at = at.In(now.Location())
+	layout := "15:04"
+	if y, m, d := at.Date(); y != now.Year() || m != now.Month() || d != now.Day() {
+		layout = text.DateLayout + " 15:04"
+	}
+	return fmt.Sprintf(text.LastSent, at.Format(layout))
+}
+
+func statusView(text messages, devices []Device, now time.Time) view {
 	v := view{Lang: text.Lang, Text: text, Style: pageStyle, SignedIn: true}
 	online := 0
 	for _, d := range devices {
@@ -64,7 +82,7 @@ func statusView(text messages, devices []Device) view {
 		} else if d.Alerts > 1 {
 			alerts = fmt.Sprintf(text.Alerts, d.Alerts)
 		}
-		v.Devices = append(v.Devices, deviceView{Name: name, State: d.State, StateText: state, Alerts: d.Alerts, AlertsText: alerts})
+		v.Devices = append(v.Devices, deviceView{Name: name, State: d.State, StateText: state, Alerts: d.Alerts, AlertsText: alerts, LastSent: lastSentText(text, d.LastSent, now)})
 	}
 	v.Summary = fmt.Sprintf(text.Summary, online, len(devices))
 	return v
@@ -95,86 +113,98 @@ type messages struct {
 	Alerts  string
 	Summary string
 	Refresh string
+	// LastSent is a format: when the hub last had a device's usage, as a
+	// time, after DateLayout's day when not today.
+	LastSent   string
+	DateLayout string
 }
 
 // languages are the page's languages; the first is used when the browser
 // asks for none of them.
 var languages = []messages{
 	{
-		Lang:     "en",
-		Title:    "Device status",
-		Password: "Password",
-		SignIn:   "Sign in",
-		SignOut:  "Sign out",
-		Wrong:    "The password is wrong.",
-		TooMany:  "Too many wrong passwords. Try again in 15 minutes.",
-		NotSet:   "No password is set yet. Set one on the hub's page, under Devices.",
-		Failed:   "Something went wrong. Try again.",
-		Online:   "Online",
-		Offline:  "Offline",
-		Off:      "Switched off",
-		NoAlerts: "No alerts",
-		OneAlert: "1 alert",
-		Alerts:   "%d alerts",
-		Summary:  "%d of %d online",
-		Refresh:  "Refreshes every minute.",
+		Lang:       "en",
+		Title:      "Device status",
+		Password:   "Password",
+		SignIn:     "Sign in",
+		SignOut:    "Sign out",
+		Wrong:      "The password is wrong.",
+		TooMany:    "Too many wrong passwords. Try again in 15 minutes.",
+		NotSet:     "No password is set yet. Set one on the hub's page, under Devices.",
+		Failed:     "Something went wrong. Try again.",
+		Online:     "Online",
+		Offline:    "Offline",
+		Off:        "Switched off",
+		NoAlerts:   "No alerts",
+		OneAlert:   "1 alert",
+		Alerts:     "%d alerts",
+		Summary:    "%d of %d online",
+		Refresh:    "Refreshes every minute.",
+		LastSent:   "Last sent: %s",
+		DateLayout: "2006-01-02",
 	},
 	{
-		Lang:     "de",
-		Title:    "Gerätestatus",
-		Password: "Passwort",
-		SignIn:   "Anmelden",
-		SignOut:  "Abmelden",
-		Wrong:    "Das Passwort ist falsch.",
-		TooMany:  "Zu viele falsche Passwörter. Versuche es in 15 Minuten wieder.",
-		NotSet:   "Noch ist kein Passwort gesetzt. Lege eines auf der Seite des Hubs unter Geräte fest.",
-		Failed:   "Etwas ist schiefgegangen. Versuche es noch einmal.",
-		Online:   "Online",
-		Offline:  "Offline",
-		Off:      "Ausgeschaltet",
-		NoAlerts: "Keine Alarme",
-		OneAlert: "1 Alarm",
-		Alerts:   "%d Alarme",
-		Summary:  "%d von %d online",
-		Refresh:  "Aktualisiert sich jede Minute.",
+		Lang:       "de",
+		Title:      "Gerätestatus",
+		Password:   "Passwort",
+		SignIn:     "Anmelden",
+		SignOut:    "Abmelden",
+		Wrong:      "Das Passwort ist falsch.",
+		TooMany:    "Zu viele falsche Passwörter. Versuche es in 15 Minuten wieder.",
+		NotSet:     "Noch ist kein Passwort gesetzt. Lege eines auf der Seite des Hubs unter Geräte fest.",
+		Failed:     "Etwas ist schiefgegangen. Versuche es noch einmal.",
+		Online:     "Online",
+		Offline:    "Offline",
+		Off:        "Ausgeschaltet",
+		NoAlerts:   "Keine Alarme",
+		OneAlert:   "1 Alarm",
+		Alerts:     "%d Alarme",
+		Summary:    "%d von %d online",
+		Refresh:    "Aktualisiert sich jede Minute.",
+		LastSent:   "Zuletzt gesendet: %s",
+		DateLayout: "02.01.2006",
 	},
 	{ //nolint:gosec // the word "password", not one
-		Lang:     "fr",
-		Title:    "État des appareils",
-		Password: "Mot de passe",
-		SignIn:   "Se connecter",
-		SignOut:  "Se déconnecter",
-		Wrong:    "Le mot de passe est incorrect.",
-		TooMany:  "Trop de mots de passe incorrects. Réessayez dans 15 minutes.",
-		NotSet:   "Aucun mot de passe n’est encore défini. Définissez-en un sur la page du hub, sous Appareils.",
-		Failed:   "Une erreur s’est produite. Réessayez.",
-		Online:   "En ligne",
-		Offline:  "Hors ligne",
-		Off:      "Éteint",
-		NoAlerts: "Aucune alerte",
-		OneAlert: "1 alerte",
-		Alerts:   "%d alertes",
-		Summary:  "%d sur %d en ligne",
-		Refresh:  "Actualisé chaque minute.",
+		Lang:       "fr",
+		Title:      "État des appareils",
+		Password:   "Mot de passe",
+		SignIn:     "Se connecter",
+		SignOut:    "Se déconnecter",
+		Wrong:      "Le mot de passe est incorrect.",
+		TooMany:    "Trop de mots de passe incorrects. Réessayez dans 15 minutes.",
+		NotSet:     "Aucun mot de passe n’est encore défini. Définissez-en un sur la page du hub, sous Appareils.",
+		Failed:     "Une erreur s’est produite. Réessayez.",
+		Online:     "En ligne",
+		Offline:    "Hors ligne",
+		Off:        "Éteint",
+		NoAlerts:   "Aucune alerte",
+		OneAlert:   "1 alerte",
+		Alerts:     "%d alertes",
+		Summary:    "%d sur %d en ligne",
+		Refresh:    "Actualisé chaque minute.",
+		LastSent:   "Dernier envoi : %s",
+		DateLayout: "02/01/2006",
 	},
 	{ //nolint:gosec // the word "password", not one
-		Lang:     "es",
-		Title:    "Estado de los dispositivos",
-		Password: "Contraseña",
-		SignIn:   "Iniciar sesión",
-		SignOut:  "Cerrar sesión",
-		Wrong:    "La contraseña no es correcta.",
-		TooMany:  "Demasiadas contraseñas incorrectas. Inténtalo de nuevo en 15 minutos.",
-		NotSet:   "Aún no hay contraseña. Elige una en la página del hub, en Dispositivos.",
-		Failed:   "Algo salió mal. Inténtalo de nuevo.",
-		Online:   "En línea",
-		Offline:  "Sin conexión",
-		Off:      "Apagado",
-		NoAlerts: "Sin alertas",
-		OneAlert: "1 alerta",
-		Alerts:   "%d alertas",
-		Summary:  "%d de %d en línea",
-		Refresh:  "Se actualiza cada minuto.",
+		Lang:       "es",
+		Title:      "Estado de los dispositivos",
+		Password:   "Contraseña",
+		SignIn:     "Iniciar sesión",
+		SignOut:    "Cerrar sesión",
+		Wrong:      "La contraseña no es correcta.",
+		TooMany:    "Demasiadas contraseñas incorrectas. Inténtalo de nuevo en 15 minutos.",
+		NotSet:     "Aún no hay contraseña. Elige una en la página del hub, en Dispositivos.",
+		Failed:     "Algo salió mal. Inténtalo de nuevo.",
+		Online:     "En línea",
+		Offline:    "Sin conexión",
+		Off:        "Apagado",
+		NoAlerts:   "Sin alertas",
+		OneAlert:   "1 alerta",
+		Alerts:     "%d alertas",
+		Summary:    "%d de %d en línea",
+		Refresh:    "Se actualiza cada minuto.",
+		LastSent:   "Último envío: %s",
+		DateLayout: "02/01/2006",
 	},
 }
 
@@ -244,6 +274,7 @@ li + li { border-top: 1px solid var(--line); }
 .who { flex: 1; min-width: 0; }
 .name { display: block; font-weight: 600; overflow-wrap: anywhere; }
 .state { color: var(--muted); font-size: .9rem; }
+.last { display: block; color: var(--muted); font-size: .8rem; }
 .offline .state { color: var(--offline); }
 .alerts { flex: none; font-size: .9rem; color: var(--muted); }
 .alerts.some { color: var(--alert); font-weight: 600; }
@@ -287,7 +318,7 @@ var pageTemplate = template.Must(template.New("page").Parse(`<!doctype html>
 <p class="summary">{{.Summary}}</p>
 <ul>
 {{- range .Devices}}
-<li class="{{.State}}"><span class="dot" aria-hidden="true"></span><span class="who"><span class="name">{{.Name}}</span><span class="state">{{.StateText}}</span></span><span class="alerts{{if .Alerts}} some{{end}}">{{.AlertsText}}</span></li>
+<li class="{{.State}}"><span class="dot" aria-hidden="true"></span><span class="who"><span class="name">{{.Name}}</span><span class="state">{{.StateText}}</span>{{if .LastSent}}<span class="last">{{.LastSent}}</span>{{end}}</span><span class="alerts{{if .Alerts}} some{{end}}">{{.AlertsText}}</span></li>
 {{- end}}
 </ul>
 <footer><span>{{.Text.Refresh}}</span><form method="post" action="{{.Base}}logout"><button class="quiet" type="submit">{{.Text.SignOut}}</button></form></footer>
