@@ -127,6 +127,9 @@ type AwayFollower interface {
 	// Address is the host:port of the hub's away port this machine sends to
 	// from away; empty while it knows none.
 	Address() string
+	// SentAt is when the hub's away port last took this machine's usage;
+	// zero while it has not since the service started.
+	SentAt() time.Time
 }
 
 // ownCode reports whether a request showed the pairing code code: by a proof
@@ -168,6 +171,11 @@ type hubLinkResponse struct {
 	// AwayAddress is the host:port of the hub's away port this machine sends
 	// to from away; left out while it knows none.
 	AwayAddress string `json:"awayAddress,omitempty"`
+	// LastSent is when the hub last had this machine's usage, in Unix
+	// seconds: when the linked hub last asked at home, or when its away port
+	// last took a push; left out while neither happened since the service
+	// started.
+	LastSent int64 `json:"lastSent,omitempty"`
 }
 
 // handler serves GET /api/hub, only to programs on this machine: the tray
@@ -180,10 +188,17 @@ func (l *hubLink) handler(w http.ResponseWriter, r *http.Request) {
 	}
 	l.mu.Lock()
 	response := hubLinkResponse{URL: l.url}
+	last := l.asked
 	l.mu.Unlock()
 	if l.away != nil {
 		response.Away = l.away.Status()
 		response.AwayAddress = l.away.Address()
+		if sent := l.away.SentAt(); sent.After(last) {
+			last = sent
+		}
+	}
+	if !last.IsZero() {
+		response.LastSent = last.Unix()
 	}
 	writeJSON(w, http.StatusOK, response)
 }

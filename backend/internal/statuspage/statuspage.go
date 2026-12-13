@@ -37,12 +37,16 @@ const (
 	Off State = "off"
 )
 
-// Device is what the page shows of a device: its name, whether it answers
-// and how many alerts it has, and nothing more.
+// Device is what the page shows of a device: its name, whether it answers,
+// how many alerts it has and when the hub last had its usage, and nothing
+// more.
 type Device struct {
 	Name   string
 	State  State
 	Alerts int
+	// LastSent is when the hub last had the device's usage; zero for the hub
+	// itself and a device it has none of yet.
+	LastSent time.Time
 }
 
 // Password guards the page. It is set and changed on the hub's own page.
@@ -77,7 +81,7 @@ const (
 
 // Page is the remote status page.
 type Page struct {
-	devices  func() []Device
+	devices  func(context.Context) []Device
 	password Password
 	limits   *limiter
 	// proxies are the addresses of the proxies trusted to name the client
@@ -100,7 +104,7 @@ type Page struct {
 // New returns the page, which shows devices once password is given. A
 // request from one of proxies, such as an HTTPS gateway that serves the page
 // under a path of its own, is from the client its X-Forwarded-For names.
-func New(devices func() []Device, password Password, proxies ...netip.Prefix) *Page {
+func New(devices func(context.Context) []Device, password Password, proxies ...netip.Prefix) *Page {
 	return &Page{
 		devices:  devices,
 		password: password,
@@ -157,7 +161,7 @@ func (p *Page) limited(next http.Handler) http.Handler {
 func (p *Page) show(w http.ResponseWriter, r *http.Request) {
 	text := messagesFor(r.Header.Get("Accept-Language"))
 	if p.signedIn(r) {
-		p.render(w, r, http.StatusOK, statusView(text, p.devices()))
+		p.render(w, r, http.StatusOK, statusView(text, p.devices(r.Context()), p.now()))
 		return
 	}
 	set, err := p.password.IsSet(r.Context())

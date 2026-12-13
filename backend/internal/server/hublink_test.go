@@ -141,11 +141,14 @@ type fakeAwayFollower struct {
 	linked, asked []string
 	status        []hub.AwayDevice
 	address       string
+	sentAt        time.Time
 }
 
 func (f *fakeAwayFollower) Status() []hub.AwayDevice { return f.status }
 
 func (f *fakeAwayFollower) Address() string { return f.address }
+
+func (f *fakeAwayFollower) SentAt() time.Time { return f.sentAt }
 
 func (f *fakeAwayFollower) Asked(hubID, away string) {
 	f.asked = append(f.asked, hubID+" "+away)
@@ -238,7 +241,36 @@ func TestTheTrayIsToldHowTheHubsDevicesAreWhileAway(t *testing.T) {
 	if want := `{"url":"","away":null,"awayAddress":"home.example.org:9444"}`; strings.TrimSpace(rec.Body.String()) != want {
 		t.Errorf("GET /api/hub with an away port = %s, want %s", rec.Body, want)
 	}
+	away.address, away.sentAt = "", time.Unix(1_800_000_000, 0)
+	rec = get(handler, "/api/hub", "127.0.0.1:5000")
+	if want := `{"url":"","away":null,"lastSent":1800000000}`; strings.TrimSpace(rec.Body.String()) != want {
+		t.Errorf("GET /api/hub after a push from away = %s, want %s", rec.Body, want)
+	}
 	if rec := get(handler, "/api/hub", "192.168.1.20:5000"); rec.Code != http.StatusForbidden {
 		t.Errorf("GET /api/hub from the network = %d, want 403", rec.Code)
+	}
+}
+
+func TestTheTrayIsToldWhenTheHubLastAsked(t *testing.T) {
+	now := time.Unix(1_800_000_000, 0)
+	away := &fakeAwayFollower{sentAt: now.Add(-time.Hour)}
+	link := &hubLink{now: func() time.Time { return now }, away: away}
+	lastSent := func() int64 {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, "/api/hub", nil)
+		req.RemoteAddr = "127.0.0.1:5000"
+		link.handler(rec, req)
+		var body hubLinkResponse
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+			t.Fatal(err)
+		}
+		return body.LastSent
+	}
+	if got := lastSent(); got != now.Add(-time.Hour).Unix() {
+		t.Errorf("last sent before the hub asked = %d, want the push from away", got)
+	}
+	link.note(testHubID, "http://192.168.1.20:8090/")
+	if got := lastSent(); got != now.Unix() {
+		t.Errorf("last sent once the hub asked = %d, want %d", got, now.Unix())
 	}
 }

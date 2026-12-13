@@ -2,7 +2,6 @@ package den.watcher
 
 import android.content.res.ColorStateList
 import android.os.Bundle
-import android.text.format.DateFormat
 import android.view.View
 import android.widget.Button
 import android.widget.TextView
@@ -59,12 +58,6 @@ class MainActivity : Screen() {
         val color = getColor(dotColor(recording, problem))
         dot.backgroundTintList = ColorStateList.valueOf(color)
         val lines = mutableListOf(getString(if (recording) R.string.status_recording else R.string.status_stopped))
-        val lastPush = settings.lastPush
-        if (lastPush > 0) {
-            val time = DateFormat.getTimeFormat(this).format(java.util.Date(lastPush * 1000))
-            val day = DateFormat.getMediumDateFormat(this).format(java.util.Date(lastPush * 1000))
-            lines += getString(R.string.status_last_push, "$day $time")
-        }
         if (recording && settings.sendsFromAway) {
             lines += getString(R.string.status_away)
         }

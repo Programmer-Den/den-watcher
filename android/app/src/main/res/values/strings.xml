@@ -24,7 +24,8 @@
     <string name="state_stopped">Not recording</string>
     <string name="status_recording">Records the usage and keeps it until the hub has it, for up to a week.</string>
     <string name="status_stopped">Start recording to send this phone\'s usage to the hub.</string>
-    <string name="status_last_push">The hub last took the usage on %1$s.</string>
+    <string name="last_sent">Last sent to the hub: %1$s</string>
+    <string name="last_sent_never">Not sent to the hub yet</string>
     <string name="status_away">Away from home, the usage goes to the hub over the internet once an hour.</string>
     <string name="open_hub">Open the hub\'s page</string>
     <string name="no_browser">No browser to open the page.</string>

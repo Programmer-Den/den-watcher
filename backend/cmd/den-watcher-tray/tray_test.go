@@ -332,3 +332,21 @@ func TestEveryLanguageHasTheAwayTexts(t *testing.T) {
 		}
 	}
 }
+
+func TestLastSentText(t *testing.T) {
+	now := time.Date(2026, 12, 13, 19, 30, 0, 0, time.UTC)
+	en, de := translations["en"], translations["de"]
+	for _, tt := range []struct {
+		t    texts
+		sent int64
+		want string
+	}{
+		{en, 0, "Last sent to the hub: not yet"},
+		{en, now.Add(-time.Minute).Unix(), "Last sent to the hub: 19:29"},
+		{de, time.Date(2026, 12, 12, 8, 5, 0, 0, time.UTC).Unix(), "Zuletzt an den Hub gesendet: 12.12.2026 08:05"},
+	} {
+		if got := tt.t.lastSentText(tt.sent, now); got != tt.want {
+			t.Errorf("lastSentText(%d) = %q, want %q", tt.sent, got, tt.want)
+		}
+	}
+}
