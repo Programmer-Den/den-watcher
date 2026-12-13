@@ -2,7 +2,9 @@ package den.watcher
 
 import android.content.Context
 import android.text.format.DateFormat
-import android.text.format.DateUtils
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import java.util.Date
 
 /** The line above the tabs that tells when the hub last took the usage, at home or at its away port. */
@@ -14,7 +16,7 @@ object LastSent {
         }
         val millis = lastPush * 1000
         val time = DateFormat.getTimeFormat(context).format(Date(millis))
-        val shown = if (DateUtils.isToday(millis)) {
+        val shown = if (Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate() == LocalDate.now()) {
             time
         } else {
             DateFormat.getMediumDateFormat(context).format(Date(millis)) + " " + time
