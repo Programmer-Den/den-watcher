@@ -23,7 +23,8 @@
     <string name="state_stopped">Zeichnet nicht auf</string>
     <string name="status_recording">Zeichnet die Nutzung auf und behält sie, bis der Hub sie hat, bis zu einer Woche.</string>
     <string name="status_stopped">Starte die Aufzeichnung, um die Nutzung dieses Handys an den Hub zu schicken.</string>
-    <string name="status_last_push">Der Hub hat die Nutzung zuletzt am %1$s bekommen.</string>
+    <string name="last_sent">Zuletzt an den Hub gesendet: %1$s</string>
+    <string name="last_sent_never">Noch nicht an den Hub gesendet</string>
     <string name="status_away">Unterwegs geht die Nutzung einmal pro Stunde über das Internet an den Hub.</string>
     <string name="open_hub">Seite des Hubs öffnen</string>
     <string name="no_browser">Kein Browser, um die Seite zu öffnen.</string>
@@ -196,7 +197,7 @@
     <string name="devices_no_hub">Scanne zuerst unter Einstellungen den Code des Hubs.</string>
     <string name="devices_away">Die Geräte erscheinen nur in deinem Heimnetz, wo der Hub antwortet, oder unterwegs, sobald der Hub einen Port für unterwegs hat.</string>
     <string name="devices_away_status">Unterwegs: ob jedes Gerät antwortet und seine Warnungen, über den Port des Hubs für unterwegs. Die Auslastung erscheint zu Hause.</string>
-    <string name="devices_failed">Der Hub antwortet nicht. Neuer Versuch in ein paar Sekunden.</string>
+    <string name="devices_failed">Der Hub antwortet nicht. Neuer Versuch in Kürze.</string>
     <string name="devices_asking">Frage den Hub …</string>
     <string name="devices_none">Der Hub hat noch keine Geräte.</string>
     <string name="devices_no_answer">Keine Antwort</string>

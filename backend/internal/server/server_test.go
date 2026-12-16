@@ -528,6 +528,30 @@ func TestHistoryReturnsTheRequestedRange(t *testing.T) {
 	}
 }
 
+func TestHistoryKeepsOnlyTheMetricsWithThePrefix(t *testing.T) {
+	reader := &fakeHistory{
+		series: []history.Series{
+			{Metric: history.MetricCPU},
+			{Metric: "extra:power/package"},
+			{Metric: "extra:processes/top"},
+		},
+		extras: map[string]history.ExtraInfo{"extra:power/package": {Label: "CPU package"}, "extra:processes/top": {Label: "Top"}},
+	}
+	handler := newHandler(device(fakeCollector{}, reader), 30*24*time.Hour, site)
+	to := time.Now().Unix()
+	rec := get(handler, fmt.Sprintf("/api/history?from=%d&to=%d&prefix=extra:power/", to-3600, to), "10.0.0.5:5000")
+	var got historyResponse
+	if err := json.NewDecoder(rec.Body).Decode(&got); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if len(got.Series) != 1 || got.Series[0].Metric != "extra:power/package" || len(got.Extras) != 1 {
+		t.Errorf("series = %+v, extras = %v, want only extra:power/package", got.Series, got.Extras)
+	}
+	if len(reader.series) != 3 {
+		t.Errorf("the reader's series were changed to %+v, want them kept", reader.series)
+	}
+}
+
 func TestHistoryReachesBackPastTheRetentionAndEndsNow(t *testing.T) {
 	reader := &fakeHistory{}
 	handler := newHandler(device(fakeCollector{}, reader), 24*time.Hour, site)

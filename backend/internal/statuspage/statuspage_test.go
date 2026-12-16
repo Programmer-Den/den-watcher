@@ -1,6 +1,7 @@
 package statuspage
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
@@ -66,7 +67,7 @@ var testDevices = []Device{
 
 func newTestPage(t *testing.T, word string) (*Page, http.Handler) {
 	t.Helper()
-	page := New(func() []Device { return testDevices }, &fakePassword{word: word})
+	page := New(func(context.Context) []Device { return testDevices }, &fakePassword{word: word})
 	return page, page.Handler()
 }
 
@@ -199,7 +200,7 @@ func TestWrongPasswordsLockAClientOut(t *testing.T) {
 }
 
 func TestGuessesSentAtOnceCountBeforeTheyAreAnswered(t *testing.T) {
-	page := New(func() []Device { return testDevices }, &fakePassword{word: "correct horse", wrongDelay: 50 * time.Millisecond})
+	page := New(func(context.Context) []Device { return testDevices }, &fakePassword{word: "correct horse", wrongDelay: 50 * time.Millisecond})
 	h := page.Handler()
 
 	const sent = 20
@@ -461,7 +462,7 @@ func TestAFullTableOfClientsIsSweptNowAndThen(t *testing.T) {
 }
 
 func TestOnlyATrustedProxyNamesTheClient(t *testing.T) {
-	page := New(func() []Device { return testDevices }, &fakePassword{}, netip.MustParsePrefix("172.16.0.0/12"))
+	page := New(func(context.Context) []Device { return testDevices }, &fakePassword{}, netip.MustParsePrefix("172.16.0.0/12"))
 	tests := []struct {
 		remote, forwarded, want string
 	}{
@@ -480,5 +481,89 @@ func TestOnlyATrustedProxyNamesTheClient(t *testing.T) {
 		if got := page.clientOf(r).String(); got != tt.want {
 			t.Errorf("from %s with X-Forwarded-For %q: client %s, want %s", tt.remote, tt.forwarded, got, tt.want)
 		}
+	}
+}
+
+func TestATrustedGatewayNamesThePathAndHost(t *testing.T) {
+	page := New(func(context.Context) []Device { return testDevices }, &fakePassword{word: "pw"}, netip.MustParsePrefix("172.16.0.0/12"))
+	h := page.Handler()
+	tests := []struct {
+		remote, prefix, want string
+	}{
+		{"172.18.0.1", "/status", "/status/"},
+		{"172.18.0.1", "/status/", "/status/"},
+		{"172.18.0.1", "/a/b", "/a/b/"},
+		{"172.18.0.1", `/x"><script>`, ""},
+		{"172.18.0.1", "//evil.example", ""},
+		{"172.18.0.1", "", ""},
+		{"203.0.113.5", "/status", ""},
+	}
+	for _, tt := range tests {
+		r := httptest.NewRequest(http.MethodGet, "https://status.example/", nil)
+		r.RemoteAddr = tt.remote + ":40000"
+		r.Header.Set("X-Forwarded-Prefix", tt.prefix)
+		if got := page.base(r); got != tt.want {
+			t.Errorf("from %s with X-Forwarded-Prefix %q: base %q, want %q", tt.remote, tt.prefix, got, tt.want)
+		}
+	}
+
+	// Signing in through the gateway goes back to its path, and the form
+	// posts there, so /status without the slash works too.
+	r := httptest.NewRequest(http.MethodPost, "https://den-watcher:9443/login", strings.NewReader("password=pw"))
+	r.RemoteAddr = "172.18.0.1:40000"
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	r.Header.Set("Origin", "https://home.example.org")
+	r.Header.Set("X-Forwarded-Host", "home.example.org")
+	r.Header.Set("X-Forwarded-Prefix", "/status")
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	if w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/status/" {
+		t.Fatalf("POST /login through the gateway = %d to %q, want 303 to /status/; body %s", w.Code, w.Header().Get("Location"), w.Body)
+	}
+	for _, cookie := range w.Result().Cookies() {
+		if cookie.Path != "" {
+			t.Errorf("cookie %s has Path %q, want none, so it stays under the gateway's path", cookie.Name, cookie.Path)
+		}
+	}
+	r = httptest.NewRequest(http.MethodGet, "https://den-watcher:9443/", nil)
+	r.RemoteAddr = "172.18.0.1:40000"
+	r.Header.Set("X-Forwarded-Prefix", "/status")
+	w = httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	if !strings.Contains(w.Body.String(), `action="/status/login"`) {
+		t.Errorf("the sign-in form does not post to /status/login: %s", w.Body)
+	}
+
+	// The forwarded host counts only from the gateway.
+	r = httptest.NewRequest(http.MethodPost, "https://den-watcher:9443/login", strings.NewReader("password=pw"))
+	r.RemoteAddr = "203.0.113.5:40000"
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	r.Header.Set("Origin", "https://home.example.org")
+	r.Header.Set("X-Forwarded-Host", "home.example.org")
+	w = httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	if w.Code != http.StatusForbidden {
+		t.Errorf("POST /login from another site naming its host in X-Forwarded-Host = %d, want 403", w.Code)
+	}
+}
+
+func TestEachDeviceTellsWhenItLastSent(t *testing.T) {
+	now := time.Date(2026, 12, 13, 19, 30, 0, 0, time.UTC)
+	view := statusView(languages[1], []Device{
+		{Name: "Hub", State: Online},
+		{Name: "Phone", State: Off, LastSent: now.Add(-time.Hour)},
+		{Name: "NAS", State: Offline, LastSent: time.Date(2026, 12, 11, 7, 5, 0, 0, time.UTC)},
+	}, now)
+	got := []string{view.Devices[0].LastSent, view.Devices[1].LastSent, view.Devices[2].LastSent}
+	want := []string{"", "Zuletzt gesendet: 18:30", "Zuletzt gesendet: 11.12.2026 07:05"}
+	if !slices.Equal(got, want) {
+		t.Errorf("last sent = %q, want %q", got, want)
+	}
+	var body bytes.Buffer
+	if err := pageTemplate.Execute(&body, view); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(body.String(), `<span class="last">Zuletzt gesendet: 18:30</span>`) || strings.Count(body.String(), `class="last"`) != 2 {
+		t.Errorf("the page shows the times as %s", body.String())
 	}
 }

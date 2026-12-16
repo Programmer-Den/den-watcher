@@ -9,6 +9,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/Programmer-Den/den-watcher/backend/internal/history"
 	"github.com/Programmer-Den/den-watcher/backend/internal/hub"
@@ -70,7 +71,32 @@ func openStatusPage(ctx context.Context, store *history.Store, devices server.De
 		return nil, nil, err
 	}
 	slog.Info("the status page's certificate; check that a browser shows the same before trusting it", "sha256", certs.Fingerprint())
-	return statuspage.New(func() []statuspage.Device { return statusDevices(devices.List()) }, statusPassword, proxies...), certs, nil
+	return statuspage.New(func(ctx context.Context) []statuspage.Device {
+		listed := devices.List()
+		shown := statusDevices(listed)
+		for i, d := range listed {
+			shown[i].LastSent = lastSent(ctx, d)
+		}
+		return shown
+	}, statusPassword, proxies...), certs, nil
+}
+
+// lastSent is when the hub last had a device's usage: its newest reading or
+// minute, from memory or the database, also one sent to the away port; zero
+// for the hub itself, which sends nothing, and when it has none.
+func lastSent(ctx context.Context, d server.Device) time.Time {
+	if d.ID == hub.LocalID || d.History == nil {
+		return time.Time{}
+	}
+	newest, ok, err := d.History.Newest(ctx)
+	if err != nil {
+		slog.Warn("read when the hub last had a device's usage", "device", d.ID, "error", err)
+		return time.Time{}
+	}
+	if !ok {
+		return time.Time{}
+	}
+	return newest
 }
 
 // statusDevices is what the remote status page shows of devices: each one's
