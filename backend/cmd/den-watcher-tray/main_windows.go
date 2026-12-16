@@ -54,18 +54,23 @@ type tray struct {
 
 	mu sync.Mutex
 	// paused is set when the service was stopped with Pause.
-	paused   bool
-	hub      string
-	code     string
-	away     []awayDevice
+	paused bool
+	hub    string
+	code   string
+	away   []awayDevice
+	// awayAt is the host:port of the hub's away port, as the service last told.
+	awayAt string
+	// sent is when the hub last had this PC's usage, as the service last
+	// told, in Unix seconds.
+	sent     int64
 	settings settings
 	state    state
 	shown    string
 	// addressOf is only used by refresh, which runs one at a time.
 	addressOf cachedAddress
 
-	icon                                                               notifyIcon
-	status, address, pairing, openHub, openPage, updates, toggle, stop *menuItem
+	icon                                                                                      notifyIcon
+	status, address, pairing, lastSent, awayAddress, openHub, openPage, updates, toggle, stop *menuItem
 	// awayLines show how the hub's devices are away from home, hidden at
 	// home: a heading, maxAwayLines devices and a line with how many more.
 	awayLines [maxAwayLines + 2]*menuItem
@@ -82,6 +87,11 @@ func (t *tray) ready() {
 	t.pairing = t.icon.addItem(t.text.pairing)
 	t.pairing.disable()
 	t.pairing.hide()
+	t.lastSent = t.icon.addItem(t.text.lastSentText(0, time.Now()))
+	t.lastSent.disable()
+	t.awayAddress = t.icon.addItem(t.text.awayAddress)
+	t.awayAddress.disable()
+	t.awayAddress.hide()
 	for i := range t.awayLines {
 		t.awayLines[i] = t.icon.addItem("")
 		t.awayLines[i].disable()
@@ -126,12 +136,13 @@ func (t *tray) refresh() {
 	current := readSettings()
 	service := queryService()
 	answers, codeKnown := false, false
-	hub, code := "", ""
-	var away []awayDevice
+	code := ""
+	var told hubAnswer
 	if service == serviceRunning {
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-		link, devices, err := askHub(ctx, t.client, current.port)
-		answers, hub, away = err == nil, link, devices
+		var err error
+		told, err = askHub(ctx, t.client, current.port)
+		answers = err == nil
 		if answers {
 			// A service without a code, as one whose database cannot be
 			// opened, answers 404, so an old code is not kept then.
@@ -147,14 +158,18 @@ func (t *tray) refresh() {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.paused = stillPaused(service, t.paused)
-	if hub != "" {
-		t.hub = hub
+	if told.URL != "" {
+		t.hub = told.URL
+	}
+	if answers {
+		t.awayAt = told.AwayAddress
+		t.sent = told.LastSent
 	}
 	if codeKnown {
 		t.code = code
 	}
 	// Only what the running service tells now: at home, or stopped, none.
-	t.away = away
+	t.away = told.Away
 	t.settings = current
 	t.state = stateOf(service, answers, t.paused)
 
@@ -181,6 +196,14 @@ func (t *tray) refresh() {
 		t.pairing.show()
 	} else {
 		t.pairing.hide()
+	}
+	// Always shown; while the service does not answer, as it last told.
+	t.lastSent.setTitle(t.text.lastSentText(t.sent, time.Now()))
+	if t.awayAt != "" {
+		t.awayAddress.setTitle(t.text.awayAddress + ": " + t.awayAt)
+		t.awayAddress.show()
+	} else {
+		t.awayAddress.hide()
 	}
 	lines := t.text.awayLines(t.away)
 	for i, item := range t.awayLines {
