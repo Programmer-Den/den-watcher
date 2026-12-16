@@ -93,7 +93,7 @@ func TestThePageIsServedOverTLSOnly(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Listen() error = %v", err)
 	}
-	page := New(func() []Device { return nil }, &fakePassword{word: "correct horse"})
+	page := New(func(context.Context) []Device { return nil }, &fakePassword{word: "correct horse"})
 	srv := NewServer(page)
 	go func() { _ = srv.Serve(listener) }()
 	t.Cleanup(func() { _ = srv.Close() })
