@@ -78,6 +78,8 @@
 //	                none: no status page; not with DATA_ONLY)
 //	STATUS_PUBLIC_PORT  port the status page is reachable on, when it is not
 //	                the one in STATUS_ADDR (set by compose.yaml)
+//	STATUS_TRUSTED_PROXIES  addresses or networks, comma-separated, of an
+//	                HTTPS gateway in front of the status page (default none)
 //	AWAY_ADDR       address of the away port, such as :9444: the one port,
 //	                over HTTPS with the hub's own certificate, that the phones
 //	                and data-only devices send their usage to from outside

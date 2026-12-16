@@ -97,19 +97,24 @@ func serveHub(t *testing.T, status int, body string) string {
 
 func TestAskHub(t *testing.T) {
 	port := serveHub(t, http.StatusOK, `{"url":"http://192.168.1.20:9393/"}`)
-	link, away, err := askHub(context.Background(), http.DefaultClient, port)
-	if err != nil || link != "http://192.168.1.20:9393/" || away != nil {
-		t.Errorf("askHub() = %q, %v, %v, want the hub's page", link, away, err)
+	told, err := askHub(context.Background(), http.DefaultClient, port)
+	if err != nil || told.URL != "http://192.168.1.20:9393/" || told.Away != nil || told.AwayAddress != "" {
+		t.Errorf("askHub() = %+v, %v, want the hub's page", told, err)
 	}
 
 	port = serveHub(t, http.StatusOK, `{"url":""}`)
-	if link, _, err := askHub(context.Background(), http.DefaultClient, port); err != nil || link != "" {
-		t.Errorf("askHub() before a hub asked = %q, %v, want no link and no error", link, err)
+	if told, err := askHub(context.Background(), http.DefaultClient, port); err != nil || told.URL != "" {
+		t.Errorf("askHub() before a hub asked = %+v, %v, want no link and no error", told, err)
 	}
 
 	port = serveHub(t, http.StatusOK, `{"url":"http://192.168.1.20:9393/","away":[{"name":"NAS","state":"offline","alerts":2}]}`)
-	if _, away, err := askHub(context.Background(), http.DefaultClient, port); err != nil || len(away) != 1 || away[0] != (awayDevice{"NAS", "offline", 2}) {
-		t.Errorf("askHub() away = %v, %v, want the hub's devices", away, err)
+	if told, err := askHub(context.Background(), http.DefaultClient, port); err != nil || len(told.Away) != 1 || told.Away[0] != (awayDevice{"NAS", "offline", 2}) {
+		t.Errorf("askHub() away = %v, %v, want the hub's devices", told.Away, err)
+	}
+
+	port = serveHub(t, http.StatusOK, `{"url":"","awayAddress":"home.example.org:9444"}`)
+	if told, err := askHub(context.Background(), http.DefaultClient, port); err != nil || told.AwayAddress != "home.example.org:9444" {
+		t.Errorf("askHub() away address = %q, %v, want the hub's away port", told.AwayAddress, err)
 	}
 }
 
@@ -123,10 +128,11 @@ func TestAskHubRefusesOtherAnswers(t *testing.T) {
 		{http.StatusOK, `{"url":"file:///C:/Windows/System32/calc.exe"}`},
 		{http.StatusOK, `{"url":"http://user@192.168.1.20/"}`},
 		{http.StatusOK, `{"url":"http:///"}`},
+		{http.StatusOK, `{"url":"","awayAddress":"no port"}`},
 	} {
 		port := serveHub(t, answer.status, answer.body)
-		if link, _, err := askHub(context.Background(), http.DefaultClient, port); err == nil {
-			t.Errorf("askHub() with %d %s = %q, want an error", answer.status, answer.body, link)
+		if told, err := askHub(context.Background(), http.DefaultClient, port); err == nil {
+			t.Errorf("askHub() with %d %s = %+v, want an error", answer.status, answer.body, told)
 		}
 	}
 }
@@ -283,6 +289,12 @@ func TestAwayLinesListWhatNeedsALookFirst(t *testing.T) {
 	if lines := text.awayLines(nil); lines != nil {
 		t.Errorf("awayLines() at home = %q, want none", lines)
 	}
+	if lines := text.awayLines([]awayDevice{}); len(lines) != 1 || lines[0] != "Hub, from away: 0 of 0 answer" {
+		t.Errorf("awayLines() away with no devices = %q, want only the heading", lines)
+	}
+	if got := menuName("R&D NAS"); got != "R&&D NAS" {
+		t.Errorf("menuName(R&D NAS) = %q, want R&&D NAS", got)
+	}
 	got := text.awayLines([]awayDevice{
 		{Name: "Pi", State: "online"},
 		{Name: "Laptop", State: "off"},
@@ -317,6 +329,24 @@ func TestEveryLanguageHasTheAwayTexts(t *testing.T) {
 	for language, text := range translations {
 		if text.awayHeading == "" || text.awayOnline == "" || text.awayOffline == "" || text.awayOff == "" || text.awayAlert == "" || text.awayAlerts == "" || text.awayMore == "" {
 			t.Errorf("%s lacks an away text", language)
+		}
+	}
+}
+
+func TestLastSentText(t *testing.T) {
+	now := time.Date(2026, 12, 13, 19, 30, 0, 0, time.UTC)
+	en, de := translations["en"], translations["de"]
+	for _, tt := range []struct {
+		t    texts
+		sent int64
+		want string
+	}{
+		{en, 0, "Last sent to the hub: not yet"},
+		{en, now.Add(-time.Minute).Unix(), "Last sent to the hub: 19:29"},
+		{de, time.Date(2026, 12, 12, 8, 5, 0, 0, time.UTC).Unix(), "Zuletzt an den Hub gesendet: 12.12.2026 08:05"},
+	} {
+		if got := tt.t.lastSentText(tt.sent, now); got != tt.want {
+			t.Errorf("lastSentText(%d) = %q, want %q", tt.sent, got, tt.want)
 		}
 	}
 }

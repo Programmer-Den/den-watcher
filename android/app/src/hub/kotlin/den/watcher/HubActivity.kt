@@ -31,6 +31,8 @@ class HubActivity : Activity() {
 
     private val refresh = object : Runnable {
         override fun run() {
+            // The line above the tabs with when the hub last took the usage.
+            Tabs.show(this@HubActivity)
             show()
             handler.postDelayed(this, REFRESH_MILLIS)
         }

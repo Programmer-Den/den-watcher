@@ -254,8 +254,14 @@ func TestWhereToSendIsKeptAndForgotten(t *testing.T) {
 	ctx := context.Background()
 	now := time.Unix(1_800_000_000, 0)
 	s, buffer := openSender(t, &now)
+	if got := s.Address(); got != "" {
+		t.Errorf("Address() before the hub told one = %q, want none", got)
+	}
 	_, told := startHub(t)
 	s.Linked(testHubID, told, true)
+	if got := s.Address(); got == "" || got != s.target.address {
+		t.Errorf("Address() = %q, want the away port %q", got, s.target.address)
+	}
 
 	again, err := Open(ctx, buffer.DB(), buffer, func() string { return "7KQM-X2RP" })
 	if err != nil || again.target.hub != testHubID || again.target.key != testKey {
@@ -274,6 +280,9 @@ func TestWhereToSendIsKeptAndForgotten(t *testing.T) {
 	again, err = Open(ctx, buffer.DB(), buffer, func() string { return "7KQM-X2RP" })
 	if err != nil || again.target != (target{}) || again.keys[testHubID] != testKey {
 		t.Errorf("Open() once the hub has no away port = %+v, keys %v, %v; want no away port and the key", again.target, again.keys, err)
+	}
+	if got := s.Address(); got != "" {
+		t.Errorf("Address() once the hub has no away port = %q, want none", got)
 	}
 }
 
@@ -348,6 +357,9 @@ func TestSendingTriesAgainSoonerAfterAFailure(t *testing.T) {
 	if s.failures != 1 || !s.next.Equal(now.Add(retry)) {
 		t.Fatalf("after a failure: %d failures, next at %v; want 1, in %v", s.failures, s.next, retry)
 	}
+	if !s.SentAt().IsZero() {
+		t.Errorf("SentAt() after a failed push = %v, want none", s.SentAt())
+	}
 	now = s.next
 	s.tick(ctx)
 	if s.failures != 2 || !s.next.Equal(now.Add(2*retry)) {
@@ -368,6 +380,9 @@ func TestSendingTriesAgainSoonerAfterAFailure(t *testing.T) {
 	s.tick(ctx)
 	if s.failures != 0 || len(f.taken()) != 1 || !s.next.Equal(now.Add(every)) {
 		t.Errorf("once it works: %d failures, %d pushes, next in %v; want 0, 1, %v", s.failures, len(f.taken()), s.next.Sub(now), every)
+	}
+	if !s.SentAt().Equal(now) {
+		t.Errorf("SentAt() = %v, want the push at %v", s.SentAt(), now)
 	}
 }
 
@@ -415,6 +430,12 @@ func TestARefusedKeyStopsSendingUntilTheHubAsks(t *testing.T) {
 	s.tick(ctx)
 	if !s.refused {
 		t.Fatal("not refused after a refused key")
+	}
+	s.mu.Lock()
+	s.status = []hub.AwayDevice{{Name: "NAS", State: "online"}}
+	s.mu.Unlock()
+	if got := s.Status(); got != nil {
+		t.Errorf("Status() after a refused key = %v, want none", got)
 	}
 	f.mu.Lock()
 	f.status = 0

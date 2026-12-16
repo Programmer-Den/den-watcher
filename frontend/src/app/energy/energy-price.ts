@@ -89,13 +89,21 @@ export function monthlyCost(watts: number, price: EnergyPrice | null): number | 
   return (Math.max(watts, 0) / 1000) * HOURS_PER_MONTH * price.perKwh;
 }
 
-/** An amount of money in the page's language, with two decimals, such as "€2.70". */
-export function formatMoney(amount: number, currency: string, language: LanguageCode): string {
+/**
+ * An amount of money in the page's language, with two decimals, such as "€2.70"; up to
+ * `maxDecimals`, such as 4 for a price per kWh ("€0.2899").
+ */
+export function formatMoney(
+  amount: number,
+  currency: string,
+  language: LanguageCode,
+  maxDecimals = 2,
+): string {
   return new Intl.NumberFormat(language, {
     style: 'currency',
     currency,
     minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
+    maximumFractionDigits: maxDecimals,
   }).format(amount);
 }
 
