@@ -15,7 +15,8 @@ import android.widget.Toast
  * (MapActivity), Devices (DevicesActivity), greyed out away from the home
  * network, and Settings (SettingsActivity). Each tab is a screen of its
  * own; Today stays below the others, so Back from a tab goes to Today and
- * Back from Today leaves the app.
+ * Back from Today leaves the app. Above the tabs, always, when the hub last
+ * took the usage (LastSent).
  */
 object Tabs {
     private val tabs: List<Pair<Int, Class<out Activity>>> = listOfNotNull(
@@ -29,6 +30,7 @@ object Tabs {
     /** Marks the activity's own tab as open and lets the others open their screens. */
     fun show(activity: Activity) {
         val bar = activity.findViewById<ViewGroup>(R.id.tab_bar) ?: return
+        bar.findViewById<TextView>(R.id.last_sent).text = LastSent.text(activity, Settings(activity).lastPush)
         for ((id, screen) in tabs) {
             val tab = bar.findViewById<ViewGroup>(id)
             tab.visibility = android.view.View.VISIBLE

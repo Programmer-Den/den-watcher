@@ -6,18 +6,20 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/netip"
 	"time"
 
 	"github.com/Programmer-Den/den-watcher/backend/internal/exposed"
 )
 
 // Listen listens on addr for the page, over TLS with certs, with as many
-// connections open at once as exposed.Listen allows.
-func Listen(addr string, certs *Certificates) (net.Listener, error) {
+// connections open at once as exposed.Listen allows; proxies, which carry
+// many visitors, are not held to one client's share.
+func Listen(addr string, certs *Certificates, proxies ...netip.Prefix) (net.Listener, error) {
 	return exposed.Listen(addr, &tls.Config{
 		MinVersion:     tls.VersionTLS12,
 		GetCertificate: certs.GetCertificate,
-	})
+	}, proxies...)
 }
 
 // NewServer returns the server for the page, with short time limits, as
