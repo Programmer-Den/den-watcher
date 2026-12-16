@@ -4,7 +4,8 @@
 // while it is paused or starting. Its menu pauses and resumes the service,
 // stops it and closes the icon, opens the page of the hub that collects
 // from this PC, or this PC's own page when it shows one, and tells the
-// pairing code a hub asks for when this PC is added there. Away from home,
+// pairing code a hub asks for when this PC is added there, and the hub's away
+// address this PC sends to over the internet. Away from home,
 // it lists how the hub's devices are, as the hub's away port tells the
 // service, the same as the hub's remote status page. It also opens
 // the newest release on GitHub, where the updates are downloaded. The menu's
@@ -224,37 +225,48 @@ type awayDevice struct {
 	Alerts int    `json:"alerts"`
 }
 
-// askHub asks the service on this PC where the page of the hub that collects
-// from it is, and, while away from home, how the hub's devices are. An empty
-// link means no hub has asked yet; no devices mean the PC is at home, or
-// does not hear from the hub's away port; an error means the service does
-// not answer.
-func askHub(ctx context.Context, client *http.Client, port string) (string, []awayDevice, error) {
+// hubAnswer is what the service on this PC tells about the hub that collects
+// from it: where its page is, empty while no hub has asked yet; while away
+// from home, how its devices are, none at home or while the PC does not hear
+// from the hub's away port; the host:port of that away port, empty while
+// the hub has told none; and when the hub last had this PC's usage.
+type hubAnswer struct {
+	URL         string       `json:"url"`
+	Away        []awayDevice `json:"away"`
+	AwayAddress string       `json:"awayAddress"`
+	// LastSent is when the hub last had this PC's usage, in Unix seconds;
+	// zero while it had none since the service started.
+	LastSent int64 `json:"lastSent"`
+}
+
+// askHub asks the service on this PC about the hub that collects from it; an
+// error means the service does not answer.
+func askHub(ctx context.Context, client *http.Client, port string) (hubAnswer, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://127.0.0.1:"+port+"/api/hub", http.NoBody)
 	if err != nil {
-		return "", nil, err
+		return hubAnswer{}, err
 	}
 	response, err := client.Do(request)
 	if err != nil {
-		return "", nil, err
+		return hubAnswer{}, err
 	}
 	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode != http.StatusOK {
-		return "", nil, fmt.Errorf("GET /api/hub answered %s", response.Status)
+		return hubAnswer{}, fmt.Errorf("GET /api/hub answered %s", response.Status)
 	}
-	var body struct {
-		URL  string       `json:"url"`
-		Away []awayDevice `json:"away"`
-	}
+	var body hubAnswer
 	if err := json.NewDecoder(io.LimitReader(response.Body, 1<<20)).Decode(&body); err != nil {
-		return "", nil, err
+		return hubAnswer{}, err
 	}
 	// The link is opened in the browser, so only a plain http address is
 	// taken.
 	if link, err := url.Parse(body.URL); body.URL != "" && (err != nil || link.Scheme != "http" || link.Host == "" || link.User != nil) {
-		return "", nil, fmt.Errorf("GET /api/hub answered %q, which is not an http address", body.URL)
+		return hubAnswer{}, fmt.Errorf("GET /api/hub answered %q, which is not an http address", body.URL)
 	}
-	return body.URL, body.Away, nil
+	if _, _, err := net.SplitHostPort(body.AwayAddress); body.AwayAddress != "" && err != nil {
+		return hubAnswer{}, fmt.Errorf("GET /api/hub answered the away address %q, which is not a host:port", body.AwayAddress)
+	}
+	return body, nil
 }
 
 // maxAwayLines is how many of the hub's devices the menu lists away from
@@ -266,7 +278,8 @@ const maxAwayLines = 12
 // that do not answer or have alerts first, at most maxAwayLines and a line
 // with how many more. None without devices.
 func (t texts) awayLines(devices []awayDevice) []string {
-	if len(devices) == 0 {
+	// At home; away with a hub that shows no devices, only the heading.
+	if devices == nil {
 		return nil
 	}
 	sorted := slices.Clone(devices)
@@ -326,9 +339,10 @@ func menuName(name string) string {
 		return r
 	}, name)
 	if runes := []rune(name); len(runes) > 40 {
-		return string(runes[:39]) + "…"
+		name = string(runes[:39]) + "…"
 	}
-	return name
+	// A single & underlines the next letter in a Windows menu.
+	return strings.ReplaceAll(name, "&", "&&")
 }
 
 // askPairing asks the service on this PC for its pairing code. An empty code
@@ -362,6 +376,20 @@ func askPairing(ctx context.Context, client *http.Client, port string) (string, 
 	return body.Code, nil
 }
 
+// lastSentText is the menu line with when the hub last had this PC's usage,
+// at now: only the time today, else the day too.
+func (t texts) lastSentText(sent int64, now time.Time) string {
+	if sent <= 0 {
+		return t.lastSent + ": " + t.notSent
+	}
+	at := time.Unix(sent, 0).In(now.Location())
+	layout := "15:04"
+	if y, m, d := at.Date(); y != now.Year() || m != now.Month() || d != now.Day() {
+		layout = t.dateLayout + " 15:04"
+	}
+	return t.lastSent + ": " + at.Format(layout)
+}
+
 // pairingText is the menu line with the pairing code.
 func (t texts) pairingText(code string) string {
 	return t.pairing + ": " + code
@@ -374,8 +402,13 @@ type texts struct {
 	// address names the line with this PC's address and port; noNetwork
 	// stands for the address when the PC has none on a local network.
 	address, noNetwork string
-	// pairing names the line with the pairing code.
-	pairing string
+	// pairing names the line with the pairing code, awayAddress the one with
+	// the hub's away port.
+	pairing, awayAddress string
+	// lastSent names the line with when the hub last had this PC's usage,
+	// notSent stands for the time while it had none, and dateLayout is how
+	// the line shows a day that is not today, as Go's time layouts.
+	lastSent, notSent, dateLayout string
 
 	openHub, noHub, openPage, updates, pause, resume, start, stopAndExit string
 
@@ -409,7 +442,8 @@ var translations = map[string]texts{
 	"en": {
 		awayHeading: "Hub, from away: %d of %d answer", awayOnline: "online", awayOffline: "no answer", awayOff: "not in use",
 		awayAlert: "1 alert", awayAlerts: "%d alerts", awayMore: "    and %d more",
-		address: "Address", noNetwork: "no local network", pairing: "Pairing code for the hub",
+		address: "Address", noNetwork: "no local network", pairing: "Pairing code for the hub", awayAddress: "Away address",
+		lastSent: "Last sent to the hub", notSent: "not yet", dateLayout: "2006-01-02",
 		running: "Running", starting: "Starting", stopping: "Stopping",
 		notAnswering: "Running, but not answering", stopped: "Stopped", paused: "Paused", missing: "Not installed",
 		openHub: "Open hub", noHub: "Open hub (no hub has asked yet)", openPage: "Open the page on this PC", updates: "Updates on GitHub",
@@ -419,7 +453,8 @@ var translations = map[string]texts{
 	"de": {
 		awayHeading: "Hub, von unterwegs: %d von %d antworten", awayOnline: "online", awayOffline: "keine Antwort", awayOff: "nicht in Benutzung",
 		awayAlert: "1 Warnung", awayAlerts: "%d Warnungen", awayMore: "    und %d weitere",
-		address: "Adresse", noNetwork: "kein lokales Netzwerk", pairing: "Kopplungscode für den Hub",
+		address: "Adresse", noNetwork: "kein lokales Netzwerk", pairing: "Kopplungscode für den Hub", awayAddress: "Adresse unterwegs",
+		lastSent: "Zuletzt an den Hub gesendet", notSent: "noch nicht", dateLayout: "02.01.2006",
 		running: "Läuft", starting: "Startet", stopping: "Wird gestoppt",
 		notAnswering: "Läuft, antwortet aber nicht", stopped: "Gestoppt", paused: "Pausiert", missing: "Nicht installiert",
 		openHub: "Hub öffnen", noHub: "Hub öffnen (noch hat kein Hub gefragt)", openPage: "Seite auf diesem PC öffnen", updates: "Updates auf GitHub",
@@ -429,7 +464,8 @@ var translations = map[string]texts{
 	"fr": {
 		awayHeading: "Hub, à distance : %d sur %d répondent", awayOnline: "en ligne", awayOffline: "pas de réponse", awayOff: "pas utilisé",
 		awayAlert: "1 alerte", awayAlerts: "%d alertes", awayMore: "    et %d de plus",
-		address: "Adresse", noNetwork: "aucun réseau local", pairing: "Code d'appairage pour le hub",
+		address: "Adresse", noNetwork: "aucun réseau local", pairing: "Code d'appairage pour le hub", awayAddress: "Adresse hors de chez vous",
+		lastSent: "Dernier envoi au hub", notSent: "pas encore", dateLayout: "02/01/2006",
 		running: "En marche", starting: "Lancement", stopping: "Arrêt en cours",
 		notAnswering: "En marche, mais ne répond pas", stopped: "Arrêté", paused: "En pause", missing: "Non installé",
 		openHub: "Ouvrir le hub", noHub: "Ouvrir le hub (aucun hub n'a encore demandé)", openPage: "Ouvrir la page sur ce PC", updates: "Mises à jour sur GitHub",
@@ -439,7 +475,8 @@ var translations = map[string]texts{
 	"es": {
 		awayHeading: "Hub, desde fuera: %d de %d responden", awayOnline: "en línea", awayOffline: "sin respuesta", awayOff: "sin uso",
 		awayAlert: "1 alerta", awayAlerts: "%d alertas", awayMore: "    y %d más",
-		address: "Dirección", noNetwork: "sin red local", pairing: "Código de emparejamiento para el hub",
+		address: "Dirección", noNetwork: "sin red local", pairing: "Código de emparejamiento para el hub", awayAddress: "Dirección fuera de casa",
+		lastSent: "Último envío al hub", notSent: "aún no", dateLayout: "02/01/2006",
 		running: "En marcha", starting: "Iniciando", stopping: "Deteniendo",
 		notAnswering: "En marcha, pero no responde", stopped: "Detenido", paused: "En pausa", missing: "No instalado",
 		openHub: "Abrir el hub", noHub: "Abrir el hub (ningún hub ha preguntado aún)", openPage: "Abrir la página en este PC", updates: "Actualizaciones en GitHub",

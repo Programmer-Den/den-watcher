@@ -246,9 +246,14 @@ export class MetricsService {
   }
 
   /** The usage from `from` to `to`, both Unix seconds, such as from nowSeconds(). */
-  history(from: number, to: number, device = LOCAL_DEVICE.id): Observable<History> {
+  history(
+    from: number,
+    to: number,
+    device = LOCAL_DEVICE.id,
+    prefix?: string,
+  ): Observable<History> {
     return this.http.get<History>('/api/history', {
-      params: { from, to, ...deviceParam(device) },
+      params: { from, to, ...deviceParam(device), ...(prefix ? { prefix } : {}) },
     });
   }
 
