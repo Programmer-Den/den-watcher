@@ -1,6 +1,7 @@
 package program
 
 import (
+	"context"
 	"net/netip"
 	"reflect"
 	"testing"
@@ -126,6 +127,33 @@ func TestAwaySettingsRefuseInvalidValues(t *testing.T) {
 		t.Setenv("AWAY_PUBLIC_PORT", tt.port)
 		if _, _, err := awaySettings(); err == nil {
 			t.Errorf("AWAY_ADDR=%q AWAY_PUBLIC_HOST=%q AWAY_PUBLIC_PORT=%q: no error", tt.addr, tt.host, tt.port)
+		}
+	}
+}
+
+// newestOnly is a device's history that only tells its newest minute.
+type newestOnly struct {
+	server.HistoryReader
+	newest time.Time
+}
+
+func (n newestOnly) Newest(context.Context) (time.Time, bool, error) {
+	return n.newest, !n.newest.IsZero(), nil
+}
+
+func TestTheStatusPageTellsWhenTheHubLastHadADevicesUsage(t *testing.T) {
+	sent := time.Unix(1_800_000_000, 0)
+	for _, tt := range []struct {
+		device server.Device
+		want   time.Time
+	}{
+		{server.Device{ID: hub.LocalID, History: newestOnly{newest: sent}}, time.Time{}},
+		{server.Device{ID: "phone", History: newestOnly{newest: sent}}, sent},
+		{server.Device{ID: "new", History: newestOnly{}}, time.Time{}},
+		{server.Device{ID: "none"}, time.Time{}},
+	} {
+		if got := lastSent(context.Background(), tt.device); !got.Equal(tt.want) {
+			t.Errorf("lastSent(%s) = %v, want %v", tt.device.ID, got, tt.want)
 		}
 	}
 }

@@ -59,15 +59,18 @@ type tray struct {
 	code   string
 	away   []awayDevice
 	// awayAt is the host:port of the hub's away port, as the service last told.
-	awayAt   string
+	awayAt string
+	// sent is when the hub last had this PC's usage, as the service last
+	// told, in Unix seconds.
+	sent     int64
 	settings settings
 	state    state
 	shown    string
 	// addressOf is only used by refresh, which runs one at a time.
 	addressOf cachedAddress
 
-	icon                                                                            notifyIcon
-	status, address, pairing, awayAddress, openHub, openPage, updates, toggle, stop *menuItem
+	icon                                                                                      notifyIcon
+	status, address, pairing, lastSent, awayAddress, openHub, openPage, updates, toggle, stop *menuItem
 	// awayLines show how the hub's devices are away from home, hidden at
 	// home: a heading, maxAwayLines devices and a line with how many more.
 	awayLines [maxAwayLines + 2]*menuItem
@@ -84,6 +87,8 @@ func (t *tray) ready() {
 	t.pairing = t.icon.addItem(t.text.pairing)
 	t.pairing.disable()
 	t.pairing.hide()
+	t.lastSent = t.icon.addItem(t.text.lastSentText(0, time.Now()))
+	t.lastSent.disable()
 	t.awayAddress = t.icon.addItem(t.text.awayAddress)
 	t.awayAddress.disable()
 	t.awayAddress.hide()
@@ -158,6 +163,7 @@ func (t *tray) refresh() {
 	}
 	if answers {
 		t.awayAt = told.AwayAddress
+		t.sent = told.LastSent
 	}
 	if codeKnown {
 		t.code = code
@@ -191,6 +197,8 @@ func (t *tray) refresh() {
 	} else {
 		t.pairing.hide()
 	}
+	// Always shown; while the service does not answer, as it last told.
+	t.lastSent.setTitle(t.text.lastSentText(t.sent, time.Now()))
 	if t.awayAt != "" {
 		t.awayAddress.setTitle(t.text.awayAddress + ": " + t.awayAt)
 		t.awayAddress.show()

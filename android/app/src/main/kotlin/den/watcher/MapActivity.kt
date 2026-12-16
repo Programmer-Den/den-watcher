@@ -59,7 +59,11 @@ class MapActivity : Activity() {
 
     /** Counts the reads, so the answer of one the range changed after is dropped. */
     private var loads = 0
-    private val reload = Runnable { load() }
+    private val reload = Runnable {
+        // The line above the tabs with when the hub last took the usage.
+        Tabs.show(this)
+        load()
+    }
 
     /** The time of the point whose networks are shown, kept by time as the route moves on, or null. */
     private var selectedTime: Long? = null

@@ -138,6 +138,10 @@ type Sender struct {
 	// logged once.
 	keepFailing bool
 
+	// sentAt is when the away port last took a push; zero while none since
+	// the device started.
+	sentAt time.Time
+
 	// status is how the hub's devices were when the away port last told,
 	// while away; nil at home, or when it did not answer the last time.
 	status []hub.AwayDevice
@@ -573,6 +577,9 @@ func (s *Sender) send(ctx context.Context, t target) error {
 			return err
 		}
 		quick, pushed = quick && time.Since(began) < timeout/2, true
+		s.mu.Lock()
+		s.sentAt = s.clock()
+		s.mu.Unlock()
 		next := time.Unix(answer.After, 0)
 		if !more || !next.After(after) {
 			after = next
@@ -596,8 +603,8 @@ func (s *Sender) send(ctx context.Context, t target) error {
 func (s *Sender) Status() []hub.AwayDevice {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	// Back home, before the next tick.
-	if s.clock().Sub(s.asked) < quietFor {
+	// Back home, before the next tick, or refused by the away port.
+	if s.clock().Sub(s.asked) < quietFor || s.refused {
 		return nil
 	}
 	return s.status
@@ -613,6 +620,15 @@ func (s *Sender) Address() string {
 		return ""
 	}
 	return s.target.address
+}
+
+// SentAt is when the hub's away port last took a push from this device;
+// zero while it has not since the device started. The tray icon on Windows
+// shows it.
+func (s *Sender) SentAt() time.Time {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.sentAt
 }
 
 func (s *Sender) setStatus(status []hub.AwayDevice) {

@@ -141,11 +141,14 @@ type fakeAwayFollower struct {
 	linked, asked []string
 	status        []hub.AwayDevice
 	address       string
+	sentAt        time.Time
 }
 
 func (f *fakeAwayFollower) Status() []hub.AwayDevice { return f.status }
 
 func (f *fakeAwayFollower) Address() string { return f.address }
+
+func (f *fakeAwayFollower) SentAt() time.Time { return f.sentAt }
 
 func (f *fakeAwayFollower) Asked(hubID, away string) {
 	f.asked = append(f.asked, hubID+" "+away)
@@ -221,8 +224,12 @@ func TestNoAwayPortIsFollowedWithoutPairing(t *testing.T) {
 func TestTheTrayIsToldHowTheHubsDevicesAreWhileAway(t *testing.T) {
 	away := &fakeAwayFollower{}
 	handler := NewDataOnly(fakeCollector{}, nil, nil, nil, nil, away)
-	if rec := get(handler, "/api/hub", "127.0.0.1:5000"); strings.Contains(rec.Body.String(), "away") {
-		t.Errorf("GET /api/hub at home = %s, want no away", rec.Body)
+	if rec := get(handler, "/api/hub", "127.0.0.1:5000"); strings.TrimSpace(rec.Body.String()) != `{"url":"","away":null}` {
+		t.Errorf("GET /api/hub at home = %s, want away null", rec.Body)
+	}
+	away.status = []hub.AwayDevice{}
+	if rec := get(handler, "/api/hub", "127.0.0.1:5000"); strings.TrimSpace(rec.Body.String()) != `{"url":"","away":[]}` {
+		t.Errorf("GET /api/hub away with no devices = %s, want away []", rec.Body)
 	}
 	away.status = []hub.AwayDevice{{Name: "NAS", State: "offline", Alerts: 2}}
 	rec := get(handler, "/api/hub", "127.0.0.1:5000")
@@ -231,10 +238,39 @@ func TestTheTrayIsToldHowTheHubsDevicesAreWhileAway(t *testing.T) {
 	}
 	away.status, away.address = nil, "home.example.org:9444"
 	rec = get(handler, "/api/hub", "127.0.0.1:5000")
-	if want := `{"url":"","awayAddress":"home.example.org:9444"}`; strings.TrimSpace(rec.Body.String()) != want {
+	if want := `{"url":"","away":null,"awayAddress":"home.example.org:9444"}`; strings.TrimSpace(rec.Body.String()) != want {
 		t.Errorf("GET /api/hub with an away port = %s, want %s", rec.Body, want)
+	}
+	away.address, away.sentAt = "", time.Unix(1_800_000_000, 0)
+	rec = get(handler, "/api/hub", "127.0.0.1:5000")
+	if want := `{"url":"","away":null,"lastSent":1800000000}`; strings.TrimSpace(rec.Body.String()) != want {
+		t.Errorf("GET /api/hub after a push from away = %s, want %s", rec.Body, want)
 	}
 	if rec := get(handler, "/api/hub", "192.168.1.20:5000"); rec.Code != http.StatusForbidden {
 		t.Errorf("GET /api/hub from the network = %d, want 403", rec.Code)
+	}
+}
+
+func TestTheTrayIsToldWhenTheHubLastAsked(t *testing.T) {
+	now := time.Unix(1_800_000_000, 0)
+	away := &fakeAwayFollower{sentAt: now.Add(-time.Hour)}
+	link := &hubLink{now: func() time.Time { return now }, away: away}
+	lastSent := func() int64 {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, "/api/hub", nil)
+		req.RemoteAddr = "127.0.0.1:5000"
+		link.handler(rec, req)
+		var body hubLinkResponse
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+			t.Fatal(err)
+		}
+		return body.LastSent
+	}
+	if got := lastSent(); got != now.Add(-time.Hour).Unix() {
+		t.Errorf("last sent before the hub asked = %d, want the push from away", got)
+	}
+	link.note(testHubID, "http://192.168.1.20:8090/")
+	if got := lastSent(); got != now.Unix() {
+		t.Errorf("last sent once the hub asked = %d, want %d", got, now.Unix())
 	}
 }

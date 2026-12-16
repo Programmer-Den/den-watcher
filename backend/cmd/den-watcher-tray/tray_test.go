@@ -289,6 +289,12 @@ func TestAwayLinesListWhatNeedsALookFirst(t *testing.T) {
 	if lines := text.awayLines(nil); lines != nil {
 		t.Errorf("awayLines() at home = %q, want none", lines)
 	}
+	if lines := text.awayLines([]awayDevice{}); len(lines) != 1 || lines[0] != "Hub, from away: 0 of 0 answer" {
+		t.Errorf("awayLines() away with no devices = %q, want only the heading", lines)
+	}
+	if got := menuName("R&D NAS"); got != "R&&D NAS" {
+		t.Errorf("menuName(R&D NAS) = %q, want R&&D NAS", got)
+	}
 	got := text.awayLines([]awayDevice{
 		{Name: "Pi", State: "online"},
 		{Name: "Laptop", State: "off"},
@@ -323,6 +329,24 @@ func TestEveryLanguageHasTheAwayTexts(t *testing.T) {
 	for language, text := range translations {
 		if text.awayHeading == "" || text.awayOnline == "" || text.awayOffline == "" || text.awayOff == "" || text.awayAlert == "" || text.awayAlerts == "" || text.awayMore == "" {
 			t.Errorf("%s lacks an away text", language)
+		}
+	}
+}
+
+func TestLastSentText(t *testing.T) {
+	now := time.Date(2026, 12, 13, 19, 30, 0, 0, time.UTC)
+	en, de := translations["en"], translations["de"]
+	for _, tt := range []struct {
+		t    texts
+		sent int64
+		want string
+	}{
+		{en, 0, "Last sent to the hub: not yet"},
+		{en, now.Add(-time.Minute).Unix(), "Last sent to the hub: 19:29"},
+		{de, time.Date(2026, 12, 12, 8, 5, 0, 0, time.UTC).Unix(), "Zuletzt an den Hub gesendet: 12.12.2026 08:05"},
+	} {
+		if got := tt.t.lastSentText(tt.sent, now); got != tt.want {
+			t.Errorf("lastSentText(%d) = %q, want %q", tt.sent, got, tt.want)
 		}
 	}
 }
