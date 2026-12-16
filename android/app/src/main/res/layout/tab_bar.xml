@@ -1,83 +1,107 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The bar at the bottom of each tab's screen, set by Tabs. The hub app adds its own tab in front. -->
+<!--
+  The bar at the bottom of each tab's screen, set by Tabs: when the hub last
+  took the usage, then the tabs. The hub app adds its own tab in front.
+-->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/tab_bar"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="@color/tab_bar"
-    android:orientation="horizontal"
-    android:paddingTop="10dp"
+    android:orientation="vertical"
+    android:paddingTop="8dp"
     android:paddingBottom="14dp">
 
-    <!-- Only in the hub app (Flavor.hubScreen). -->
-    <LinearLayout
-        android:id="@+id/tab_hub"
-        style="@style/Tab"
-        android:visibility="gone">
-
-        <ImageView
-            style="@style/TabIcon"
-            android:importantForAccessibility="no"
-            android:src="@drawable/ic_tab_hub" />
-
-        <TextView
-            style="@style/TabLabel"
-            android:text="@string/tab_hub" />
-    </LinearLayout>
+    <TextView
+        android:id="@+id/last_sent"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginBottom="6dp"
+        android:background="@drawable/tab_pill"
+        android:paddingStart="12dp"
+        android:paddingTop="3dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="3dp"
+        android:textColor="@color/on_tab_picked"
+        android:textSize="12sp" />
 
     <LinearLayout
-        android:id="@+id/tab_today"
-        style="@style/Tab">
+        android:id="@+id/tabs"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
 
-        <ImageView
-            style="@style/TabIcon"
-            android:importantForAccessibility="no"
-            android:src="@drawable/ic_tab_today" />
+        <!-- Only in the hub app (Flavor.hubScreen). -->
+        <LinearLayout
+            android:id="@+id/tab_hub"
+            style="@style/Tab"
+            android:visibility="gone">
 
-        <TextView
-            style="@style/TabLabel"
-            android:text="@string/tab_today" />
-    </LinearLayout>
+            <ImageView
+                style="@style/TabIcon"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_tab_hub" />
 
-    <LinearLayout
-        android:id="@+id/tab_route"
-        style="@style/Tab">
+            <TextView
+                style="@style/TabLabel"
+                android:text="@string/tab_hub" />
+        </LinearLayout>
 
-        <ImageView
-            style="@style/TabIcon"
-            android:importantForAccessibility="no"
-            android:src="@drawable/ic_tab_route" />
+        <LinearLayout
+            android:id="@+id/tab_today"
+            style="@style/Tab">
 
-        <TextView
-            style="@style/TabLabel"
-            android:text="@string/tab_route" />
-    </LinearLayout>
+            <ImageView
+                style="@style/TabIcon"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_tab_today" />
 
-    <LinearLayout
-        android:id="@+id/tab_devices"
-        style="@style/Tab">
+            <TextView
+                style="@style/TabLabel"
+                android:text="@string/tab_today" />
+        </LinearLayout>
 
-        <ImageView
-            style="@style/TabIcon"
-            android:importantForAccessibility="no"
-            android:src="@drawable/ic_tab_devices" />
+        <LinearLayout
+            android:id="@+id/tab_route"
+            style="@style/Tab">
 
-        <TextView
-            style="@style/TabLabel"
-            android:text="@string/tab_devices" />
-    </LinearLayout>
+            <ImageView
+                style="@style/TabIcon"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_tab_route" />
 
-    <LinearLayout
-        android:id="@+id/tab_settings"
-        style="@style/Tab">
+            <TextView
+                style="@style/TabLabel"
+                android:text="@string/tab_route" />
+        </LinearLayout>
 
-        <ImageView
-            style="@style/TabIcon"
-            android:importantForAccessibility="no"
-            android:src="@drawable/ic_tab_settings" />
+        <LinearLayout
+            android:id="@+id/tab_devices"
+            style="@style/Tab">
 
-        <TextView
-            style="@style/TabLabel"
-            android:text="@string/tab_settings" />
+            <ImageView
+                style="@style/TabIcon"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_tab_devices" />
+
+            <TextView
+                style="@style/TabLabel"
+                android:text="@string/tab_devices" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/tab_settings"
+            style="@style/Tab">
+
+            <ImageView
+                style="@style/TabIcon"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_tab_settings" />
+
+            <TextView
+                style="@style/TabLabel"
+                android:text="@string/tab_settings" />
+        </LinearLayout>
     </LinearLayout>
 </LinearLayout>
