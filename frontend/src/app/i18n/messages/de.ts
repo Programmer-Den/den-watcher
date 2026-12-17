@@ -529,6 +529,7 @@ export const de: Messages = {
   'categories.other': 'Weiteres',
   'categories.device': 'Gerät',
   'categories.all': 'Alle Karten',
+  'categories.map': 'Karte',
   'categories.cards.one': '{count} Karte',
   'categories.cards.other': '{count} Karten',
   'categories.charts.one': '{count} Diagramm',

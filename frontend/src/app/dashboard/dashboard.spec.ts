@@ -1582,6 +1582,30 @@ describe('Dashboard', () => {
     expect(titles).not.toContain('Network');
   });
 
+  it("puts a phone's map in a section of its own at the end, which folds away", () => {
+    respond(snapshot);
+    const devices = TestBed.inject(DeviceService);
+    devices.devices.set([
+      { id: 'local', name: '' },
+      { id: 'pixel', name: 'Pixel', kind: 'phone' },
+    ]);
+    devices.selectedId.set('pixel');
+    fixture.detectChanges();
+
+    const page = fixture.nativeElement as HTMLElement;
+    const section = page.querySelector('section.maps')!;
+    expect(section.querySelector('app-phone-route')).not.toBeNull();
+    expect(page.lastElementChild).toBe(section);
+    const fold = section.querySelector<HTMLButtonElement>('app-category-fold button')!;
+    expect(shown(fold)).toContain('Map');
+    expect(fold.getAttribute('aria-expanded')).toBe('true');
+
+    fold.click();
+    fixture.detectChanges();
+    expect(fold.getAttribute('aria-expanded')).toBe('false');
+    expect(section.querySelector<HTMLElement>('app-phone-route')!.parentElement!.hidden).toBe(true);
+  });
+
   it('leaves out the processor of a hub in the Android app, which cannot read it', () => {
     respond({ ...snapshot, cpu: { usagePercent: 0, cores: 0 } });
 

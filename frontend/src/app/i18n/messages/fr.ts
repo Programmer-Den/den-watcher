@@ -528,6 +528,7 @@ export const fr: Messages = {
   'categories.other': 'Autres',
   'categories.device': 'Appareil',
   'categories.all': 'Toutes les cartes',
+  'categories.map': 'Carte',
   'categories.cards.one': '{count} carte',
   'categories.cards.other': '{count} cartes',
   'categories.charts.one': '{count} graphique',

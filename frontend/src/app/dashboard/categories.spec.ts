@@ -55,8 +55,8 @@ describe('categories', () => {
   it("reads the folded categories from the host's layout, leaving out what is not one", () => {
     const folded = TestBed.inject(FoldedCategories);
     expect(folded.folded().size).toBe(0);
-    http.expectOne('/api/layout').flush({ folded: ['network', 'nonsense', 3] });
-    expect([...folded.folded()]).toEqual(['network']);
+    http.expectOne('/api/layout').flush({ folded: ['network', 'map', 'nonsense', 3] });
+    expect([...folded.folded()]).toEqual(['network', 'map']);
   });
 
   it("keeps the folds made before the host answers, over the host's own", () => {
