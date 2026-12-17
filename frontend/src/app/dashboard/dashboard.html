@@ -132,11 +132,6 @@
 @if (isPhone() && !kiosk.on) {
   <app-phone-usage />
   <app-phone-wifi />
-  <app-phone-route />
-}
-<!-- Where a laptop was, by the Wi-Fi its add-on heard, on a hub that keeps its scans. -->
-@if (isPC() && !isPhone() && !kiosk.on) {
-  <app-device-way />
 }
 
 @let timeline = pageView.view() === 'timeline' && !kiosk.on;
@@ -842,4 +837,13 @@
       </section>
     }
   </div>
+}
+
+<!-- The map cards come last on every device, below the cards, charts and timeline. -->
+@if (isPhone() && !kiosk.on) {
+  <app-phone-route />
+}
+<!-- Where a laptop was, by the Wi-Fi its add-on heard, on a hub that keeps its scans. -->
+@if (isPC() && !isPhone() && !kiosk.on) {
+  <app-device-way />
 }
