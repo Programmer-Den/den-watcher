@@ -521,6 +521,7 @@ export const en = {
   'categories.other': 'More',
   'categories.device': 'Device',
   'categories.all': 'All cards',
+  'categories.map': 'Map',
   'categories.cards.one': '{count} card',
   'categories.cards.other': '{count} cards',
   'categories.charts.one': '{count} chart',

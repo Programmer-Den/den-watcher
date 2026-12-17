@@ -198,6 +198,15 @@ progress {
   font: var(--mat-sys-title-medium);
 }
 
+/* The map's section shows only when its device has a map card, and keeps its distance to the cards. */
+.maps {
+  margin-top: 1.25rem;
+
+  &:not(:has(.card)) {
+    display: none;
+  }
+}
+
 /* A card with charts lays out its content in a column, so the charts sit at its bottom and line up
    with the charts of the cards beside it, and so does a card with a list, so the list grows into
    the room a taller card beside it leaves. Its rows' margins add up in a column instead of

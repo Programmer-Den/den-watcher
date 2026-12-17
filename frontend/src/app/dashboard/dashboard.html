@@ -839,11 +839,25 @@
   </div>
 }
 
-<!-- The map cards come last on every device, below the cards, charts and timeline. -->
-@if (isPhone() && !kiosk.on) {
-  <app-phone-route />
-}
-<!-- Where a laptop was, by the Wi-Fi its add-on heard, on a hub that keeps its scans. -->
-@if (isPC() && !isPhone() && !kiosk.on) {
-  <app-device-way />
+<!--
+  The map card comes last on every device, below the cards, charts and timeline, and folds away like
+  a category. Folded, it is only hidden, so it keeps its data and the section can tell whether it
+  has a card at all (a PC without the Wi-Fi add-on has none).
+-->
+@if ((isPhone() || isPC()) && !kiosk.on) {
+  @let mapFolded = foldedCategories.folded().has('map');
+  <section class="category maps" aria-labelledby="category-map">
+    <h2 class="category-title" id="category-map">
+      <app-category-fold category="map" [count]="sectionCount(1, 0, 0)" />
+    </h2>
+    <div [hidden]="mapFolded">
+      @if (isPhone()) {
+        <!-- What a phone's app reads with the location permission, over the picked range. -->
+        <app-phone-route />
+      } @else {
+        <!-- Where a laptop was, by the Wi-Fi its add-on heard, on a hub that keeps its scans. -->
+        <app-device-way />
+      }
+    </div>
+  </section>
 }

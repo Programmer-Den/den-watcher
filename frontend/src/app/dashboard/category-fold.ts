@@ -3,7 +3,7 @@ import { Component, computed, inject, input } from '@angular/core';
 import { AlertLevel } from '../alerts/alert';
 import { AlertIcon } from '../alerts/alert-icon';
 import { I18n } from '../i18n/i18n';
-import { FoldedCategories, Section } from './categories';
+import { Foldable, FoldedCategories } from './categories';
 
 /** The message of the title of each section. */
 export const CATEGORY_TITLES = {
@@ -16,7 +16,8 @@ export const CATEGORY_TITLES = {
   other: 'categories.other',
   device: 'categories.device',
   all: 'categories.all',
-} as const satisfies Record<Section, string>;
+  map: 'categories.map',
+} as const satisfies Record<Foldable, string>;
 
 /**
  * The title of a category of cards or charts, as a button that folds it away. Folded, it tells
@@ -44,7 +45,7 @@ export const CATEGORY_TITLES = {
   styleUrl: './category-fold.css',
 })
 export class CategoryFold {
-  readonly category = input.required<Section>();
+  readonly category = input.required<Foldable>();
   /** What the category holds, such as "3 cards", shown while it is folded. */
   readonly count = input.required<string>();
   readonly alert = input<AlertLevel | null>(null);

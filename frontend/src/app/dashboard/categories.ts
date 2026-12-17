@@ -27,6 +27,14 @@ export type Section = typeof PINNED | Category | typeof ALL;
 /** The sections of the page, in the order it shows them. */
 export const SECTIONS: readonly Section[] = [PINNED, ...CATEGORIES, ALL];
 
+/** The section of a device's map card, below every other section. */
+export const MAP = 'map';
+
+/** What folds away: a section of cards, or the map. */
+export type Foldable = Section | typeof MAP;
+
+const FOLDABLE: readonly Foldable[] = [...SECTIONS, MAP];
+
 /** Where the cards of the extras the page knows go; the others go to `other`. */
 const EXTRA_CATEGORIES: Record<string, Category> = {
   gpu: 'system',
@@ -115,15 +123,15 @@ export function byCategory<T>(
 @Injectable({ providedIn: 'root' })
 export class FoldedCategories {
   private readonly layout = inject(PageLayout);
-  readonly folded = computed<ReadonlySet<Section>>(
+  readonly folded = computed<ReadonlySet<Foldable>>(
     () =>
       new Set(
-        this.layout.layout().folded.filter((c): c is Section => SECTIONS.includes(c as Section)),
+        this.layout.layout().folded.filter((c): c is Foldable => FOLDABLE.includes(c as Foldable)),
       ),
   );
 
   /** Folds the section, or unfolds it when it is folded. */
-  toggle(category: Section): void {
+  toggle(category: Foldable): void {
     // Whether to fold is decided by what the page shows now, so the change made again over a layout
     // that already has it, as after an answer that was lost, does not undo it.
     const fold = !this.layout.layout().folded.includes(category);
