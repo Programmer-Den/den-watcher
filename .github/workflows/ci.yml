@@ -1,6 +1,6 @@
 name: CI
 
-# Pull requests always run this workflow: "Lint and secret check" is a required
+# Pull requests always run this workflow: "Checks / Secret and link check" is a required
 # check on main, and the secret check covers docs too. Pushes to main skip changes
 # that cannot break anything checked here.
 on:
@@ -21,46 +21,16 @@ concurrency:
 
 jobs:
   checks:
-    name: Lint and secret check
+    name: Checks
+    # The secret check (gitleaks) and the AI link check, shared by every
+    # repository, on GitHub's own runner (the shared workflow's default).
+    uses: Programmer-Den/repo-base/.github/workflows/reusable-checks.yml@main
+
+  lint:
+    name: Lint
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # gitleaks reads the commits of the pull request or push.
-          fetch-depth: 0
-
-      # The newest gitleaks release, checked against its published checksums.
-      - name: Install gitleaks
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          tag="$(gh release view --repo gitleaks/gitleaks --json tagName --jq .tagName)"
-          file="gitleaks_${tag#v}_linux_x64.tar.gz"
-          cd "$RUNNER_TEMP"
-          gh release download "$tag" --repo gitleaks/gitleaks --pattern "$file" --pattern "gitleaks_${tag#v}_checksums.txt"
-          grep " $file\$" "gitleaks_${tag#v}_checksums.txt" | sha256sum -c -
-          tar -xzf "$file" gitleaks
-          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
-
-      # Scans the commits of the pull request or push (all of them on a manual
-      # run) with .gitleaks.toml and .gitleaksignore.
-      - name: No settings, keys or passwords committed
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-          HEAD: ${{ github.event.pull_request.head.sha }}
-          BEFORE: ${{ github.event.before }}
-        run: |
-          set -euo pipefail
-          case "$GITHUB_EVENT_NAME" in
-            pull_request) range="$BASE..$HEAD" ;;
-            push) [[ "$BEFORE" =~ ^0+$ ]] && range="$GITHUB_SHA" || range="$BEFORE..$GITHUB_SHA" ;;
-            *) range='' ;;
-          esac
-          gitleaks git --no-banner --redact -v ${range:+--log-opts="$range"}
-
-      - name: No links to AI sites
-        run: bash ci/check-no-ai-links.sh
 
       - name: Every add-on has mock data in the demo
         run: bash ci/check-demo-covers-addons.sh
