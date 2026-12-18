@@ -16,38 +16,11 @@ permissions:
   contents: read
 
 jobs:
-  sync:
-    runs-on: ubuntu-latest
+  labels:
+    name: Labels
     permissions:
+      contents: read
       issues: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Sync the labels with .github/labels.json
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        with:
-          script: |
-            const fs = require('fs');
-            const wanted = JSON.parse(fs.readFileSync('.github/labels.json', 'utf8'));
-            const existing = await github.paginate(github.rest.issues.listLabelsForRepo, {
-              ...context.repo,
-              per_page: 100
-            });
-            const byName = new Map(existing.map(label => [label.name, label]));
-
-            for (const { name, color, description } of wanted) {
-              const label = byName.get(name);
-              if (!label) {
-                await github.rest.issues.createLabel({ ...context.repo, name, color, description });
-                console.log(`Created ${name}`);
-              } else if (label.color !== color || (label.description || '') !== description) {
-                await github.rest.issues.updateLabel({ ...context.repo, name, color, description });
-                console.log(`Updated ${name}`);
-              }
-            }
-
-            const names = new Set(wanted.map(label => label.name));
-            for (const label of existing.filter(label => !names.has(label.name))) {
-              await github.rest.issues.deleteLabel({ ...context.repo, name: label.name });
-              console.log(`Deleted ${label.name}`);
-            }
+    # GitHub's own runner (the default of the shared workflow): public
+    # repositories never use the self-hosted ones.
+    uses: Programmer-Den/repo-base/.github/workflows/reusable-labels.yml@main
