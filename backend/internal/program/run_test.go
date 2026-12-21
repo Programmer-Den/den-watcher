@@ -400,6 +400,50 @@ func TestRouterDevicesNeedThePasswordOfALogin(t *testing.T) {
 	}
 }
 
+func TestRouterDevicesFromTheAddOnNeedNoPassword(t *testing.T) {
+	t.Setenv("HUB_ROUTERS", "Home router=upnp:192.168.1.1,Office=asus:admin@192.168.2.1")
+	t.Setenv("ROUTERS_DIR", t.TempDir())
+	t.Setenv("CREDENTIALS_DIRECTORY", "")
+	t.Setenv("ROUTER_PASSWORDS_FILE", "")
+	devices, err := routerDevices("den-watcher.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(devices) != 2 || devices[0].Mesh != nil || devices[1].Mesh == nil || devices[1].Source == nil {
+		t.Errorf("got %+v, want two routers, the ASUS one with its mesh", devices)
+	}
+	if _, err := devices[1].Source.Collect(t.Context()); err == nil || !strings.Contains(err.Error(), "den-watcher-router") {
+		t.Errorf("before the add-on wrote: %v, want an error naming it", err)
+	}
+}
+
+func TestRouterAddOnWritesEachRouter(t *testing.T) {
+	t.Setenv("ROUTERS_DIR", "")
+	if err := RouterAddOn(t.Context()); err == nil || !strings.Contains(err.Error(), "ROUTERS_DIR") {
+		t.Errorf("without ROUTERS_DIR: %v", err)
+	}
+	dir := t.TempDir()
+	t.Setenv("ROUTERS_DIR", dir)
+	t.Setenv("HUB_ROUTERS", "Office=asus:admin@127.0.0.1:1")
+	path := filepath.Join(t.TempDir(), "router-passwords")
+	if err := os.WriteFile(path, []byte("Office=secret\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("ROUTER_PASSWORDS_FILE", path)
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if err := RouterAddOn(ctx); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(dir, "office.json")) //nolint:gosec // the test's own folder
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(data), "secret") || !strings.Contains(string(data), `"error"`) {
+		t.Errorf("office.json = %s, want the failed reading without the password", data)
+	}
+}
+
 func TestRouterDevicesRefuseAShortSNMPv3Password(t *testing.T) {
 	t.Setenv("HUB_ROUTERS", "Core=snmpv3:monitor@192.168.1.3")
 	path := filepath.Join(t.TempDir(), "router-passwords")

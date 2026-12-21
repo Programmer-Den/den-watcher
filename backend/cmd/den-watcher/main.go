@@ -46,6 +46,10 @@
 //	                one name=password per line (default the file
 //	                router-passwords in CREDENTIALS_DIRECTORY, where systemd
 //	                decrypts it for the service)
+//	ROUTERS_DIR     folder the router add-on (den-watcher-router) writes the
+//	                routers of HUB_ROUTERS to; with it the routers are read
+//	                from there and no router password is needed here
+//	                (default none: the routers are read here)
 //	DATA_ONLY       true to serve only the usage data for a hub, without the
 //	                website and history (default false)
 //	BUFFER_HOURS    with DATA_ONLY, how many hours of minutes this device keeps

@@ -89,11 +89,58 @@ func eventTargets(local metrics.Source, others *hub.Hub) []events.Target {
 	return targets
 }
 
-// routerDevices returns the routers in HUB_ROUTERS as devices, each with
-// the password it needs: from the passwords file (see router.PasswordsPath),
-// or else the one the Windows installer stored next to the database at
-// databasePath (see router.StoredPasswords).
+// routerDevices returns the routers in HUB_ROUTERS as devices. With
+// ROUTERS_DIR (see router.StoredDir) each is read from what the router
+// add-on writes there, so den-watcher holds no router password; otherwise
+// it reads each itself, with the password it needs (see routerReaders).
 func routerDevices(databasePath string) ([]hub.Device, error) {
+	if dir := router.StoredDir(); dir != "" {
+		configs, err := router.ParseConfigs(os.Getenv("HUB_ROUTERS"))
+		if err != nil {
+			return nil, fmt.Errorf("check HUB_ROUTERS: %w", err)
+		}
+		var devices []hub.Device
+		for _, config := range configs {
+			device, err := hub.NewRouter(config.Name, config.Address, nil)
+			if err != nil {
+				return nil, fmt.Errorf("check HUB_ROUTERS: %w", err)
+			}
+			stored := router.NewStored(dir, device.ID)
+			device.Source = stored
+			if config.Protocol == router.ASUS {
+				device.Mesh = asusMesh{stored}
+			}
+			devices = append(devices, device)
+		}
+		return devices, nil
+	}
+	readers, err := routerReaders(databasePath)
+	if err != nil {
+		return nil, err
+	}
+	var devices []hub.Device
+	for _, r := range readers {
+		r.device.Source = r.reader
+		if asus := router.MeshOf(r.reader); asus != nil {
+			r.device.Mesh = asusMesh{asus}
+		}
+		devices = append(devices, r.device)
+	}
+	return devices, nil
+}
+
+// routerReader is a router of HUB_ROUTERS as a device, without its Source
+// yet, and the reader that reads it with its password.
+type routerReader struct {
+	device hub.Device
+	reader router.Reader
+}
+
+// routerReaders returns the routers in HUB_ROUTERS, each read with the
+// password it needs: from the passwords file (see router.PasswordsPath), or
+// else the one the Windows installer stored next to the database at
+// databasePath (see router.StoredPasswords).
+func routerReaders(databasePath string) ([]routerReader, error) {
 	configs, err := router.ParseConfigs(os.Getenv("HUB_ROUTERS"))
 	if err != nil {
 		return nil, fmt.Errorf("check HUB_ROUTERS: %w", err)
@@ -129,7 +176,7 @@ func routerDevices(databasePath string) ([]hub.Device, error) {
 			}
 		}
 	}
-	var devices []hub.Device
+	var readers []routerReader
 	for _, config := range configs {
 		device, err := hub.NewRouter(config.Name, config.Address, nil)
 		if err != nil {
@@ -143,19 +190,14 @@ func routerDevices(databasePath string) ([]hub.Device, error) {
 			// SNMPv3 makes its keys from at least 8 characters (RFC 3414).
 			return nil, fmt.Errorf("the SNMPv3 password of the router %q is shorter than 8 characters; run the installer again to enter it", config.Name)
 		}
-		reader := router.New(config, password)
-		device.Source = reader
-		if asus := router.MeshOf(reader); asus != nil {
-			device.Mesh = asusMesh{asus}
-		}
-		devices = append(devices, device)
+		readers = append(readers, routerReader{device: device, reader: router.New(config, password)})
 	}
-	return devices, nil
+	return readers, nil
 }
 
 // asusMesh shows the nodes of an ASUS router's AiMesh as devices of the hub.
 type asusMesh struct {
-	reader *router.ASUSReader
+	reader router.Mesh
 }
 
 // meshFresh is how old the list of nodes may be for the hub to act on it.
