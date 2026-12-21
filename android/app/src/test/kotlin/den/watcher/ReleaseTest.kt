@@ -1,5 +1,6 @@
 package den.watcher
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -8,6 +9,17 @@ class ReleaseTest {
     // The same key and proof as in the hub's TestReleaseProofMatchesTheApp.
     private val key = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
     private val proof = "8631e5128a994884b4c4b87819685519a205cbe96828ac878a5662eb799b1660"
+
+    @Test
+    fun provesAPushAsTheHubChecksIt() {
+        // The same as in the hub's TestPushProofMatchesTheApp.
+        val body = "{\"now\":1}".toByteArray(Charsets.UTF_8)
+        assertEquals(
+            "1700000000000 f8b42ac3972138c8d2e576db9aef3c81d1b2db76352f8aef234c26f4a4f7b4e9",
+            Release.pushProof(key, 1_700_000_000_000, body),
+        )
+        assertEquals("", Release.pushProof("", 1_700_000_000_000, body))
+    }
 
     @Test
     fun takesTheHubsProof() {

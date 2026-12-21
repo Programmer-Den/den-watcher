@@ -74,7 +74,8 @@ func (h *Hub) ReceiveAway(ctx context.Context, code, key string, push Push) (Pus
 		return PushAnswer{}, ErrUnknownPhone
 	}
 	push.NeedKey = false
-	return h.Receive(ctx, code, push)
+	// The key itself came with it, over the away port's TLS.
+	return h.receive(ctx, code, push, func(*Remote, []byte) error { return nil })
 }
 
 // AwayStatusPath is where a phone or a PC away from home asks how the hub's

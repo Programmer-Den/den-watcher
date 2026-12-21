@@ -129,6 +129,9 @@ func (h *Hub) unsave(ctx context.Context, id string, keepHistory bool, key []byt
 		if _, err := tx.ExecContext(ctx, `DELETE FROM hub_phone_keys_given WHERE key_hash = ?`, keyHash(key)); err != nil {
 			return err
 		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM hub_phone_proven WHERE key_hash = ?`, keyHash(key)); err != nil {
+			return err
+		}
 	}
 	if keepHistory {
 		_, err := tx.ExecContext(ctx, `

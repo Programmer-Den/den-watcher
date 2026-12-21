@@ -224,6 +224,11 @@ type phone struct {
 	// wifiAfter is the phone's time of the newest scan counted, under
 	// pushing.
 	wifiAfter int64
+	// provenAt is the phone's time, in Unix milliseconds, of the newest
+	// proof taken, and proofs the ones taken within proofSlack of it, by
+	// their HMAC, under mu (see takeProof).
+	provenAt int64
+	proofs   map[string]int64
 }
 
 // Collect returns the phone's newest reading, or ErrUnreachable when it has
@@ -337,6 +342,38 @@ func (h *Hub) phoneWith(code string) *Remote {
 // minutes it fetches from a device. It returns the phone's time of the
 // newest minute the hub has.
 func (h *Hub) Receive(ctx context.Context, code string, push Push) (PushAnswer, error) {
+	return h.ReceiveProven(ctx, code, "", nil, push)
+}
+
+// ReceiveProven is Receive for a push at home with the proof the app made
+// of body, the push as sent, with the phone's key (see PushProofHeader),
+// empty when it sent none, as an app without a key or of a version before
+// proofs does. A phone that proved its pushes once is taken only with a
+// proof from then on, so its pairing code, which crosses the home network
+// in clear, is not enough to send in its name; only while it may change its
+// hub, so it can be given its key again, is it taken without one.
+func (h *Hub) ReceiveProven(ctx context.Context, code, proof string, body []byte, push Push) (PushAnswer, error) {
+	return h.receive(ctx, code, push, func(remote *Remote, key []byte) error {
+		if proof == "" {
+			proven, err := h.phoneProven(ctx, key)
+			if err != nil {
+				return err
+			}
+			if proven && remote.phone.released(time.Now()).IsZero() {
+				return ErrUnknownPhone
+			}
+			return nil
+		}
+		if !remote.phone.takeProof(key, proof, body) {
+			return ErrUnknownPhone
+		}
+		return h.notePhoneProven(ctx, key)
+	})
+}
+
+// receive takes a push for the phone with the code once check, given the
+// phone and its key, lets it in.
+func (h *Hub) receive(ctx context.Context, code string, push Push, check func(*Remote, []byte) error) (PushAnswer, error) {
 	values := 0
 	for _, minute := range push.Minutes {
 		values += len(minute.Values)
@@ -351,6 +388,9 @@ func (h *Hub) Receive(ctx context.Context, code string, push Push) (PushAnswer, 
 		return PushAnswer{}, ErrUnknownPhone
 	}
 	key := phoneKey(h.phoneSecret, pairing.Normalize(code))
+	if err := check(remote, key); err != nil {
+		return PushAnswer{}, err
+	}
 	answer, err := remote.phone.receive(ctx, push, time.Now(), key)
 	if err == nil {
 		h.tellAway(&answer, key)

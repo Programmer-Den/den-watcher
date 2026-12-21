@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -965,5 +966,62 @@ func TestKeepPhoneWaitsForARemovedDeviceOfTheSameName(t *testing.T) {
 	h.mu.Unlock()
 	if !found {
 		t.Error("the phone is missing after KeepPhone()")
+	}
+}
+
+func TestAPhoneThatProvedItsPushesNeedsAProofFromThenOn(t *testing.T) {
+	ctx := context.Background()
+	h := openTestHub(t, openTestStore(t), nil)
+	device, err := h.AddPhone(ctx, "Pixel", "7KQM-X2RP")
+	if err != nil {
+		t.Fatalf("AddPhone() error = %v", err)
+	}
+	answer, err := h.Receive(ctx, "7KQM-X2RP", Push{Now: time.Now().Unix(), NeedKey: true})
+	if err != nil || answer.Key == "" {
+		t.Fatalf("first push = %+v, %v; want the key, without a proof", answer, err)
+	}
+	key, _ := hex.DecodeString(answer.Key)
+	proof := func(millis int64, body []byte) string {
+		return strconv.FormatInt(millis, 10) + " " + hex.EncodeToString(pushProof(key, millis, body))
+	}
+	body := []byte(`{"now":1}`)
+	now := time.Now().UnixMilli()
+	if _, err := h.ReceiveProven(ctx, "7KQM-X2RP", proof(now, body), body, Push{Now: 1}); err != nil {
+		t.Fatalf("push with a proof error = %v", err)
+	}
+	for name, test := range map[string]struct{ proof, body string }{
+		"no proof":         {"", `{"now":1}`},
+		"the same again":   {proof(now, body), `{"now":1}`},
+		"of another body":  {proof(now+1, body), `{"now":2}`},
+		"far older":        {proof(now-proofSlack-1, body), `{"now":1}`},
+		"made without key": {strconv.FormatInt(now+2, 10) + " " + hex.EncodeToString(pushProof([]byte("guess"), now+2, body)), `{"now":1}`},
+	} {
+		if _, err := h.ReceiveProven(ctx, "7KQM-X2RP", test.proof, []byte(test.body), Push{Now: 1}); !errors.Is(err, ErrUnknownPhone) {
+			t.Errorf("push with %s error = %v, want %v", name, err, ErrUnknownPhone)
+		}
+	}
+	if _, err := h.ReceiveProven(ctx, "7KQM-X2RP", proof(now-1000, body), body, Push{Now: 1}); err != nil {
+		t.Errorf("push with a proof a second older, as after the clock went back, error = %v", err)
+	}
+	if _, err := h.ReceiveAway(ctx, "7KQM-X2RP", answer.Key, Push{Now: 1}); err != nil {
+		t.Errorf("push to the away port with the key error = %v", err)
+	}
+	// While it may change its hub, it may come without its key, to be given it again.
+	if _, err := h.ReleasePhone(device.ID); err != nil {
+		t.Fatal(err)
+	}
+	if again, err := h.Receive(ctx, "7KQM-X2RP", Push{Now: 1, NeedKey: true}); err != nil || again.Key != answer.Key {
+		t.Errorf("push without a proof while released = %+v, %v; want its key again", again, err)
+	}
+}
+
+func TestPushProofMatchesTheApp(t *testing.T) {
+	key := make([]byte, 32)
+	for i := range key {
+		key[i] = byte(i)
+	}
+	// The same as in the app's ReleaseTest.
+	if got, want := hex.EncodeToString(pushProof(key, 1_700_000_000_000, []byte(`{"now":1}`))), "f8b42ac3972138c8d2e576db9aef3c81d1b2db76352f8aef234c26f4a4f7b4e9"; got != want {
+		t.Errorf("pushProof() = %s, want %s", got, want)
 	}
 }

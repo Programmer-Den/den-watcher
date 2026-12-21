@@ -51,7 +51,7 @@ func (f *fakeHub) AddPhone(_ context.Context, name, code string) (hub.Device, er
 	return hub.Device{ID: strings.ToLower(name), Name: name, Phone: true}, nil
 }
 
-func (f *fakeHub) Receive(_ context.Context, code string, push hub.Push) (hub.PushAnswer, error) {
+func (f *fakeHub) ReceiveProven(_ context.Context, code, _ string, _ []byte, push hub.Push) (hub.PushAnswer, error) {
 	if f.err != nil {
 		return hub.PushAnswer{}, f.err
 	}

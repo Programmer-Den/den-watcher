@@ -103,7 +103,7 @@ func (a *awayHub) ReceiveAway(ctx context.Context, code, key string, push hub.Pu
 	if key != "k1" {
 		return hub.PushAnswer{}, hub.ErrUnknownPhone
 	}
-	return a.Receive(ctx, code, push)
+	return a.ReceiveProven(ctx, code, "", nil, push)
 }
 
 func (a *awayHub) DeviceKey(code, key string) bool {

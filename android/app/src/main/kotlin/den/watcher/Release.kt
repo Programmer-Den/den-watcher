@@ -46,6 +46,23 @@ object Release {
         return java.security.MessageDigest.isEqual(expected, runCatching { hex(proof) }.getOrNull() ?: return false)
     }
 
+    /**
+     * The proof of a push at home with body, sent at millis on the phone's
+     * clock, with the phone's key in hex: "<millis> <HMAC-SHA256 in hex>",
+     * so the pairing code, which crosses the home network in clear, is not
+     * enough to push in the phone's name; empty without a key.
+     */
+    fun pushProof(key: String, millis: Long, body: ByteArray): String {
+        if (!isKey(key)) {
+            return ""
+        }
+        val sum = java.security.MessageDigest.getInstance("SHA-256").digest(body).joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        val mac = Mac.getInstance("HmacSHA256")
+        mac.init(SecretKeySpec(hex(key), "HmacSHA256"))
+        val proof = mac.doFinal("den-watcher push $millis $sum".toByteArray(Charsets.UTF_8))
+        return "$millis " + proof.joinToString("") { "%02x".format(it.toInt() and 0xff) }
+    }
+
     private fun hex(text: String): ByteArray {
         require(text.length % 2 == 0)
         return ByteArray(text.length / 2) { text.substring(it * 2, it * 2 + 2).toInt(16).toByte() }

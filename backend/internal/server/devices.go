@@ -29,8 +29,9 @@ type Hub interface {
 	// AddPhone adds a phone, with the pairing code it shows, which it sends
 	// with every push; a phone has no address.
 	AddPhone(ctx context.Context, name, code string) (hub.Device, error)
-	// Receive takes what the phone with the pairing code pushed.
-	Receive(ctx context.Context, code string, push hub.Push) (hub.PushAnswer, error)
+	// ReceiveProven takes what the phone with the pairing code pushed, with
+	// the proof the app made of the body with its key, if any.
+	ReceiveProven(ctx context.Context, code, proof string, body []byte, push hub.Push) (hub.PushAnswer, error)
 	// SetKind changes what a device is used as.
 	SetKind(ctx context.Context, id string, kind hub.Kind) error
 	// Rename gives a device added on the page another name; its id stays.

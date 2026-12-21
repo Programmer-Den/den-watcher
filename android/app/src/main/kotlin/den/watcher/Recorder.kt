@@ -324,7 +324,7 @@ object Recorder {
             val route = if (choice.collectsRoute) store.routePoints() else emptyList()
             // The key is given only at home, never at the away port.
             val needKey = settings.hubKey.isEmpty() && pin.isEmpty()
-            val answer = Hub.push(url, settings.code, Push.body(now, newest, minutes, needKey, scans, uses, connections, route), pin, key)
+            val answer = Hub.push(url, settings.code, Push.body(now, newest, minutes, needKey, scans, uses, connections, route), pin, key, proofKey = settings.hubKey)
             synchronized(hubLock) {
                 // Another hub was scanned meanwhile, whose pairing starts anew.
                 if (settings.hubAddress != address) {
