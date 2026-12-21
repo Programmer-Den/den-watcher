@@ -2,6 +2,9 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
+// Registers the locales the numbers are formatted in.
+import '../i18n/i18n';
+
 import {
   EnergyPriceService,
   HOURS_PER_MONTH,
@@ -193,7 +196,14 @@ describe('deviceEnergy', () => {
     expect(deviceEnergy(history, 0, 7200)).toEqual({
       wattHours: 20 + 150,
       metrics: ['extra:power/rapl-0-package-0', 'extra:power/nvidia-0'],
+      first: 0,
     });
+    // Measured only from 3600 on within the range.
+    expect(deviceEnergy(history, -3600, 7200)?.first).toBe(0);
+    expect(deviceEnergy(history, 1800, 7200)?.first).toBe(1800);
+    // Measured from the first step on, which starts after from.
+    expect(deviceEnergy(history, -1800, 7200)?.first).toBe(-1800);
+    expect(deviceEnergy(history, -7200, 7200)?.first).toBe(0);
   });
 
   it('is null for a device without power values', () => {

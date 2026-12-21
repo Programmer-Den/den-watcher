@@ -4,7 +4,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { Observable, tap } from 'rxjs';
 
 import { LanguageCode } from '../i18n/i18n';
-import { History, Point } from '../metrics/metrics';
+import { History, Point, Series } from '../metrics/metrics';
 
 /** What a kilowatt-hour costs, as GET and PUT /api/energy-price carry it. */
 export interface EnergyPrice {
@@ -175,7 +175,7 @@ export function deviceEnergy(
   history: History,
   from: number,
   to: number,
-): { wattHours: number; metrics: string[] } | null {
+): { wattHours: number; metrics: string[]; first: number } | null {
   const prefix = 'extra:power/';
   const byId = new Map(
     history.series
@@ -192,5 +192,14 @@ export function deviceEnergy(
       0,
     ),
     metrics: series.map((s) => s.metric),
+    // When its power was first measured within the range; within the first step is from its start,
+    // as the steps need not start at from.
+    first: measuredFrom(series, history.stepSeconds, from, to),
   };
+}
+
+/** When the first point of series is, from `from` when it is within the first step, at most `to`. */
+function measuredFrom(series: Series[], stepSeconds: number, from: number, to: number): number {
+  const first = Math.min(...series.flatMap((s) => s.points.map((p) => p.time)), to);
+  return first < from + stepSeconds ? from : first;
 }
