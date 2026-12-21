@@ -6,6 +6,7 @@ import { catchError, of, switchMap } from 'rxjs';
 import { HubConnection } from '../connection/connection';
 import { DeviceService } from '../devices/devices';
 import { I18n } from '../i18n/i18n';
+import { LocationAccess } from '../location/location-access';
 import { MessageKey } from '../i18n/messages/en';
 import { MapViewport } from '../map/map-view';
 import { MetricsService, TownWiFi, nowSeconds } from '../metrics/metrics';
@@ -41,6 +42,7 @@ export class TownWifi {
   private readonly page = inject(PageVisibility);
   private readonly devices = inject(DeviceService);
   protected readonly i18n = inject(I18n);
+  protected readonly access = inject(LocationAccess);
   protected readonly connection = inject(HubConnection);
   protected readonly LIST_TOWN = LIST_TOWN;
 

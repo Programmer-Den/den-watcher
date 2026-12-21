@@ -177,6 +177,10 @@
     } @else {
       <p class="detail">{{ i18n.t('phoneRoute.none') }}</p>
     }
+  } @else if (failed()) {
+    <p class="detail">
+      {{ i18n.t(access.locked() ? 'locationLock.card' : 'phoneRoute.failed') }}
+    </p>
   } @else {
     <p class="detail">{{ i18n.t('dashboard.loading') }}</p>
   }

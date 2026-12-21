@@ -899,6 +899,9 @@ export const fr: Messages = {
   'locationLock.show': 'Afficher',
   'locationLock.wrong': 'Le mot de passe est faux.',
   'locationLock.failed': 'Le hub n’a pas pu être joint.',
+  'locationLock.card': 'Verrouillé sur ce hub. Saisissez le mot de passe ci-dessus pour le voir.',
+  'phoneRoute.failed': 'Impossible de lire le trajet.',
+  'phoneWifi.failed': 'Impossible de lire les réseaux Wi-Fi du téléphone.',
   'passwordDialog.internetCheck':
     'Changer les cibles de la vérification Internet pour tous les appareils ?',
   'passwordDialog.confirmInternetCheck': 'Changer',

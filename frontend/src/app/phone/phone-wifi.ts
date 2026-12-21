@@ -7,6 +7,7 @@ import { HubConnection } from '../connection/connection';
 import { DeviceService } from '../devices/devices';
 import { HistoryStore } from '../history/history-store';
 import { I18n } from '../i18n/i18n';
+import { LocationAccess } from '../location/location-access';
 import { formatDuration } from '../metrics/format';
 import { MetricsService, PhoneWifi, nowSeconds } from '../metrics/metrics';
 import { PageVisibility } from '../page-visibility';
@@ -92,6 +93,7 @@ export function wifiSegments(wifi: PhoneWifi, networks: WifiNetwork[]): WifiSegm
 export class PhoneWifiCard {
   protected readonly i18n = inject(I18n);
   protected readonly connection = inject(HubConnection);
+  protected readonly access = inject(LocationAccess);
   private readonly metrics = inject(MetricsService);
   private readonly devices = inject(DeviceService);
   private readonly store = inject(HistoryStore);
@@ -139,6 +141,9 @@ export class PhoneWifiCard {
       ? this.i18n.t('format.time')
       : this.timeFormat();
 
+  /** Set while the networks could not be read, as when the locations are locked. */
+  protected readonly failed = signal(false);
+
   constructor() {
     // The id, not the device: the list is read every few seconds, which would read the card again.
     const asked = computed(() => ({ device: this.devices.selectedId(), span: this.store.span() }));
@@ -146,16 +151,23 @@ export class PhoneWifiCard {
       .pipe(
         switchMap(({ device, span }) => {
           this.wifi.set(null);
+          this.failed.set(false);
           this.showAll.set(false);
           return this.page.poll(WIFI_REFRESH_MS, () => {
             const to = nowSeconds();
-            return this.metrics.phoneWifi(to - span, to, device).pipe(catchError(() => of(null)));
+            return this.metrics.phoneWifi(to - span, to, device).pipe(
+              catchError(() => {
+                this.failed.set(true);
+                return of(null);
+              }),
+            );
           });
         }),
         takeUntilDestroyed(),
       )
       .subscribe((wifi) => {
         if (wifi) {
+          this.failed.set(false);
           this.wifi.set(wifi);
         }
       });

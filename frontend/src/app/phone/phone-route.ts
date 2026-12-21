@@ -10,6 +10,7 @@ import type { PasswordDialogData } from '../devices/password-dialog';
 import { MissingParts } from '../update/missing-part';
 import { HistoryStore } from '../history/history-store';
 import { I18n } from '../i18n/i18n';
+import { LocationAccess } from '../location/location-access';
 import { formatDuration } from '../metrics/format';
 import {
   MetricsService,
@@ -190,6 +191,7 @@ export function routeMap(
 export class PhoneRouteCard {
   protected readonly i18n = inject(I18n);
   protected readonly connection = inject(HubConnection);
+  protected readonly access = inject(LocationAccess);
   private readonly metrics = inject(MetricsService);
   private readonly devices = inject(DeviceService);
   private readonly store = inject(HistoryStore);
@@ -344,6 +346,9 @@ export class PhoneRouteCard {
     this.failedTiles.update((failed) => new Set([...failed, href]));
   }
 
+  /** Set while the route could not be read, as when the locations are locked. */
+  protected readonly failed = signal(false);
+
   constructor() {
     // The id, not the device: the list is read every few seconds, which would read the card again.
     const asked = computed(() => ({
@@ -355,17 +360,24 @@ export class PhoneRouteCard {
       .pipe(
         switchMap(({ device, span }) => {
           this.route.set(null);
+          this.failed.set(false);
           this.selectedTime.set(null);
           this.viewport.show([], true);
           return this.page.poll(ROUTE_REFRESH_MS, () => {
             const to = nowSeconds();
-            return this.metrics.phoneRoute(to - span, to, device).pipe(catchError(() => of(null)));
+            return this.metrics.phoneRoute(to - span, to, device).pipe(
+              catchError(() => {
+                this.failed.set(true);
+                return of(null);
+              }),
+            );
           });
         }),
         takeUntilDestroyed(),
       )
       .subscribe((route) => {
         if (route) {
+          this.failed.set(false);
           this.route.set(route);
           this.viewport.show(route.points);
         }

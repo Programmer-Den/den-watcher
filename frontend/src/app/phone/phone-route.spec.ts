@@ -7,6 +7,7 @@ import { of } from 'rxjs';
 import { DeviceService } from '../devices/devices';
 import { MapViewport } from '../map/map-view';
 import { HistoryStore } from '../history/history-store';
+import { LocationAccess } from '../location/location-access';
 import { PhoneRoute, RoutePoint } from '../metrics/metrics';
 import {
   MAP_HEIGHT,
@@ -187,6 +188,18 @@ describe('PhoneRouteCard', () => {
     answer({ from: 0, to: MINUTE, points: [] });
     expect(fixture.nativeElement.textContent).toContain('allow the location all the time');
     expect(fixture.nativeElement.querySelector('svg')).toBeNull();
+  });
+
+  it('says so instead of loading for good when the route is locked or cannot be read', () => {
+    http
+      .expectOne((r) => r.url === '/api/phone/route')
+      .flush({ problem: 'other' }, { status: 500, statusText: 'Error' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Could not read the route.');
+    TestBed.inject(LocationAccess).locked.set(true);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Give the password above');
+    expect(fixture.nativeElement.textContent).not.toContain('Loading');
   });
 
   it('keeps the map and does not read again when the list of devices is read', () => {

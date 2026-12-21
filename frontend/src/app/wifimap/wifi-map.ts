@@ -6,6 +6,7 @@ import { catchError, of, switchMap } from 'rxjs';
 import { HubConnection } from '../connection/connection';
 import { Range } from '../history/history-store';
 import { I18n } from '../i18n/i18n';
+import { LocationAccess } from '../location/location-access';
 import { MetricsService, WiFiPosition, WiFiPositions, nowSeconds } from '../metrics/metrics';
 import { MapViewport } from '../map/map-view';
 import { PageVisibility } from '../page-visibility';
@@ -52,6 +53,7 @@ export class WifiMap {
   private readonly metrics = inject(MetricsService);
   private readonly page = inject(PageVisibility);
   protected readonly i18n = inject(I18n);
+  protected readonly access = inject(LocationAccess);
   protected readonly connection = inject(HubConnection);
 
   /** The map, which opens on all places and keeps the user's zoom as they are read again. */

@@ -196,7 +196,7 @@
     </section>
   }
 } @else if (failed()) {
-  <p class="detail">{{ i18n.t('townWifi.failed') }}</p>
+  <p class="detail">{{ i18n.t(access.locked() ? 'locationLock.card' : 'townWifi.failed') }}</p>
 } @else {
   <p class="detail">{{ i18n.t('dashboard.loading') }}</p>
 }
