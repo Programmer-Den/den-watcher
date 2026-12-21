@@ -22,6 +22,9 @@ CREATE TABLE IF NOT EXISTS hub_phone_secret (
 CREATE TABLE IF NOT EXISTS hub_phone_keys_given (
 	key_hash TEXT PRIMARY KEY
 );
+CREATE TABLE IF NOT EXISTS hub_phone_proven (
+	key_hash TEXT PRIMARY KEY -- a phone that proved its pushes with its key, never taken without a proof again
+);
 `
 
 // readPhoneSecret returns the secret the hub makes each phone's key from,

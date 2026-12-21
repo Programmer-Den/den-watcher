@@ -241,8 +241,8 @@ func New(site Site) http.Handler {
 		if site.Routes != nil {
 			mux.HandleFunc("DELETE /api/phones/{id}/route", changes.deleteRoute(site.Devices, site.Routes))
 		}
-		mux.HandleFunc("POST "+hub.PhoneMinutesPath, pushHandler(func(r *http.Request, push hub.Push) (hub.PushAnswer, error) {
-			return site.Hub.Receive(r.Context(), pairing.Header(r.Header, pairing.CodeHeader), push)
+		mux.HandleFunc("POST "+hub.PhoneMinutesPath, pushHandler(func(r *http.Request, push hub.Push, body []byte) (hub.PushAnswer, error) {
+			return site.Hub.ReceiveProven(r.Context(), pairing.Header(r.Header, pairing.CodeHeader), r.Header.Get(hub.PushProofHeader), body, push)
 		}))
 		if site.Backups != nil {
 			mux.HandleFunc("POST /api/backup", changes.backup)

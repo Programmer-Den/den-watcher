@@ -23,6 +23,9 @@ object Hub {
     /** Carries the phone's key on a push to the away port. */
     const val KEY_HEADER = "Den-Watcher-Phone-Key"
 
+    /** The header a push at home carries its proof in, made with the phone's key (see Release.pushProof). */
+    const val PROOF_HEADER = "Den-Watcher-Phone-Proof"
+
     /**
      * How long the phone waits before it tries the hub again on a network
      * where it did not answer and that is not a usual one, such as a Wi-Fi
@@ -109,7 +112,7 @@ object Hub {
      * with a pin, it trusts only the certificate with that key and sends the
      * phone's key too, which the hub asks for there.
      */
-    fun push(url: String, code: String, body: JSONObject, pin: String = "", key: String = ""): Answer {
+    fun push(url: String, code: String, body: JSONObject, pin: String = "", key: String = "", proofKey: String = ""): Answer {
         val connection = try {
             URL(url).openConnection() as HttpURLConnection
         } catch (_: IOException) {
@@ -132,7 +135,14 @@ object Hub {
             connection.setRequestProperty("Content-Type", "application/json")
             connection.setRequestProperty(Push.CODE_HEADER, code)
             connection.setRequestProperty(Push.OLD_CODE_HEADER, code)
-            connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            val bytes = body.toString().toByteArray(Charsets.UTF_8)
+            // At home, where the code crosses the network in clear; the away port has the key itself.
+            if (pin.isEmpty()) {
+                Release.pushProof(proofKey, System.currentTimeMillis(), bytes).takeIf { it.isNotEmpty() }?.let {
+                    connection.setRequestProperty(PROOF_HEADER, it)
+                }
+            }
+            connection.outputStream.use { it.write(bytes) }
             when (connection.responseCode) {
                 HttpURLConnection.HTTP_OK -> {
                     val answer = connection.inputStream.use { readAtMost(it, MAX_ANSWER_BYTES) }.toString(Charsets.UTF_8)
