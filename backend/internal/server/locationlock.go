@@ -37,15 +37,23 @@ func locationOnly(lock LocationLock, next http.HandlerFunc) http.HandlerFunc {
 		return next
 	}
 	return func(w http.ResponseWriter, r *http.Request) {
-		if lock.Locked() {
-			cookie, err := r.Cookie(locationCookie)
-			if err != nil || !lock.Session(cookie.Value) {
-				writeJSON(w, http.StatusUnauthorized, problemResponse{problemLocationLocked, "where the phones and laptops were is shown only after the password is given; POST /api/location-lock/unlock"})
-				return
-			}
+		if !locationsShown(lock, r) {
+			writeJSON(w, http.StatusUnauthorized, problemResponse{problemLocationLocked, "where the phones and laptops were is shown only after the password is given; POST /api/location-lock/unlock"})
+			return
 		}
 		next(w, r)
 	}
+}
+
+// locationsShown reports whether the browser of r sees where the phones and
+// laptops were: always without lock or while it is not locked, else only
+// with a session.
+func locationsShown(lock LocationLock, r *http.Request) bool {
+	if lock == nil || !lock.Locked() {
+		return true
+	}
+	cookie, err := r.Cookie(locationCookie)
+	return err == nil && lock.Session(cookie.Value)
 }
 
 // locationLockResponse is the body of GET /api/location-lock.
