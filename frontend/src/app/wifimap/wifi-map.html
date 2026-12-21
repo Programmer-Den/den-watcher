@@ -155,7 +155,7 @@
     <p class="detail">{{ i18n.t('wifiPositions.none') }}</p>
   }
 } @else if (failed()) {
-  <p class="detail">{{ i18n.t('wifiPositions.failed') }}</p>
+  <p class="detail">{{ i18n.t(access.locked() ? 'locationLock.card' : 'wifiPositions.failed') }}</p>
 } @else {
   <p class="detail">{{ i18n.t('dashboard.loading') }}</p>
 }

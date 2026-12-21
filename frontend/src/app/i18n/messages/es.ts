@@ -901,6 +901,9 @@ export const es: Messages = {
   'locationLock.show': 'Mostrar',
   'locationLock.wrong': 'La contraseña es incorrecta.',
   'locationLock.failed': 'No se pudo conectar con el hub.',
+  'locationLock.card': 'Bloqueado en este hub. Introduce la contraseña de arriba para verlo.',
+  'phoneRoute.failed': 'No se pudo leer la ruta.',
+  'phoneWifi.failed': 'No se pudieron leer las redes Wi-Fi del teléfono.',
   'passwordDialog.internetCheck':
     '¿Cambiar los destinos de la comprobación de Internet para todos los dispositivos?',
   'passwordDialog.confirmInternetCheck': 'Cambiar',

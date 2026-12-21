@@ -83,6 +83,10 @@
       </div>
       <p class="detail nearby">{{ i18n.t('phoneWifi.nearby') }}</p>
     }
+  } @else if (failed()) {
+    <p class="detail">
+      {{ i18n.t(access.locked() ? 'locationLock.card' : 'phoneWifi.failed') }}
+    </p>
   } @else {
     <p class="detail">{{ i18n.t('dashboard.loading') }}</p>
   }
