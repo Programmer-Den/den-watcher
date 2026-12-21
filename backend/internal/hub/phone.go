@@ -379,6 +379,8 @@ func (p *phone) receive(ctx context.Context, push Push, now time.Time, key []byt
 	}
 	if push.Snapshot != nil {
 		snapshot := *push.Snapshot
+		// As for a reading the hub fetches: the app sends it as it likes.
+		clean(&snapshot, p.minutes.maxEntries)
 		// The newest reading shows when the hub received it, as for a
 		// device whose clock is off.
 		snapshot.Time = now.UTC()

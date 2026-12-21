@@ -244,17 +244,22 @@ func (a *Agent) ask(ctx context.Context) (metrics.Snapshot, error) {
 		ms := float64(took.Microseconds()) / 1000
 		snapshot.ResponseMilliseconds = &ms
 	}
-	// The extras are shown and stored as the device describes them, so they
-	// are cut down to what is safe for that first; its version too, which
-	// the events log keeps.
-	snapshot.Extras = metrics.CleanExtras(snapshot.Extras, a.maxEntries)
+	clean(&snapshot, a.maxEntries)
+	// The hub measures the clock itself over whatever the device sent.
+	snapshot.ClockOffsetSeconds = nil
+	return snapshot, nil
+}
+
+// clean cuts what a device sent down to what is safe to show and store:
+// its extras, which are shown and stored as the device describes them, at
+// most maxEntries of them, the Wi-Fi nearby, its system and its version,
+// which the events log keeps, and the names of its stopped add-ons.
+func clean(snapshot *metrics.Snapshot, maxEntries int) {
+	snapshot.Extras = metrics.CleanExtras(snapshot.Extras, maxEntries)
 	snapshot.WiFiNearby = metrics.CleanNearbyWiFi(snapshot.WiFiNearby)
 	snapshot.System = metrics.CleanSystem(snapshot.System)
 	snapshot.Version = metrics.CleanText(snapshot.Version)
 	snapshot.AddOnsStopped = metrics.CleanAddOnNames(snapshot.AddOnsStopped)
-	// The hub measures the clock itself over whatever the device sent.
-	snapshot.ClockOffsetSeconds = nil
-	return snapshot, nil
 }
 
 // get asks the device at url and reads its JSON answer, of at most limit

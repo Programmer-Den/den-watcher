@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -112,7 +113,7 @@ func TestAPhonesPushIsShownAndItsMinutesStored(t *testing.T) {
 	usage := 3.5
 	push := Push{
 		Now:      phoneNow.Unix(),
-		Snapshot: &metrics.Snapshot{CPU: metrics.CPU{UsagePercent: usage}},
+		Snapshot: &metrics.Snapshot{CPU: metrics.CPU{UsagePercent: usage}, Version: strings.Repeat("9", 1000)},
 		Minutes:  []history.Minute{memoryMinute(minute.Add(-2*time.Minute), 40), memoryMinute(minute.Add(-time.Minute), 41)},
 	}
 	answer, err := h.Receive(ctx, "7kqm-x2rp", push)
@@ -130,6 +131,10 @@ func TestAPhonesPushIsShownAndItsMinutesStored(t *testing.T) {
 	snapshot, err := remote.Agent.Collect(ctx)
 	if err != nil || snapshot.CPU.UsagePercent != usage {
 		t.Errorf("Collect() = %+v, %v; want the pushed reading", snapshot.CPU, err)
+	}
+	// Cleaned as a reading the hub fetches is.
+	if len(snapshot.Version) > metrics.MaxTextLength {
+		t.Errorf("version of the pushed reading is %d long, want it cut to %d", len(snapshot.Version), metrics.MaxTextLength)
 	}
 
 	// The same push again, as when the phone did not get the answer, stores
