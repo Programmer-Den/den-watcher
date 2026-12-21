@@ -1,4 +1,4 @@
-import { DecimalPipe, formatDate } from '@angular/common';
+import { DecimalPipe, formatDate, formatNumber } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { Observable, catchError, forkJoin, map, of, switchMap } from 'rxjs';
@@ -54,6 +54,9 @@ interface Tile {
 /** The stretch of history a device's cost a month is worked out from: the last day. */
 export const ENERGY_SECONDS = 86400;
 
+/** The least time measured that a device's cost a month is told from: an hour. */
+const MIN_ENERGY_SECONDS = 3600;
+
 /** How often the energy of the last day is read again: every 5 minutes, as it changes slowly. */
 const ENERGY_REFRESH_MS = 5 * 60 * 1000;
 
@@ -63,6 +66,8 @@ const NO_POWER_RETRY_MS = 60 * 60 * 1000;
 /** What a device used in the last day by its history, and the names of the values that tell it. */
 interface DayEnergy {
   wattHours: number;
+  /** How many seconds of the last day it is from: all of them, but less for a server measured only for part of it. */
+  seconds: number;
   parts: { label: string; labels?: Record<string, string> }[];
 }
 
@@ -114,9 +119,9 @@ export class Home {
         : this.devices
             .devices()
             .filter((d) => !d.checked && !d.router && d.kind !== 'phone')
-            .map((d) => d.id),
+            .map((d) => ({ id: d.id, pc: d.kind === 'pc' })),
     // The list is read again every few seconds; the energy is read again only when it changes.
-    { equal: (a, b) => a?.join('\n') === b?.join('\n') },
+    { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) },
   );
 
   /** What each device used in the last day, by id; a device without power values is missing. */
@@ -163,15 +168,15 @@ export class Home {
   }
 
   /** What each device used in the last day, from its history; one that cannot be read is left out. */
-  private readEnergy(all: string[]): Observable<Map<string, DayEnergy>> {
-    const ids = all.filter((id) => (this.noPowerUntil.get(id) ?? 0) <= Date.now());
+  private readEnergy(all: { id: string; pc: boolean }[]): Observable<Map<string, DayEnergy>> {
+    const ids = all.filter(({ id }) => (this.noPowerUntil.get(id) ?? 0) <= Date.now());
     if (ids.length === 0) {
       return of(new Map());
     }
     const to = nowSeconds();
     const from = to - ENERGY_SECONDS;
     return forkJoin(
-      ids.map((id) =>
+      ids.map(({ id, pc }) =>
         this.metrics.history(from, to, id, 'extra:power/').pipe(
           map((history): [string, DayEnergy] | null => {
             const used = deviceEnergy(history, from, to);
@@ -183,6 +188,9 @@ export class Home {
                 id,
                 {
                   wattHours: used.wattHours,
+                  // A PC that was off used nothing then; a server not measured yet, as one
+                  // added today, is counted from when it was.
+                  seconds: pc ? ENERGY_SECONDS : to - used.first,
                   parts: used.metrics.map(
                     (metric) => history.extras?.[metric] ?? { label: metric },
                   ),
@@ -199,20 +207,26 @@ export class Home {
   /** What a device's energy of the last day costs a month at the price; null without either. */
   private costOf(day: DayEnergy | undefined): Tile['cost'] {
     const price = this.energy.price();
-    const cost = day
-      ? energyCost((day.wattHours * HOURS_PER_MONTH * 3600) / ENERGY_SECONDS, price)
-      : null;
+    // Too short a time to tell a month by.
+    const cost =
+      day && day.seconds >= MIN_ENERGY_SECONDS
+        ? energyCost((day.wattHours * HOURS_PER_MONTH * 3600) / day.seconds, price)
+        : null;
     if (!day || !price || cost === null) {
       return null;
     }
     const language = this.i18n.language();
     return {
       text: this.i18n.t('home.energyCost', { cost: formatMoney(cost, price.currency, language) }),
-      hint: this.i18n.t('home.energyCostHint', {
-        parts: day.parts.map((p) => localized(p.label, p.labels, language)).join(', '),
-        energy: formatEnergy(day.wattHours, language),
-        price: formatMoney(price.perKwh ?? 0, price.currency, language, 4),
-      }),
+      hint: this.i18n.t(
+        day.seconds < ENERGY_SECONDS ? 'home.energyCostHintSince' : 'home.energyCostHint',
+        {
+          hours: formatNumber(day.seconds / 3600, language, '1.0-0'),
+          parts: day.parts.map((p) => localized(p.label, p.labels, language)).join(', '),
+          energy: formatEnergy(day.wattHours, language),
+          price: formatMoney(price.perKwh ?? 0, price.currency, language, 4),
+        },
+      ),
     };
   }
 

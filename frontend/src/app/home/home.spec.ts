@@ -138,6 +138,47 @@ describe('Home', () => {
     vi.useRealTimers();
   });
 
+  it('tells the cost a month of a server measured only for part of the day by that part', () => {
+    vi.useFakeTimers();
+    TestBed.configureTestingModule({
+      imports: [Home],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    const http = TestBed.inject(HttpTestingController);
+    TestBed.inject(DeviceService).devices.set([DEVICES[1]]);
+    const fixture = TestBed.createComponent(Home);
+    fixture.detectChanges();
+    http.expectOne('/api/energy-price').flush({ perKwh: 0.5, currency: 'EUR' });
+    TestBed.tick();
+    vi.advanceTimersByTime(0);
+
+    // Added 6 hours ago: 0.6 kWh in 6 hours is the same 100 W as a whole day of 2.4 kWh.
+    const read = http.expectOne((r) => r.url === '/api/history');
+    const to = Number(read.request.params.get('to'));
+    read.flush({
+      from: to - ENERGY_SECONDS,
+      to,
+      stepSeconds: 3600,
+      retentionDays: 30,
+      series: [
+        {
+          metric: 'extra:power/raspberry-pi',
+          points: Array.from({ length: 6 }, (_, i) => ({
+            time: to - 6 * 3600 + i * 3600,
+            value: 100,
+          })),
+        },
+      ],
+    });
+    fixture.detectChanges();
+
+    const cost = (fixture.nativeElement as HTMLElement).querySelector('.cost')!;
+    expect(cost.textContent!.trim()).toBe('≈ €36.53 a month in energy');
+    expect(cost.getAttribute('title')).toContain('From the 6 h since its power was first measured');
+    http.match(() => true);
+    vi.useRealTimers();
+  });
+
   it('does not ask a device without power values again for an hour', () => {
     vi.useFakeTimers();
     TestBed.configureTestingModule({
