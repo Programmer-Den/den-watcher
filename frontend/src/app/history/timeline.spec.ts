@@ -33,6 +33,8 @@ describe('Timeline', () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
+    // jsdom refuses to capture a pointer that is only simulated.
+    vi.spyOn(Element.prototype, 'setPointerCapture').mockReturnValue(undefined);
     TestBed.configureTestingModule({
       imports: [Timeline],
       providers: [provideHttpClient(), provideHttpClientTesting()],

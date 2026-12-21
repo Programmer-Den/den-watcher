@@ -165,6 +165,8 @@ describe('LineChart', () => {
     fixture.componentInstance.zoomed.subscribe((stretch) => zoomed.push(stretch));
     const plot = element.querySelector('.plot') as HTMLElement;
     plot.getBoundingClientRect = () => ({ left: 0, width: 600 }) as DOMRect;
+    // jsdom refuses to capture a pointer that is only simulated.
+    plot.setPointerCapture = () => undefined;
     const press = (type: string, clientX: number) =>
       plot.dispatchEvent(new PointerEvent(type, { clientX, pointerType: 'mouse', button: 0 }));
 
