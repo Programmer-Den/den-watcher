@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Programmer-Den/den-watcher/backend/internal/history"
+	"github.com/Programmer-Den/den-watcher/backend/internal/hub"
 )
 
 // WiFiSource reads what the devices' Wi-Fi saw nearby, in steps of whole
@@ -40,8 +41,10 @@ type wifiResponse struct {
 // what the Wi-Fi of each device saw nearby in that range, each access point
 // on its own, so the page can compare them, and which of the routers are
 // devices, from routers when not nil. The range is limited to the
-// retention period and ends now at the latest.
-func wifiHandler(source WiFiSource, routers RouterBoxes, retention time.Duration) http.HandlerFunc {
+// retention period and ends now at the latest. While lock keeps the
+// locations from the browser, only the hub's own Wi-Fi and that of
+// the servers are in it: what a phone or a laptop saw tells where it was.
+func wifiHandler(source WiFiSource, routers RouterBoxes, retention time.Duration, lock LocationLock, devices Devices) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		from, fromErr := strconv.ParseInt(r.URL.Query().Get("from"), 10, 64)
 		to, toErr := strconv.ParseInt(r.URL.Query().Get("to"), 10, 64)
@@ -59,6 +62,9 @@ func wifiHandler(source WiFiSource, routers RouterBoxes, retention time.Duration
 			http.Error(w, "could not read what the Wi-Fi saw", http.StatusInternalServerError)
 			return
 		}
+		if !locationsShown(lock, r) {
+			seen = fixedOnly(seen, devices.List())
+		}
 		response := wifiResponse{From: from, To: to, WiFiHistory: seen}
 		if routers != nil {
 			// Without them the access points are only numbered.
@@ -68,4 +74,45 @@ func wifiHandler(source WiFiSource, routers RouterBoxes, retention time.Duration
 		}
 		writeJSON(w, http.StatusOK, response)
 	}
+}
+
+// fixedOnly returns seen with only the hub and the servers among devices,
+// and only the access points they saw, each first and last seen when they
+// saw it. Phones, PCs and devices removed since are left out.
+func fixedOnly(seen history.WiFiHistory, devices []Device) history.WiFiHistory {
+	fixed := map[string]bool{}
+	for _, d := range devices {
+		if d.Kind == "" || d.Kind == hub.KindServer {
+			fixed[d.ID] = true
+		}
+	}
+	kept := seen
+	kept.Devices = []history.WiFiDevice{}
+	for _, d := range seen.Devices {
+		if fixed[d.Device] {
+			kept.Devices = append(kept.Devices, d)
+		}
+	}
+	kept.AccessPoints = []history.WiFiAccessPoint{}
+	for _, ap := range seen.AccessPoints {
+		var by []history.WiFiSighting
+		ap.FirstSeen, ap.LastSeen = 0, 0
+		for _, s := range ap.SeenBy {
+			if !fixed[s.Device] {
+				continue
+			}
+			by = append(by, s)
+			for _, p := range s.Points {
+				if ap.FirstSeen == 0 || p.Time < ap.FirstSeen {
+					ap.FirstSeen = p.Time
+				}
+				ap.LastSeen = max(ap.LastSeen, p.Time)
+			}
+		}
+		if len(by) > 0 {
+			ap.SeenBy = by
+			kept.AccessPoints = append(kept.AccessPoints, ap)
+		}
+	}
+	return kept
 }

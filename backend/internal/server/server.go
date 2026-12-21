@@ -288,7 +288,7 @@ func New(site Site) http.Handler {
 		}))
 	}
 	if site.WiFi != nil {
-		mux.HandleFunc("GET /api/wifi", wifiHandler(site.WiFi, site.Routers, site.Retention))
+		mux.HandleFunc("GET /api/wifi", wifiHandler(site.WiFi, site.Routers, site.Retention, site.LocationLock, site.Devices))
 	}
 	if site.AppUses != nil {
 		mux.HandleFunc("GET /api/phone/usage", forDevice(site.Devices, func(d Device) http.HandlerFunc {
