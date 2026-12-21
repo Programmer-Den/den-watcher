@@ -107,7 +107,7 @@ func TestLockedLocationsLeaveThePhonesOutOfTheWiFi(t *testing.T) {
 	}
 
 	token, _ := lock.NewSession(context.Background())
-	if got := read(&http.Cookie{Name: locationCookie, Value: token}); len(got.Devices) != 3 || len(got.AccessPoints) != 2 {
+	if got := read(&http.Cookie{Name: locationCookie, Value: token, Secure: true, HttpOnly: true, SameSite: http.SameSiteStrictMode}); len(got.Devices) != 3 || len(got.AccessPoints) != 2 {
 		t.Errorf("with a session = %+v, want every device and access point", got)
 	}
 }
