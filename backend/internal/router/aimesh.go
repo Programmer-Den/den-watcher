@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 	"net/url"
 	"slices"
@@ -239,8 +238,10 @@ var errNodeOffline = errors.New("the main router of the AiMesh reports the node 
 // it, as a node is not asked itself: whether it is online, how it is linked
 // to the mesh and how many clients it has.
 type NodeReader struct {
-	mesh *ASUSReader
-	mac  string
+	mesh interface {
+		MeshNodes() ([]MeshNode, time.Time)
+	}
+	mac string
 }
 
 // Node returns the reader of the node with the hardware address mac in the
@@ -255,7 +256,7 @@ func (a *ASUSReader) Node(mac string) *NodeReader {
 func (r *NodeReader) Collect(context.Context) (metrics.Snapshot, error) {
 	nodes, at := r.mesh.MeshNodes()
 	if at.IsZero() || time.Since(at) > meshStale {
-		return metrics.Snapshot{}, fmt.Errorf("the main router of the AiMesh at %s was not read lately", r.mesh.base)
+		return metrics.Snapshot{}, errors.New("the main router of the AiMesh was not read lately")
 	}
 	i := slices.IndexFunc(nodes, func(n MeshNode) bool { return n.MAC == r.mac })
 	if i < 0 {
@@ -318,11 +319,15 @@ func nodeExtra(node MeshNode) metrics.Extra {
 }
 
 // MeshOf returns the reader of an ASUS router that New returned, whose
-// AiMesh nodes it reads; nil for any other router.
-func MeshOf(reader Reader) *ASUSReader {
+// AiMesh nodes it reads; nil for any other router. A Stored router is not
+// one: whether it is ASUS is in its setting (see Config.Protocol).
+func MeshOf(reader Reader) Mesh {
 	if t, ok := reader.(*throttled); ok {
 		reader = t.reader
 	}
-	asus, _ := reader.(*ASUSReader)
-	return asus
+	if _, ok := reader.(*Stored); ok {
+		return nil
+	}
+	mesh, _ := reader.(Mesh)
+	return mesh
 }
