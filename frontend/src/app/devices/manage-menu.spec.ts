@@ -80,6 +80,7 @@ describe('ManageMenu', () => {
     expect(entries()).toEqual([
       'Add a device',
       'Energy price',
+      'Energy use per month',
       'Internet check = Defaults',
       'Location lock = Off',
       'Backup',
@@ -97,6 +98,7 @@ describe('ManageMenu', () => {
       'Edit devices = 2',
       'Group devices = 1',
       'Energy price',
+      'Energy use per month',
       'Internet check = Own targets',
       'Location lock = Locked',
       'Remote status page = On · port 9443',
@@ -117,6 +119,7 @@ describe('ManageMenu', () => {
     expect(entries()).toEqual([
       'Add a device',
       'Energy price',
+      'Energy use per month',
       'Internet check',
       'Location lock',
       'Backup',

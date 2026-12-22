@@ -17,6 +17,8 @@ import {
   StatusPage,
   Suggestion,
 } from '../app/devices/devices';
+import { MonthEnergy } from '../app/devices/energy-use-dialog';
+import { energyUsed } from '../app/energy/energy-price';
 import { EMPTY_LAYOUT } from '../app/dashboard/page-layout';
 import { History, Series } from '../app/metrics/metrics';
 import { DEMO_BUILD, demoVersion } from './demo-build';
@@ -222,6 +224,9 @@ export class DemoBackend implements HttpBackend {
     }
     if (url.pathname === '/api/wifi/places') {
       return this.places(request);
+    }
+    if (request.method === 'GET' && url.pathname === '/api/energy-use') {
+      return respond(request, { months: demoEnergyUse(now) });
     }
     if (url.pathname === '/api/energy-price') {
       return this.energyPrice(request);
@@ -517,6 +522,34 @@ export function history(machine: DemoMachine, from: number, to: number): History
     series,
     ...(machine.extras ? { extras } : {}),
   };
+}
+
+/** How many months the demo's table of energy use has, this one included. */
+const ENERGY_MONTHS = 11;
+
+/** The energy each value of the power add-ons used per month, newest first, as GET /api/energy-use. */
+export function demoEnergyUse(now: number): MonthEnergy[] {
+  const today = new Date(now * 1000);
+  const monthStart = (ago: number) =>
+    Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - ago) / 1000;
+  const prefix = 'extra:power/';
+  const measured = FLEET.filter((m) =>
+    Object.keys(extraInfoOf(m)).some((metric) => metric.startsWith(prefix)),
+  ).map((m) => ({ device: m.device.id, ...history(m, monthStart(ENERGY_MONTHS - 1), now) }));
+  return Array.from({ length: ENERGY_MONTHS }, (_, ago) => ago).flatMap((ago) => {
+    const from = monthStart(ago);
+    const to = Math.min(monthStart(ago - 1), now);
+    return measured.flatMap(({ device, series, stepSeconds }) =>
+      series
+        .filter((s) => s.metric.startsWith(prefix))
+        .map((s) => ({
+          month: new Date(from * 1000).toISOString().slice(0, 7),
+          device,
+          id: s.metric.slice(prefix.length),
+          wattHours: energyUsed(s.points, stepSeconds, from, to),
+        })),
+    );
+  });
 }
 
 /**

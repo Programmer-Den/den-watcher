@@ -4,6 +4,7 @@ import { firstValueFrom } from 'rxjs';
 
 import { AlertService } from '../app/alerts/alerts';
 import { EMPTY_LAYOUT } from '../app/dashboard/page-layout';
+import { MonthEnergy } from '../app/devices/energy-use-dialog';
 import { DeviceService, LOCAL_DEVICE, problemMessage } from '../app/devices/devices';
 import { I18n } from '../app/i18n/i18n';
 import { fileNameOf } from '../app/history/csv-download';
@@ -77,6 +78,14 @@ describe('DemoBackend', () => {
     } finally {
       localStorage.removeItem(ENERGY_PRICE_STORAGE_KEY);
     }
+  });
+
+  it('has the energy use of several months', async () => {
+    const http = TestBed.inject(HttpClient);
+    const { months } = await firstValueFrom(http.get<{ months: MonthEnergy[] }>('/api/energy-use'));
+    expect(new Set(months.map((m) => m.month)).size).toBe(11);
+    expect(new Set(months.map((m) => m.device)).size).toBeGreaterThan(1);
+    expect(months.every((m) => m.wattHours >= 0)).toBe(true);
   });
 
   it('names the office, which the phone heard in the afternoon, and keeps what a visitor names', async () => {

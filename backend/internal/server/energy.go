@@ -8,6 +8,7 @@ import (
 	"net/http"
 
 	"github.com/Programmer-Den/den-watcher/backend/internal/energy"
+	"github.com/Programmer-Den/den-watcher/backend/internal/history"
 )
 
 // maxEnergyPriceBytes is the largest body of PUT /api/energy-price, which
@@ -55,5 +56,24 @@ func writeEnergyPrice(store EnergyPriceStore) http.HandlerFunc {
 		default:
 			w.WriteHeader(http.StatusNoContent)
 		}
+	}
+}
+
+// energyUseResponse is the body of GET /api/energy-use.
+type energyUseResponse struct {
+	Months []history.MonthEnergy `json:"months"`
+}
+
+// energyUseHandler serves GET /api/energy-use: the energy each value of the
+// devices' power add-ons used per month, newest month first.
+func energyUseHandler(source EnergyUseSource) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		months, err := source.EnergyByMonth(r.Context())
+		if err != nil {
+			slog.Error("read the energy used per month", "error", err)
+			http.Error(w, "could not read the energy used per month", http.StatusInternalServerError)
+			return
+		}
+		writeJSON(w, http.StatusOK, energyUseResponse{months})
 	}
 }

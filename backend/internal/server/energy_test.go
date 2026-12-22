@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/Programmer-Den/den-watcher/backend/internal/energy"
+	"github.com/Programmer-Den/den-watcher/backend/internal/history"
 )
 
 // fakeEnergyPrice keeps a price in memory, refusing the currency "XXX".
@@ -66,5 +67,18 @@ func TestLeavesOutTheEnergyPriceWithoutAStore(t *testing.T) {
 	handler := New(Site{Devices: DeviceList(device(fakeCollector{}, nil)), Files: site})
 	if rec := send(handler, http.MethodPut, "/api/energy-price", `{"currency":"EUR"}`); rec.Code == http.StatusNoContent {
 		t.Errorf("PUT = %d, want it refused", rec.Code)
+	}
+}
+
+type fakeEnergyUse []history.MonthEnergy
+
+func (f fakeEnergyUse) EnergyByMonth(context.Context) ([]history.MonthEnergy, error) { return f, nil }
+
+func TestTellsTheEnergyUsedPerMonth(t *testing.T) {
+	use := fakeEnergyUse{{Month: "2026-12", Device: "nas", ID: "raspberry-pi", WattHours: 1250.5}}
+	handler := New(Site{Devices: DeviceList(device(fakeCollector{}, nil)), EnergyUse: use, Files: site})
+	rec := send(handler, http.MethodGet, "/api/energy-use", "")
+	if want := `{"months":[{"month":"2026-12","device":"nas","id":"raspberry-pi","wattHours":1250.5}]}`; rec.Code != http.StatusOK || strings.TrimSpace(rec.Body.String()) != want {
+		t.Errorf("GET = %d %s, want 200 with %s", rec.Code, rec.Body, want)
 	}
 }

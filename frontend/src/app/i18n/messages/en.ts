@@ -254,6 +254,17 @@ export const en = {
   'energy.failed': 'The price could not be saved. Try again.',
   'energy.range': 'Enter a price from 0 to {max}.',
   'energy.example': '100 W around the clock cost {cost} a month',
+  'energyUse.title': 'Energy use per month',
+  'energyUse.hint':
+    'The energy each device used, as far as its power sensors tell it. Months start and end in UTC.',
+  'energyUse.atPrice': 'Costs are at the current price of {price} per kWh.',
+  'energyUse.noPrice': 'Enter a price under Energy price to see what it cost.',
+  'energyUse.month': 'Month',
+  'energyUse.total': 'All devices',
+  'energyUse.soFar': 'so far',
+  'energyUse.empty':
+    'No device has measured its power yet. The power add-on does, where the machine has a sensor for it.',
+  'energyUse.failed': 'The energy use could not be read.',
   'devices.problem.wrongPassword': 'The password is wrong.',
   'devices.problem.passwordLength': 'The password needs {count} to {max} characters.',
   'devices.problem.name':

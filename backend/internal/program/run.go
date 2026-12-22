@@ -479,6 +479,7 @@ func withHistory(ctx context.Context, sampler *metrics.Sampler, store *history.S
 		Layout:          pageLayout,
 		Places:          wifiPlaces,
 		EnergyPrice:     energyPrice,
+		EnergyUse:       store,
 		LocationLock:    locations,
 		Backups:         store,
 		Events:          happenings,

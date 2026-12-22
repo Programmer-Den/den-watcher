@@ -250,6 +250,17 @@ export const fr: Messages = {
   'energy.failed': 'Le prix n’a pas pu être enregistré. Réessayez.',
   'energy.range': 'Saisissez un prix de 0 à {max}.',
   'energy.example': '100 W en continu coûtent {cost} par mois',
+  'energyUse.title': 'Consommation d’électricité par mois',
+  'energyUse.hint':
+    'L’énergie consommée par chaque appareil, dans la mesure où ses capteurs de puissance l’indiquent. Les mois commencent et finissent en UTC.',
+  'energyUse.atPrice': 'Les coûts sont calculés au prix actuel de {price} par kWh.',
+  'energyUse.noPrice': 'Saisissez un prix sous Prix de l’électricité pour voir ce qu’elle a coûté.',
+  'energyUse.month': 'Mois',
+  'energyUse.total': 'Tous les appareils',
+  'energyUse.soFar': 'jusqu’ici',
+  'energyUse.empty':
+    'Aucun appareil n’a encore mesuré sa puissance. Le module power le fait, si la machine a un capteur pour cela.',
+  'energyUse.failed': 'La consommation d’électricité n’a pas pu être lue.',
   'devices.problem.wrongPassword': 'Le mot de passe est incorrect.',
   'devices.problem.passwordLength': 'Le mot de passe doit comporter de {count} à {max} caractères.',
   'devices.problem.name':

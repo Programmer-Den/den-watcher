@@ -13,6 +13,7 @@ import { DeviceGroups } from './device-groups';
 import { DeviceService, InternetCheck, LOCAL_DEVICE, LocationLock, StatusPage } from './devices';
 import { EditDevicesDialog } from './edit-devices-dialog';
 import { EnergyPriceDialog } from './energy-price-dialog';
+import { EnergyUseDialog } from './energy-use-dialog';
 import { GroupsDialog } from './groups-dialog';
 import { InternetCheckDialog } from './internet-check-dialog';
 import { LocationLockDialog } from './location-lock-dialog';
@@ -30,6 +31,8 @@ interface Entry {
   value?: string;
   badge?: boolean;
   code?: boolean;
+  /** Lets the dialog grow with what it shows, such as a table with a column per device. */
+  wide?: boolean;
 }
 
 /** A group of entries under a heading. */
@@ -47,10 +50,10 @@ interface ManageMenuData {
 /** About as wide as the menu is, to keep it on the screen next to its button. */
 const MENU_WIDTH = 340;
 /**
- * About as tall as the menu is at most, to open it above its button near the bottom: ten entries
+ * About as tall as the menu is at most, to open it above its button near the bottom: eleven entries
  * of 3rem, the Add button, three headings and the padding.
  */
-const MENU_HEIGHT = 10 * 48 + 64 + 3 * 36 + 16;
+const MENU_HEIGHT = 11 * 48 + 64 + 3 * 36 + 16;
 
 /**
  * What can be done with the devices, each in a dialog of its own named after what it does: the
@@ -232,6 +235,7 @@ export class ManageMenu {
                 ? `${formatMoney(price.perKwh, price.currency, this.i18n.language(), 4)}/kWh`
                 : undefined,
           },
+          { label: t('energyUse.title'), dialog: EnergyUseDialog, wide: true },
           {
             label: t('internetCheck.title'),
             dialog: InternetCheckDialog,
@@ -320,6 +324,7 @@ export class ManageMenu {
       autoFocus: 'first-tabbable',
       data: entry.data,
       injector: this.opener.injector,
+      ...(entry.wide && { maxWidth: 'calc(100vw - 32px)' }),
       restoreFocus: this.opener.button,
     });
   }
