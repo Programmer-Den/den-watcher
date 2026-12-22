@@ -129,6 +129,8 @@ export interface DeviceList {
   passwordSet: boolean;
   /** The port the page is reachable on from the network, which a phone's app is given. */
   pagePort?: string;
+  /** Whether it is within the quiet hours, when nobody is told about new alerts. */
+  alertsQuiet?: boolean;
 }
 
 /**
@@ -162,6 +164,15 @@ export interface LocationLock {
   locked: boolean;
   /** Whether this browser gave it, so it sees them while they are locked. */
   unlocked: boolean;
+}
+
+/** The body of GET /api/quiet-hours: the time of each day in which nobody is told about alerts. */
+export interface QuietHours {
+  /** When they start and end on the hub's clock, as HH:MM; both empty while they are off. */
+  from: string;
+  to: string;
+  /** The time of day on the hub now, as HH:MM. */
+  clock: string;
 }
 
 /**
@@ -249,6 +260,8 @@ export class DeviceService {
   readonly passwordSet = signal(false);
   /** The port the page is reachable on from the network; empty until the list is read. */
   readonly pagePort = signal('');
+  /** Whether it is within the quiet hours, when nobody is told about new alerts. */
+  readonly alertsQuiet = signal(false);
   /** Whether the list has been read from the backend at least once. */
   readonly loaded = signal(false);
   readonly selectedId = signal(LOCAL_DEVICE.id);
@@ -313,6 +326,7 @@ export class DeviceService {
         this.devices.set(list.devices);
         this.passwordSet.set(list.passwordSet);
         this.pagePort.set(list.pagePort ?? '');
+        this.alertsQuiet.set(!!list.alertsQuiet);
         this.loaded.set(true);
         if (!list.devices.some((d) => d.id === this.selectedId())) {
           this.selectedId.set(LOCAL_DEVICE.id);
@@ -457,6 +471,19 @@ export class DeviceService {
   /** Lets this browser see where the phones and laptops were while that is locked. */
   unlockLocations(password: string): Observable<void> {
     return this.http.post<void>('/api/location-lock/unlock', { password });
+  }
+
+  /** Reads the quiet hours for alerts. */
+  quietHours(): Observable<QuietHours> {
+    return this.http.get<QuietHours>('/api/quiet-hours');
+  }
+
+  /**
+   * Sets the quiet hours for alerts, guarded by the password for changing devices; empty times turn
+   * them off.
+   */
+  setQuietHours(from: string, to: string, password: string): Observable<void> {
+    return this.http.put<void>('/api/quiet-hours', { from, to, password });
   }
 
   /** Reads whether the hub has a remote status page, and where. */

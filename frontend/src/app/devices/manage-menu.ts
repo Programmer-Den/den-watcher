@@ -10,7 +10,14 @@ import { AddDeviceDialog } from './add-device-dialog';
 import { BackupDialog } from './backup-dialog';
 import { ChangeLogDialog } from './change-log-dialog';
 import { DeviceGroups } from './device-groups';
-import { DeviceService, InternetCheck, LOCAL_DEVICE, LocationLock, StatusPage } from './devices';
+import {
+  DeviceService,
+  InternetCheck,
+  LOCAL_DEVICE,
+  LocationLock,
+  QuietHours,
+  StatusPage,
+} from './devices';
 import { EditDevicesDialog } from './edit-devices-dialog';
 import { EnergyPriceDialog } from './energy-price-dialog';
 import { EnergyUseDialog } from './energy-use-dialog';
@@ -18,6 +25,7 @@ import { GroupsDialog } from './groups-dialog';
 import { InternetCheckDialog } from './internet-check-dialog';
 import { LocationLockDialog } from './location-lock-dialog';
 import { PairingCodeDialog } from './pairing-code-dialog';
+import { QuietHoursDialog } from './quiet-hours-dialog';
 import { StatusPageDialog } from './status-page-dialog';
 
 /**
@@ -50,10 +58,10 @@ interface ManageMenuData {
 /** About as wide as the menu is, to keep it on the screen next to its button. */
 const MENU_WIDTH = 340;
 /**
- * About as tall as the menu is at most, to open it above its button near the bottom: eleven entries
+ * About as tall as the menu is at most, to open it above its button near the bottom: twelve entries
  * of 3rem, the Add button, three headings and the padding.
  */
-const MENU_HEIGHT = 11 * 48 + 64 + 3 * 36 + 16;
+const MENU_HEIGHT = 12 * 48 + 64 + 3 * 36 + 16;
 
 /**
  * What can be done with the devices, each in a dialog of its own named after what it does: the
@@ -191,6 +199,9 @@ export class ManageMenu {
   /** The location lock; null until it is read, and when it cannot be. */
   private readonly locationLock = signal<LocationLock | null>(null);
 
+  /** The quiet hours for alerts; null until they are read, and when they cannot be. */
+  private readonly quietHours = signal<QuietHours | null>(null);
+
   protected readonly add = computed((): Entry => ({
     label: this.i18n.t('devicesDialog.addTitle'),
     dialog: AddDeviceDialog,
@@ -204,6 +215,7 @@ export class ManageMenu {
     const price = this.energy.price();
     const check = this.internetCheck();
     const lock = this.locationLock();
+    const quiet = this.quietHours();
     const status = this.statusPage();
     const code = this.ownCode();
     const sections: Section[] = [
@@ -248,6 +260,16 @@ export class ManageMenu {
             dialog: LocationLockDialog,
             value: lock ? t(lock.locked ? 'manageMenu.locked' : 'manageMenu.off') : undefined,
             badge: !!lock?.locked,
+          },
+          {
+            label: t('quietHours.title'),
+            dialog: QuietHoursDialog,
+            value: quiet
+              ? quiet.from
+                ? `${quiet.from} – ${quiet.to}`
+                : t('manageMenu.off')
+              : undefined,
+            badge: !!quiet?.from,
           },
           ...(status
             ? [
@@ -314,6 +336,13 @@ export class ManageMenu {
         takeUntilDestroyed(),
       )
       .subscribe((lock) => this.locationLock.set(lock));
+    this.devices
+      .quietHours()
+      .pipe(
+        catchError(() => of(null)),
+        takeUntilDestroyed(),
+      )
+      .subscribe((quiet) => this.quietHours.set(quiet));
     this.energy.load();
   }
 

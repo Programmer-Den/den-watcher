@@ -184,6 +184,9 @@ type Site struct {
 	// password while it is on; nil leaves out /api/location-lock and shows
 	// them to everyone.
 	LocationLock LocationLock
+	// QuietHours keeps the time of day in which nobody is told about alerts;
+	// nil leaves out GET and PUT /api/quiet-hours.
+	QuietHours QuietHours
 }
 
 // LayoutStore keeps how the page is arranged, for every browser that opens it.
@@ -268,6 +271,10 @@ func New(site Site) http.Handler {
 			mux.HandleFunc("GET /api/location-lock", locationLockHandler(site.LocationLock))
 			mux.HandleFunc("PUT /api/location-lock", changes.setLocationLock(site.LocationLock))
 			mux.HandleFunc("POST /api/location-lock/unlock", changes.unlockLocations(site.LocationLock))
+		}
+		if site.QuietHours != nil {
+			mux.HandleFunc("GET /api/quiet-hours", quietHoursHandler(site.QuietHours))
+			mux.HandleFunc("PUT /api/quiet-hours", changes.setQuietHours(site.QuietHours))
 		}
 	}
 	// Where the phones and laptops were, behind the password while locked.
@@ -394,12 +401,16 @@ type devicesResponse struct {
 	// PagePort is the port the page is reachable on from the network, which
 	// can differ from the one the browser shows, as behind a proxy.
 	PagePort string `json:"pagePort,omitempty"`
+	// AlertsQuiet is set during the quiet hours: who tells about new alerts
+	// waits until it is gone, then tells about the ones that still last.
+	AlertsQuiet bool `json:"alertsQuiet,omitempty"`
 }
 
 // devicesHandler serves GET /api/devices: the devices the site shows.
 func devicesHandler(site Site) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		response := devicesResponse{Devices: site.Devices.List(), PagePort: site.PagePort}
+		response.AlertsQuiet = site.QuietHours != nil && site.QuietHours.Quiet(time.Now())
 		if site.Password != nil {
 			set, err := site.Password.IsSet(r.Context())
 			if err != nil {

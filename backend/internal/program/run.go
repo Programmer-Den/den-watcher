@@ -32,6 +32,7 @@ import (
 	"github.com/Programmer-Den/den-watcher/backend/internal/pairing"
 	"github.com/Programmer-Den/den-watcher/backend/internal/password"
 	"github.com/Programmer-Den/den-watcher/backend/internal/places"
+	"github.com/Programmer-Den/den-watcher/backend/internal/quiethours"
 	"github.com/Programmer-Den/den-watcher/backend/internal/server"
 	"github.com/Programmer-Den/den-watcher/backend/internal/statuspage"
 	"github.com/Programmer-Den/den-watcher/backend/internal/update"
@@ -395,6 +396,11 @@ func withHistory(ctx context.Context, sampler *metrics.Sampler, store *history.S
 		return server.Site{}, nil, err
 	}
 
+	quiet, err := quiethours.Open(ctx, store.DB())
+	if err != nil {
+		return server.Site{}, nil, err
+	}
+
 	internetChoice, err := netcheck.Open(ctx, store.DB())
 	if err != nil {
 		return server.Site{}, nil, err
@@ -481,6 +487,7 @@ func withHistory(ctx context.Context, sampler *metrics.Sampler, store *history.S
 		EnergyPrice:     energyPrice,
 		EnergyUse:       store,
 		LocationLock:    locations,
+		QuietHours:      quiet,
 		Backups:         store,
 		Events:          happenings,
 		Changes:         changes,

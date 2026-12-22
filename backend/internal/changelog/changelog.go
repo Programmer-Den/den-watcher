@@ -34,6 +34,9 @@ const (
 	// ActionLocationLock is where the phones and laptops were being locked
 	// behind the password, or unlocked; its detail is "on" or "off".
 	ActionLocationLock Action = "locationLock"
+	// ActionQuietHours is the quiet hours for alerts being changed; its
+	// detail is the new ones, as 22:00-07:00, empty when turned off.
+	ActionQuietHours Action = "quietHours"
 	// ActionPassword is the password for changing devices being chosen, with
 	// the first change.
 	ActionPassword Action = "password"
