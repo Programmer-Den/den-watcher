@@ -8,8 +8,9 @@
 // address this PC sends to over the internet. Away from home,
 // it lists how the hub's devices are, as the hub's away port tells the
 // service, the same as the hub's remote status page. It also opens
-// the newest release on GitHub, where the updates are downloaded. The menu's
-// first line and the tooltip name the installed version.
+// the newest release on GitHub, where the updates are downloaded, and shows a
+// notification about each new alert on the hub, which the menu switches off.
+// The menu's first line and the tooltip name the installed version.
 //
 // The installer starts it when someone logs in. The icons are drawn from the
 // website's mascot and theme by cmd/tray-icons before it is built.
@@ -332,17 +333,22 @@ func rank(d awayDevice) int {
 // characters, which Windows cannot show or a NUL would end the line at, and
 // at most 40 characters.
 func menuName(name string) string {
-	name = strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) {
-			return -1
-		}
-		return r
-	}, name)
+	name = printable(name)
 	if runes := []rune(name); len(runes) > 40 {
 		name = string(runes[:39]) + "…"
 	}
 	// A single & underlines the next letter in a Windows menu.
 	return strings.ReplaceAll(name, "&", "&&")
+}
+
+// printable is text without control characters.
+func printable(text string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return -1
+		}
+		return r
+	}, text)
 }
 
 // askPairing asks the service on this PC for its pairing code. An empty code
@@ -415,6 +421,16 @@ type texts struct {
 	// awayHeading takes how many of the hub's devices answer and how many
 	// it has; awayAlerts and awayMore take a count.
 	awayHeading, awayOnline, awayOffline, awayOff, awayAlert, awayAlerts, awayMore string
+	// notifyAlerts names the switch for the notifications about alerts,
+	// hostHub the hub itself, and newAlerts takes how many are new.
+	notifyAlerts, hostHub, newAlerts string
+	// alertKinds are what an alert is about by its kind, with {subject} and
+	// {value}, otherAlert is one of a kind the icon does not know, and
+	// throttling names the conditions of a Raspberry Pi's power supply; all
+	// as on the website.
+	alertKinds map[string]string
+	otherAlert string
+	throttling map[string]string
 	// startFailed and stopFailed take the error.
 	startFailed, stopFailed string
 }
@@ -448,6 +464,25 @@ var translations = map[string]texts{
 		notAnswering: "Running, but not answering", stopped: "Stopped", paused: "Paused", missing: "Not installed",
 		openHub: "Open hub", noHub: "Open hub (no hub has asked yet)", openPage: "Open the page on this PC", updates: "Updates on GitHub",
 		pause: "Pause", resume: "Resume", start: "Start", stopAndExit: "Stop and exit",
+		notifyAlerts: "Notify about alerts", hostHub: "Host Hub", newAlerts: "%d new alerts",
+		alertKinds: map[string]string{
+			"offline":        "Does not answer",
+			"disk":           "Disk {subject} is {value} full",
+			"memory":         "Memory is {value} used",
+			"cpu":            "CPU is {value} busy",
+			"temperature":    "{subject} is at {value}",
+			"throttling":     "Power supply or cooling: {subject}",
+			"smart":          "The SMART check of {subject} failed",
+			"wifi-lookalike": "A network named like {subject} but secured otherwise is nearby",
+			"extra":          "{subject} needs attention",
+		},
+		otherAlert: "Something needs attention",
+		throttling: map[string]string{
+			"undervoltage":         "Undervoltage",
+			"frequencyCapped":      "Clock capped",
+			"throttled":            "Throttled",
+			"softTemperatureLimit": "Soft temperature limit",
+		},
 		startFailed: "Could not start Den-Watcher: %v", stopFailed: "Could not stop Den-Watcher: %v",
 	},
 	"de": {
@@ -459,6 +494,25 @@ var translations = map[string]texts{
 		notAnswering: "Läuft, antwortet aber nicht", stopped: "Gestoppt", paused: "Pausiert", missing: "Nicht installiert",
 		openHub: "Hub öffnen", noHub: "Hub öffnen (noch hat kein Hub gefragt)", openPage: "Seite auf diesem PC öffnen", updates: "Updates auf GitHub",
 		pause: "Pausieren", resume: "Fortsetzen", start: "Starten", stopAndExit: "Stoppen und beenden",
+		notifyAlerts: "Über Alarme benachrichtigen", hostHub: "Host-Hub", newAlerts: "%d neue Alarme",
+		alertKinds: map[string]string{
+			"offline":        "Antwortet nicht",
+			"disk":           "Datenträger {subject} ist zu {value} voll",
+			"memory":         "Arbeitsspeicher ist zu {value} belegt",
+			"cpu":            "CPU ist zu {value} ausgelastet",
+			"temperature":    "{subject} hat {value}",
+			"throttling":     "Stromversorgung oder Kühlung: {subject}",
+			"smart":          "SMART-Prüfung von {subject} nicht bestanden",
+			"wifi-lookalike": "In der Nähe ist ein Netzwerk, das wie {subject} heißt, aber anders gesichert ist",
+			"extra":          "{subject} braucht Aufmerksamkeit",
+		},
+		otherAlert: "Etwas braucht Aufmerksamkeit",
+		throttling: map[string]string{
+			"undervoltage":         "Unterspannung",
+			"frequencyCapped":      "Takt begrenzt",
+			"throttled":            "Gedrosselt",
+			"softTemperatureLimit": "Weiches Temperaturlimit",
+		},
 		startFailed: "Den-Watcher konnte nicht gestartet werden: %v", stopFailed: "Den-Watcher konnte nicht gestoppt werden: %v",
 	},
 	"fr": {
@@ -470,6 +524,25 @@ var translations = map[string]texts{
 		notAnswering: "En marche, mais ne répond pas", stopped: "Arrêté", paused: "En pause", missing: "Non installé",
 		openHub: "Ouvrir le hub", noHub: "Ouvrir le hub (aucun hub n'a encore demandé)", openPage: "Ouvrir la page sur ce PC", updates: "Mises à jour sur GitHub",
 		pause: "Mettre en pause", resume: "Reprendre", start: "Démarrer", stopAndExit: "Arrêter et quitter",
+		notifyAlerts: "Notifier les alertes", hostHub: "Hub hôte", newAlerts: "%d nouvelles alertes",
+		alertKinds: map[string]string{
+			"offline":        "Ne répond pas",
+			"disk":           "Le disque {subject} est plein à {value}",
+			"memory":         "La mémoire est utilisée à {value}",
+			"cpu":            "Le processeur est occupé à {value}",
+			"temperature":    "{subject} est à {value}",
+			"throttling":     "Alimentation ou refroidissement : {subject}",
+			"smart":          "Le contrôle SMART de {subject} a échoué",
+			"wifi-lookalike": "Un réseau nommé comme {subject} mais sécurisé autrement est à proximité",
+			"extra":          "{subject} demande votre attention",
+		},
+		otherAlert: "Quelque chose demande votre attention",
+		throttling: map[string]string{
+			"undervoltage":         "Sous-tension",
+			"frequencyCapped":      "Fréquence plafonnée",
+			"throttled":            "Bridé",
+			"softTemperatureLimit": "Limite de température douce",
+		},
 		startFailed: "Impossible de démarrer Den-Watcher : %v", stopFailed: "Impossible d'arrêter Den-Watcher : %v",
 	},
 	"es": {
@@ -481,6 +554,25 @@ var translations = map[string]texts{
 		notAnswering: "En marcha, pero no responde", stopped: "Detenido", paused: "En pausa", missing: "No instalado",
 		openHub: "Abrir el hub", noHub: "Abrir el hub (ningún hub ha preguntado aún)", openPage: "Abrir la página en este PC", updates: "Actualizaciones en GitHub",
 		pause: "Pausar", resume: "Reanudar", start: "Iniciar", stopAndExit: "Detener y salir",
+		notifyAlerts: "Avisar de las alertas", hostHub: "Hub anfitrión", newAlerts: "%d alertas nuevas",
+		alertKinds: map[string]string{
+			"offline":        "No responde",
+			"disk":           "El disco {subject} está lleno al {value}",
+			"memory":         "La memoria está usada al {value}",
+			"cpu":            "La CPU está ocupada al {value}",
+			"temperature":    "{subject} está a {value}",
+			"throttling":     "Alimentación o refrigeración: {subject}",
+			"smart":          "La comprobación SMART de {subject} falló",
+			"wifi-lookalike": "Hay cerca una red que se llama como {subject} pero con otra seguridad",
+			"extra":          "{subject} requiere atención",
+		},
+		otherAlert: "Algo requiere atención",
+		throttling: map[string]string{
+			"undervoltage":         "Subtensión",
+			"frequencyCapped":      "Frecuencia limitada",
+			"throttled":            "Ralentizado",
+			"softTemperatureLimit": "Límite suave de temperatura",
+		},
 		startFailed: "No se pudo iniciar Den-Watcher: %v", stopFailed: "No se pudo detener Den-Watcher: %v",
 	},
 }
