@@ -253,6 +253,17 @@ export const de: Messages = {
   'energy.failed': 'Der Preis konnte nicht gespeichert werden. Bitte erneut versuchen.',
   'energy.range': 'Gib einen Preis von 0 bis {max} ein.',
   'energy.example': '100 W rund um die Uhr kosten {cost} im Monat',
+  'energyUse.title': 'Stromverbrauch pro Monat',
+  'energyUse.hint':
+    'Die Energie, die jedes Gerät verbraucht hat, soweit seine Leistungssensoren sie messen. Monate beginnen und enden in UTC.',
+  'energyUse.atPrice': 'Die Kosten gelten für den aktuellen Preis von {price} pro kWh.',
+  'energyUse.noPrice': 'Gib unter Strompreis einen Preis ein, um die Kosten zu sehen.',
+  'energyUse.month': 'Monat',
+  'energyUse.total': 'Alle Geräte',
+  'energyUse.soFar': 'bisher',
+  'energyUse.empty':
+    'Noch kein Gerät hat seine Leistung gemessen. Das macht das Power-Add-on, wenn der Rechner einen Sensor dafür hat.',
+  'energyUse.failed': 'Der Stromverbrauch konnte nicht gelesen werden.',
   'devices.problem.wrongPassword': 'Das Passwort ist falsch.',
   'devices.problem.passwordLength': 'Das Passwort braucht {count} bis {max} Zeichen.',
   'devices.problem.name':

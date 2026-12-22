@@ -253,6 +253,17 @@ export const es: Messages = {
   'energy.failed': 'No se pudo guardar el precio. Inténtalo de nuevo.',
   'energy.range': 'Introduce un precio de 0 a {max}.',
   'energy.example': '100 W día y noche cuestan {cost} al mes',
+  'energyUse.title': 'Consumo de electricidad por mes',
+  'energyUse.hint':
+    'La energía que consumió cada dispositivo, según lo que miden sus sensores de potencia. Los meses empiezan y terminan en UTC.',
+  'energyUse.atPrice': 'Los costes se calculan al precio actual de {price} por kWh.',
+  'energyUse.noPrice': 'Introduce un precio en Precio de la electricidad para ver lo que costó.',
+  'energyUse.month': 'Mes',
+  'energyUse.total': 'Todos los dispositivos',
+  'energyUse.soFar': 'hasta ahora',
+  'energyUse.empty':
+    'Ningún dispositivo ha medido aún su potencia. Lo hace el complemento power, si la máquina tiene un sensor para ello.',
+  'energyUse.failed': 'No se pudo leer el consumo de electricidad.',
   'devices.problem.wrongPassword': 'La contraseña no es correcta.',
   'devices.problem.passwordLength': 'La contraseña necesita de {count} a {max} caracteres.',
   'devices.problem.name':

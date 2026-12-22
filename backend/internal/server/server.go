@@ -18,6 +18,7 @@ import (
 	"github.com/Programmer-Den/den-watcher/backend/internal/alerts"
 	"github.com/Programmer-Den/den-watcher/backend/internal/energy"
 	"github.com/Programmer-Den/den-watcher/backend/internal/events"
+	"github.com/Programmer-Den/den-watcher/backend/internal/history"
 	"github.com/Programmer-Den/den-watcher/backend/internal/hub"
 	"github.com/Programmer-Den/den-watcher/backend/internal/lan"
 	"github.com/Programmer-Den/den-watcher/backend/internal/layout"
@@ -128,6 +129,9 @@ type Site struct {
 	// EnergyPrice keeps what a kilowatt-hour costs; nil leaves out GET and
 	// PUT /api/energy-price.
 	EnergyPrice EnergyPriceStore
+	// EnergyUse tells the energy the devices used per month; nil leaves out
+	// GET /api/energy-use.
+	EnergyUse EnergyUseSource
 	// Prometheus adds GET /metrics, the usage of every device for
 	// Prometheus, from PROMETHEUS.
 	Prometheus bool
@@ -205,6 +209,12 @@ type PlaceStore interface {
 type EnergyPriceStore interface {
 	Read(ctx context.Context) (energy.Price, error)
 	Write(ctx context.Context, price energy.Price) error
+}
+
+// EnergyUseSource tells the energy each value of the devices' power add-ons
+// used per month.
+type EnergyUseSource interface {
+	EnergyByMonth(ctx context.Context) ([]history.MonthEnergy, error)
 }
 
 // AlertLog tells the newest alerts of every device.
@@ -339,6 +349,9 @@ func New(site Site) http.Handler {
 	if site.EnergyPrice != nil {
 		mux.HandleFunc("GET /api/energy-price", readEnergyPrice(site.EnergyPrice))
 		mux.HandleFunc("PUT /api/energy-price", writeEnergyPrice(site.EnergyPrice))
+	}
+	if site.EnergyUse != nil {
+		mux.HandleFunc("GET /api/energy-use", energyUseHandler(site.EnergyUse))
 	}
 	if site.Update != nil {
 		mux.HandleFunc("GET /api/update", func(w http.ResponseWriter, _ *http.Request) {
