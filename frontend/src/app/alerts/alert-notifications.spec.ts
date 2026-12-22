@@ -137,6 +137,24 @@ describe('AlertNotifications', () => {
     ]);
   });
 
+  it('waits in the quiet hours and then tells about the alerts that still last', async () => {
+    const notifications = setUp();
+    await notifications.set('started');
+    read([]);
+
+    devices.alertsQuiet.set(true);
+    read([disk, { ...disk, id: 2, subject: '/data' }]);
+    read([disk]);
+    expect(FakeNotification.shown).toEqual([]);
+
+    devices.alertsQuiet.set(false);
+    read([disk]);
+    read([disk]);
+    expect(FakeNotification.shown).toEqual([
+      { title: 'NAS', body: 'Warning: Disk / is 91 % full', tag: 'den-watcher-alert-1' },
+    ]);
+  });
+
   it('tells about the end of an alert when asked to, not about a device removed', async () => {
     const notifications = setUp();
     await notifications.set('startedAndEnded');

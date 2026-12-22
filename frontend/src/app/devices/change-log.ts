@@ -19,6 +19,7 @@ export type ChangeAction =
   | 'internetCheck'
   | 'deleteRoute'
   | 'locationLock'
+  | 'quietHours'
   | 'password'
   | 'wrongPassword';
 
@@ -145,6 +146,10 @@ export class ChangeLog {
         return this.i18n.t(
           detail === 'on' ? 'changeLog.locationLockOn' : 'changeLog.locationLockOff',
         );
+      case 'quietHours':
+        return detail
+          ? this.i18n.t('changeLog.quietHours', { hours: detail.replace('-', ' – ') })
+          : this.i18n.t('changeLog.quietHoursOff');
       case 'wrongPassword':
         return this.i18n.t(name ? 'changeLog.wrongPasswordFor' : 'changeLog.wrongPassword', {
           name,

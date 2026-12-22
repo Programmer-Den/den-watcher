@@ -29,7 +29,8 @@ export interface PasswordDialogData {
     | 'statusPassword'
     | 'internetCheck'
     | 'deleteRoute'
-    | 'locationLock';
+    | 'locationLock'
+    | 'quietHours';
   /** The name of the device that is changed; empty for a backup and the status page's password. */
   deviceName: string;
   /** For renaming: the new name. */
@@ -126,6 +127,8 @@ export class PasswordDialog {
         return this.i18n.t('passwordDialog.internetCheck');
       case 'deleteRoute':
         return this.i18n.t('passwordDialog.deleteRoute', { device, day: this.data.day ?? '' });
+      case 'quietHours':
+        return this.i18n.t('passwordDialog.quietHours');
       case 'locationLock':
         return this.i18n.t(
           this.data.locked ? 'passwordDialog.locationLock' : 'passwordDialog.locationUnlock',
@@ -143,6 +146,7 @@ export class PasswordDialog {
         return this.i18n.t('passwordDialog.confirmRename');
       case 'kind':
       case 'pairing':
+      case 'quietHours':
         return this.i18n.t('passwordDialog.confirmKind');
       case 'release':
         return this.i18n.t('passwordDialog.confirmRelease');

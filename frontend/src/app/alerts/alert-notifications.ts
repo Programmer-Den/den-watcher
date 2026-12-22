@@ -77,6 +77,7 @@ export class AlertNotifications {
         return;
       }
       const active = this.alerts.active();
+      this.devices.alertsQuiet();
       untracked(() => this.compare(active));
     });
   }
@@ -105,6 +106,11 @@ export class AlertNotifications {
   /** Tells about the alerts that started, and those that ended, since the last read. */
   private compare(active: readonly Alert[]): void {
     const previous = this.known;
+    // In the quiet hours the last alerts told about are kept, so once they are over, the new ones
+    // that still last are told about then.
+    if (previous !== null && this.devices.alertsQuiet()) {
+      return;
+    }
     this.known = new Map(active.map((a) => [a.id, a]));
     // The alerts that lasted when the page was opened are on the page already.
     if (previous === null || !this.on() || this.document.hasFocus()) {
