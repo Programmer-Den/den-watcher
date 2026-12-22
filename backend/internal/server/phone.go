@@ -179,6 +179,11 @@ func pushHandler(receive func(r *http.Request, push hub.Push, body []byte) (hub.
 			writeJSON(w, http.StatusOK, answer)
 		case errors.Is(err, hub.ErrUnknownPhone):
 			wrongCode(w, r)
+		case errors.Is(err, hub.ErrStaleProof):
+			// The app makes the proof again with the hub's time, the Date of
+			// this answer.
+			pairing.SetHeader(w.Header(), pairing.ProblemHeader, "stale")
+			http.Error(w, err.Error(), http.StatusForbidden)
 		case errors.Is(err, hub.ErrPushTooLarge):
 			writeJSON(w, http.StatusRequestEntityTooLarge, problemResponse{problemRequest, err.Error()})
 		default:

@@ -239,11 +239,10 @@ type phone struct {
 	// wifiAfter is the phone's time of the newest scan counted, under
 	// pushing.
 	wifiAfter int64
-	// provenAt is the phone's time, in Unix milliseconds, of the newest
-	// proof taken, and proofs the ones taken within proofSlack of it, by
-	// their HMAC, under mu (see takeProof).
-	provenAt int64
-	proofs   map[string]int64
+	// started is when the hub began to take its pushes, and proofs when the
+	// proofs of late were taken, by their HMAC, under mu (see takeProof).
+	started time.Time
+	proofs  map[string]time.Time
 }
 
 // Collect returns the phone's newest reading, or ErrUnreachable when it has
@@ -366,10 +365,14 @@ func (h *Hub) Receive(ctx context.Context, code string, push Push) (PushAnswer, 
 // proofs does. A phone that proved its pushes once is taken only with a
 // proof from then on, so its pairing code, which crosses the home network
 // in clear, is not enough to send in its name; only while it may change its
-// hub, so it can be given its key again, is it taken without one.
+// hub, so it can be given its key again, is it taken without one. A proof
+// made with another key counts as none: an app whose hub lost its database
+// still has the key of the one before. A right one that is stale is
+// ErrStaleProof.
 func (h *Hub) ReceiveProven(ctx context.Context, code, proof string, body []byte, push Push) (PushAnswer, error) {
 	return h.receive(ctx, code, push, func(remote *Remote, key []byte) error {
-		if proof == "" {
+		millis, mac, right := proves(key, proof, body)
+		if !right {
 			proven, err := h.phoneProven(ctx, key)
 			if err != nil {
 				return err
@@ -379,8 +382,8 @@ func (h *Hub) ReceiveProven(ctx context.Context, code, proof string, body []byte
 			}
 			return nil
 		}
-		if !remote.phone.takeProof(key, proof, body) {
-			return ErrUnknownPhone
+		if !remote.phone.takeProof(millis, mac, time.Now()) {
+			return ErrStaleProof
 		}
 		return h.notePhoneProven(ctx, key)
 	})

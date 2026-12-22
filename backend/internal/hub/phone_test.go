@@ -12,6 +12,7 @@ import (
 
 	"github.com/Programmer-Den/den-watcher/backend/internal/history"
 	"github.com/Programmer-Den/den-watcher/backend/internal/metrics"
+	"github.com/Programmer-Den/den-watcher/backend/internal/pairing"
 )
 
 // pushedMinutes returns the memory values the hub stored of device, by the
@@ -989,19 +990,31 @@ func TestAPhoneThatProvedItsPushesNeedsAProofFromThenOn(t *testing.T) {
 	if _, err := h.ReceiveProven(ctx, "7KQM-X2RP", proof(now, body), body, Push{Now: 1}); err != nil {
 		t.Fatalf("push with a proof error = %v", err)
 	}
-	for name, test := range map[string]struct{ proof, body string }{
-		"no proof":         {"", `{"now":1}`},
-		"the same again":   {proof(now, body), `{"now":1}`},
-		"of another body":  {proof(now+1, body), `{"now":2}`},
-		"far older":        {proof(now-proofSlack-1, body), `{"now":1}`},
-		"made without key": {strconv.FormatInt(now+2, 10) + " " + hex.EncodeToString(pushProof([]byte("guess"), now+2, body)), `{"now":1}`},
+	window := pairing.ProofWindow.Milliseconds()
+	for name, test := range map[string]struct {
+		proof, body string
+		want        error
+	}{
+		"no proof":                {"", `{"now":1}`, ErrUnknownPhone},
+		"the same again":          {proof(now, body), `{"now":1}`, ErrStaleProof},
+		"of another body":         {proof(now+1, body), `{"now":2}`, ErrUnknownPhone},
+		"from before the start":   {proof(now-60_000, body), `{"now":1}`, ErrStaleProof},
+		"by a clock a day ahead":  {proof(now+24*3600*1000, body), `{"now":1}`, ErrStaleProof},
+		"by a clock a day behind": {proof(now-24*3600*1000, body), `{"now":1}`, ErrStaleProof},
+		"made without key":        {strconv.FormatInt(now+2, 10) + " " + hex.EncodeToString(pushProof([]byte("guess"), now+2, body)), `{"now":1}`, ErrUnknownPhone},
 	} {
-		if _, err := h.ReceiveProven(ctx, "7KQM-X2RP", test.proof, []byte(test.body), Push{Now: 1}); !errors.Is(err, ErrUnknownPhone) {
-			t.Errorf("push with %s error = %v, want %v", name, err, ErrUnknownPhone)
+		if _, err := h.ReceiveProven(ctx, "7KQM-X2RP", test.proof, []byte(test.body), Push{Now: 1}); !errors.Is(err, test.want) {
+			t.Errorf("push with a proof %s error = %v, want %v", name, err, test.want)
 		}
 	}
-	if _, err := h.ReceiveProven(ctx, "7KQM-X2RP", proof(now-1000, body), body, Push{Now: 1}); err != nil {
-		t.Errorf("push with a proof a second older, as after the clock went back, error = %v", err)
+	// Once the hub runs for longer, the clocks may be off by the window.
+	h.mu.Lock()
+	h.phoneWith("7KQMX2RP").phone.started = time.Now().Add(-time.Hour)
+	h.mu.Unlock()
+	for _, off := range []int64{-window + 5000, window - 5000} {
+		if _, err := h.ReceiveProven(ctx, "7KQM-X2RP", proof(now+off, body), body, Push{Now: 1}); err != nil {
+			t.Errorf("push with a proof %d ms off error = %v", off, err)
+		}
 	}
 	if _, err := h.ReceiveAway(ctx, "7KQM-X2RP", answer.Key, Push{Now: 1}); err != nil {
 		t.Errorf("push to the away port with the key error = %v", err)
@@ -1012,6 +1025,22 @@ func TestAPhoneThatProvedItsPushesNeedsAProofFromThenOn(t *testing.T) {
 	}
 	if again, err := h.Receive(ctx, "7KQM-X2RP", Push{Now: 1, NeedKey: true}); err != nil || again.Key != answer.Key {
 		t.Errorf("push without a proof while released = %+v, %v; want its key again", again, err)
+	}
+}
+
+func TestAPhoneWithTheKeyOfALostHubPushesWithItsCode(t *testing.T) {
+	ctx := context.Background()
+	h := openTestHub(t, openTestStore(t), nil)
+	if _, err := h.AddPhone(ctx, "Pixel", "7KQM-X2RP"); err != nil {
+		t.Fatalf("AddPhone() error = %v", err)
+	}
+	body := []byte(`{"now":1}`)
+	now := time.Now().UnixMilli()
+	for i := range int64(2) {
+		old := strconv.FormatInt(now+i, 10) + " " + hex.EncodeToString(pushProof([]byte("the lost hub's key"), now+i, body))
+		if _, err := h.ReceiveProven(ctx, "7KQM-X2RP", old, body, Push{Now: 1}); err != nil {
+			t.Errorf("push %d with a proof of the old key error = %v; want it taken by its code", i, err)
+		}
 	}
 }
 

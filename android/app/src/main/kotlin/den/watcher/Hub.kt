@@ -26,6 +26,13 @@ object Hub {
     /** The header a push at home carries its proof in, made with the phone's key (see Release.pushProof). */
     const val PROOF_HEADER = "Den-Watcher-Phone-Proof"
 
+    /** With the answer 403, "stale" for a right proof too far off the hub's clock, or sent before. */
+    private const val PROBLEM_HEADER = "Den-Watcher-Pairing"
+
+    /** How far the hub's clock is ahead of the phone's, in milliseconds, once it refused a proof as stale. */
+    @Volatile
+    private var proofSkew = 0L
+
     /**
      * How long the phone waits before it tries the hub again on a network
      * where it did not answer and that is not a usual one, such as a Wi-Fi
@@ -111,9 +118,19 @@ object Hub {
     /**
      * Sends body to url with the phone's pairing code. To the away port,
      * with a pin, it trusts only the certificate with that key and sends the
-     * phone's key too, which the hub asks for there.
+     * phone's key too, which the hub asks for there. At home, it proves the
+     * push with proofKey, and once more with the hub's time when the hub
+     * says the proof is too far off its clock.
      */
-    fun push(url: String, code: String, body: JSONObject, pin: String = "", key: String = "", proofKey: String = ""): Answer {
+    fun push(
+        url: String,
+        code: String,
+        body: JSONObject,
+        pin: String = "",
+        key: String = "",
+        proofKey: String = "",
+        again: Boolean = false,
+    ): Answer {
         val connection = try {
             URL(url).openConnection() as HttpURLConnection
         } catch (_: IOException) {
@@ -139,7 +156,7 @@ object Hub {
             val bytes = body.toString().toByteArray(Charsets.UTF_8)
             // At home, where the code crosses the network in clear; the away port has the key itself.
             if (pin.isEmpty()) {
-                Release.pushProof(proofKey, System.currentTimeMillis(), bytes).takeIf { it.isNotEmpty() }?.let {
+                Release.pushProof(proofKey, System.currentTimeMillis() + proofSkew, bytes).takeIf { it.isNotEmpty() }?.let {
                     connection.setRequestProperty(PROOF_HEADER, it)
                 }
             }
@@ -163,7 +180,13 @@ object Hub {
                         AlertNotice.parse(json),
                     )
                 }
-                HttpURLConnection.HTTP_FORBIDDEN -> Answer.Failed(Problem.NOT_ADDED)
+                HttpURLConnection.HTTP_FORBIDDEN ->
+                    if (!again && pin.isEmpty() && connection.getHeaderField(PROBLEM_HEADER) == "stale" && connection.date > 0) {
+                        proofSkew = connection.date - System.currentTimeMillis()
+                        push(url, code, body, proofKey = proofKey, again = true)
+                    } else {
+                        Answer.Failed(Problem.NOT_ADDED)
+                    }
                 HTTP_TOO_MANY_REQUESTS -> Answer.Failed(Problem.TOO_MANY)
                 else -> Answer.Failed(Problem.REFUSED)
             }

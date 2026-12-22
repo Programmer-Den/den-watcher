@@ -488,7 +488,7 @@ func (h *Hub) start(device Device, fixed bool, own []netip.Addr) {
 	var pushed *phone
 	switch {
 	case kind == KindPhone && device.Address == "":
-		pushed = &phone{minutes: &fetcher{store: h.store, device: device.ID, maxEntries: h.historyEntries, retention: h.retention}, retention: h.phoneRetention}
+		pushed = &phone{minutes: &fetcher{store: h.store, device: device.ID, maxEntries: h.historyEntries, retention: h.retention}, retention: h.phoneRetention, started: time.Now()}
 		device.Phone, device.Source = true, pushed
 	case kind == KindPhone:
 		// Kept from a phone removed with its history, whose name a device

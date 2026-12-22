@@ -5,9 +5,13 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
+
+	"github.com/Programmer-Den/den-watcher/backend/internal/pairing"
 )
 
 // PushProofHeader is sent by an app that has the phone's key with each push
@@ -25,36 +29,54 @@ func pushProof(key []byte, millis int64, body []byte) []byte {
 	return mac.Sum(nil)
 }
 
-// proofSlack is how much older than the newest proof taken of a phone
-// another may be, as the phone's clock may be set back a little: a push
-// read off the network can be sent again only within it, and only once.
-const proofSlack = 10 * 60 * 1000
+// ErrStaleProof is a push with a right proof made more than
+// pairing.ProofWindow off the hub's clock, before the hub started, or taken
+// before. The app makes it again with the hub's time (the Date of the
+// answer).
+var ErrStaleProof = errors.New("the proof of the push is too far off the hub's clock, or was sent before; the app sends a new one")
 
-// takeProof reports whether proof is that of body with key, at most
-// proofSlack older than the newest proof taken of the phone and not taken
-// before, and keeps it as taken.
-func (p *phone) takeProof(key []byte, proof string, body []byte) bool {
-	text, mac, ok := strings.Cut(proof, " ")
+// startSlack is how much older than the hub's start a proof may be, as the
+// app may make it with the Date of an answer, which is in whole seconds.
+const startSlack = 2 * time.Second
+
+// proves reports whether proof is that of body with key, whenever it was
+// made, and returns its time and HMAC.
+func proves(key []byte, proof string, body []byte) (millis int64, mac string, ok bool) {
+	text, hexMAC, found := strings.Cut(proof, " ")
 	millis, err := strconv.ParseInt(text, 10, 64)
-	given, hexErr := hex.DecodeString(mac)
-	if !ok || err != nil || hexErr != nil || !hmac.Equal(given, pushProof(key, millis, body)) {
-		return false
+	given, hexErr := hex.DecodeString(hexMAC)
+	if !found || err != nil || hexErr != nil || !hmac.Equal(given, pushProof(key, millis, body)) {
+		return 0, "", false
 	}
+	return millis, string(given), true
+}
+
+// takeProof keeps the proof made at millis with the HMAC mac as taken, seen
+// at now, and reports false for one that is stale (see ErrStaleProof). So a
+// push read off the network cannot be sent again: not while the hub runs, as
+// the proofs taken are kept, and not after a restart, which forgets them, as
+// the ones made before it are refused.
+func (p *phone) takeProof(millis int64, mac string, now time.Time) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if _, taken := p.proofs[string(given)]; taken || millis < p.provenAt-proofSlack {
+	// By how long the hub runs, not by when it started, as the clock of a
+	// Raspberry Pi is set only after the start.
+	oldest := min(pairing.ProofWindow, now.Sub(p.started)+startSlack)
+	if age := now.Sub(time.UnixMilli(millis)); age > oldest || age < -pairing.ProofWindow {
 		return false
 	}
-	p.provenAt = max(p.provenAt, millis)
-	if p.proofs == nil {
-		p.proofs = map[string]int64{}
+	if _, taken := p.proofs[mac]; taken {
+		return false
 	}
 	for old, at := range p.proofs {
-		if at < p.provenAt-proofSlack {
+		if now.Sub(at) > 2*pairing.ProofWindow {
 			delete(p.proofs, old)
 		}
 	}
-	p.proofs[string(given)] = millis
+	if p.proofs == nil {
+		p.proofs = map[string]time.Time{}
+	}
+	p.proofs[mac] = now
 	return true
 }
 
