@@ -70,6 +70,13 @@ describe('ManageMenu', () => {
       .flush({ enabled: statusEnabled, port: '9443', passwordSet: false });
     http.expectOne('/api/internet-check').flush({ targets: [], chosen, defaults: [], max: 4 });
     http.expectOne('/api/location-lock').flush({ locked, unlocked: false });
+    http
+      .expectOne('/api/quiet-hours')
+      .flush(
+        locked
+          ? { from: '22:00', to: '07:00', clock: '12:00' }
+          : { from: '', to: '', clock: '12:00' },
+      );
     http.expectOne('/api/energy-price').flush({ perKwh: null, currency: 'EUR' });
   }
 
@@ -82,6 +89,7 @@ describe('ManageMenu', () => {
       'Energy price',
       'Internet check = Defaults',
       'Location lock = Off',
+      'Quiet hours for alerts = Off',
       'Backup',
       'Changes made with the password',
     ]);
@@ -99,6 +107,7 @@ describe('ManageMenu', () => {
       'Energy price',
       'Internet check = Own targets',
       'Location lock = Locked',
+      'Quiet hours for alerts = 22:00 – 07:00',
       'Remote status page = On · port 9443',
       "This device's pairing code = 7KQM-X2RP",
       'Backup',
@@ -112,6 +121,7 @@ describe('ManageMenu', () => {
     http.expectOne('/api/status-page').flush('no', { status: 404, statusText: 'Not Found' });
     http.expectOne('/api/internet-check').flush('no', { status: 404, statusText: 'Not Found' });
     http.expectOne('/api/location-lock').flush('no', { status: 404, statusText: 'Not Found' });
+    http.expectOne('/api/quiet-hours').flush('no', { status: 404, statusText: 'Not Found' });
     http.expectOne('/api/energy-price').flush('no', { status: 404, statusText: 'Not Found' });
 
     expect(entries()).toEqual([
@@ -119,6 +129,7 @@ describe('ManageMenu', () => {
       'Energy price',
       'Internet check',
       'Location lock',
+      'Quiet hours for alerts',
       'Backup',
       'Changes made with the password',
     ]);
@@ -130,6 +141,7 @@ describe('ManageMenu', () => {
     http.expectOne('/api/status-page').flush({ enabled: false, passwordSet: false });
     http.expectOne('/api/internet-check').flush('no', { status: 404, statusText: 'Not Found' });
     http.expectOne('/api/location-lock').flush('no', { status: 404, statusText: 'Not Found' });
+    http.expectOne('/api/quiet-hours').flush('no', { status: 404, statusText: 'Not Found' });
     http.expectOne('/api/energy-price').flush({ perKwh: 0.32, currency: 'EUR' });
 
     expect(entries()).toContain('Energy price = €0.32/kWh');
