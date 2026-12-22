@@ -60,6 +60,9 @@ type Config struct {
 	Address string
 	// User is the login, for the protocols that need one.
 	User string
+	// HTTPS is an ASUS router read over HTTPS, written https:// before the
+	// address.
+	HTTPS bool
 }
 
 // NeedsLogin reports whether the protocol needs a user and password.
@@ -84,7 +87,7 @@ var userPattern = regexp.MustCompile(`^[^\s@=,:]{1,64}$`)
 
 // ParseConfigs reads the routers from a comma-separated list of entries such
 // as "Router=upnp:192.168.1.1", "Router=asus:admin@192.168.1.1",
-// "Router=snmp:192.168.1.1", "Router=snmpv3:monitor@192.168.1.1" or
+// "Router=asus:admin@https://192.168.1.1:8443", "Router=snmp:192.168.1.1", "Router=snmpv3:monitor@192.168.1.1" or
 // "Router=fritzbox:monitor@192.168.178.1".
 func ParseConfigs(value string) ([]Config, error) {
 	var configs []Config
@@ -121,6 +124,9 @@ func parseConfig(entry string) (Config, error) {
 			return Config{}, fmt.Errorf("give the router's user before its address, such as %s:admin@192.168.1.1", config.Protocol)
 		}
 		config.User, address = user, host
+	}
+	if config.Protocol == ASUS {
+		address, config.HTTPS = strings.CutPrefix(address, "https://")
 	}
 	if !hostPattern.MatchString(address) {
 		return Config{}, errors.New("the address must be the router's host name or IP address, such as 192.168.1.1")
@@ -200,7 +206,11 @@ type Reader interface {
 func New(config Config, password string) Reader {
 	switch config.Protocol {
 	case ASUS:
-		return everyInterval(NewASUS(config.Address, config.User, password), asusInterval)
+		address := config.Address
+		if config.HTTPS {
+			address = "https://" + address
+		}
+		return everyInterval(NewASUS(address, config.User, password), asusInterval)
 	case SNMP:
 		if password == "" {
 			password = "public"

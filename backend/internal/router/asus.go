@@ -1,7 +1,10 @@
 package router
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
+	"crypto/tls"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -73,9 +76,49 @@ type ASUSReader struct {
 }
 
 // NewASUS returns a reader for the ASUS router at address (host or
-// host:port) with the login of its web interface.
+// host:port) with the login of its web interface. An address that starts
+// with https:// is read over HTTPS, so the password does not cross the
+// network in plain text.
 func NewASUS(address, user, password string) *ASUSReader {
-	return &ASUSReader{base: "http://" + address, user: user, password: password, client: lan.NewClient(lan.Control, requestTimeout)}
+	client := lan.NewClient(lan.Control, requestTimeout)
+	base, secure := address, strings.HasPrefix(address, "https://")
+	if secure {
+		client.Transport.(*http.Transport).TLSClientConfig = pinFirst()
+	} else {
+		base = "http://" + address
+	}
+	return &ASUSReader{base: base, user: user, password: password, client: client}
+}
+
+// errASUSCertificate is a router whose certificate changed since the first
+// answer, which may be another machine posing as it.
+var errASUSCertificate = errors.New("the router's HTTPS certificate is not the one it had at the first answer; if the router made a new one, restart den-watcher to take it")
+
+// pinFirst returns a TLS config that takes the first certificate it is
+// shown, as an ASUS router's own is signed by no certificate authority, and
+// from then on only one with the same public key.
+func pinFirst() *tls.Config {
+	var mu sync.Mutex
+	var pin []byte
+	return &tls.Config{
+		MinVersion:         tls.VersionTLS12,
+		InsecureSkipVerify: true, //nolint:gosec // checked against the pin in VerifyConnection
+		VerifyConnection: func(state tls.ConnectionState) error {
+			if len(state.PeerCertificates) == 0 {
+				return errASUSCertificate
+			}
+			sum := sha256.Sum256(state.PeerCertificates[0].RawSubjectPublicKeyInfo)
+			mu.Lock()
+			defer mu.Unlock()
+			if pin == nil {
+				pin = sum[:]
+			}
+			if !bytes.Equal(pin, sum[:]) {
+				return errASUSCertificate
+			}
+			return nil
+		},
+	}
 }
 
 // Collect reads the router's usage, logging in first when there is no
