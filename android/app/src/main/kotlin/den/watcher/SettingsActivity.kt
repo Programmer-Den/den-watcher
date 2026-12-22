@@ -14,7 +14,7 @@ import android.widget.Toast
 
 /**
  * The Settings tab: the pairing code and the hub's address, saving
- * battery, the permissions the data needs, which data to collect, what is
+ * battery, the notifications about alerts, the permissions the data needs, which data to collect, what is
  * sent and updates. Once the hub took a push, the hub's address and which
  * data to collect are locked until the hub allows a change.
  */
@@ -42,6 +42,9 @@ class SettingsActivity : Screen() {
                 }
             }
         }
+
+        // Never locked by the hub: it is this phone's own choice.
+        findViewById<Switch>(R.id.alert_notices).setOnCheckedChangeListener { _, on -> settings.alertNotices = on }
 
         findViewById<Button>(R.id.apps).setOnClickListener { openUsageAccess() }
 
@@ -227,6 +230,7 @@ class SettingsActivity : Screen() {
         findViewById<Switch>(R.id.save_battery).isChecked = settings.saveBattery
         findViewById<TextView>(R.id.save_battery_state).visibility =
             if (!settings.saveBattery && Saving.on(this)) View.VISIBLE else View.GONE
+        findViewById<Switch>(R.id.alert_notices).isChecked = settings.alertNotices
         showAddress()
         showNearby()
         showApps()

@@ -188,6 +188,21 @@ type PushAnswer struct {
 	Away      string `json:"away,omitempty"`
 	AwayPin   string `json:"awayPin,omitempty"`
 	AwayProof string `json:"awayProof,omitempty"`
+	// Alerts are the alerts that last on the hub's devices, for the app's
+	// notifications; none at all, not even an empty list, during the quiet
+	// hours, so the app tells about the ones that still last after them.
+	Alerts []PhoneAlert `json:"alerts,omitzero"`
+}
+
+// PhoneAlert is an alert that lasts, as a phone's app tells about it.
+type PhoneAlert struct {
+	ID int64 `json:"id"`
+	// Device is the name of its device, empty for the hub itself.
+	Device  string   `json:"device,omitempty"`
+	Kind    string   `json:"kind"`
+	Subject string   `json:"subject,omitempty"`
+	Level   string   `json:"level"`
+	Value   *float64 `json:"value,omitempty"`
 }
 
 // ErrUnknownPhone is a push with a code no phone added on the hub has.

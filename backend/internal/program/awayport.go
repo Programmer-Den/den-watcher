@@ -76,9 +76,10 @@ func validHost(host string) bool {
 }
 
 // openAwayPort sets up the away port at addr for h, which tells the phones
-// public as its address and the phones and PCs it has how devices are, and
-// returns its server and listener.
-func openAwayPort(ctx context.Context, db *sql.DB, h server.Hub, devices server.Devices, addr, public string) (*http.Server, net.Listener, error) {
+// public as its address, the phones and PCs it has how devices are, and the
+// phones the alerts outside the quiet hours, and returns its server and
+// listener.
+func openAwayPort(ctx context.Context, db *sql.DB, h server.Hub, devices server.Devices, quiet server.QuietHours, addr, public string) (*http.Server, net.Listener, error) {
 	away, ok := h.(interface {
 		server.AwayHub
 		SetAway(hub.Away)
@@ -96,7 +97,7 @@ func openAwayPort(ctx context.Context, db *sql.DB, h server.Hub, devices server.
 	}
 	away.SetAway(hub.Away{Address: public, Pin: cert.Pin})
 	slog.Info("phones and data-only devices send their usage from away to the away port", "address", public, "pin", cert.Pin)
-	return awayport.NewServer(server.NewAway(away, func() []hub.AwayDevice { return awayDevices(devices.List()) })), listener, nil
+	return awayport.NewServer(server.NewAway(away, func() []hub.AwayDevice { return awayDevices(devices.List()) }, server.PhoneAlerts(devices, quiet))), listener, nil
 }
 
 // awayDevices is what the away port tells a phone or PC away from home of

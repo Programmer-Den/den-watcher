@@ -61,6 +61,7 @@ object Hub {
             val away: String = "",
             val awayPin: String = "",
             val awayProof: String = "",
+            val alerts: List<HubAlert>? = null,
         ) : Answer
         data class Failed(val problem: Problem) : Answer
     }
@@ -159,6 +160,7 @@ object Hub {
                         json.optString("away"),
                         json.optString("awayPin"),
                         json.optString("awayProof"),
+                        AlertNotice.parse(json),
                     )
                 }
                 HttpURLConnection.HTTP_FORBIDDEN -> Answer.Failed(Problem.NOT_ADDED)

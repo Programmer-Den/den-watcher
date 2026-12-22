@@ -45,6 +45,26 @@
     <string name="save_battery">Économiser la batterie</string>
     <string name="save_battery_hint">Met en pause les scans Wi-Fi et les demandes de position de l\'app, et écran éteint, elle lit toutes les 5 minutes au lieu de chaque minute. Le verrou du hub ne le bloque jamais : vous pouvez toujours l\'activer. Le hub a alors moins de points, moins de réseaux Wi-Fi et un trajet plus grossier pour cette période.</string>
     <string name="save_battery_auto">Activé de lui-même, car l\'économiseur de batterie d\'Android est activé.</string>
+    <string name="alerts_title">Alertes</string>
+    <string name="alert_notices">Notifier les alertes</string>
+    <string name="alert_notices_hint">Affiche une notification pour chaque nouvelle alerte sur les appareils du hub, et pour un avertissement devenu une alerte. L\'app les apprend pendant qu\'elle enregistre, quand elle envoie au hub : chez vous en quelques minutes, ailleurs une fois par heure. Le réglage ne vaut que pour ce téléphone.</string>
+    <string name="alerts_channel_description">Nouvelles alertes sur les appareils du hub.</string>
+    <string name="alerts_new">%1$d nouvelles alertes</string>
+    <string name="alert_host_hub">Hub hôte</string>
+    <string name="alert_offline">Ne répond pas</string>
+    <string name="alert_disk">Le disque %1$s est plein à %2$s</string>
+    <string name="alert_memory">La mémoire est utilisée à %1$s</string>
+    <string name="alert_cpu">Le processeur est occupé à %1$s</string>
+    <string name="alert_temperature">%1$s est à %2$s</string>
+    <string name="alert_throttling">Alimentation ou refroidissement : %1$s</string>
+    <string name="alert_smart">Le contrôle SMART de %1$s a échoué</string>
+    <string name="alert_wifi_lookalike">Un réseau nommé comme %1$s mais sécurisé autrement est à proximité</string>
+    <string name="alert_extra">%1$s demande votre attention</string>
+    <string name="alert_other">Quelque chose demande votre attention</string>
+    <string name="alert_undervoltage">Sous-tension</string>
+    <string name="alert_frequency_capped">Fréquence plafonnée</string>
+    <string name="alert_throttled">Bridé</string>
+    <string name="alert_soft_temperature_limit">Limite de température douce</string>
     <!-- How the phone tracks where it is, on the Route tab. -->
     <string name="tracking_title">Suivi de position</string>
     <string name="tracking_off">Désactivé</string>

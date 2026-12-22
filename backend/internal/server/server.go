@@ -256,7 +256,7 @@ func New(site Site) http.Handler {
 		}
 		mux.HandleFunc("POST "+hub.PhoneMinutesPath, pushHandler(func(r *http.Request, push hub.Push, body []byte) (hub.PushAnswer, error) {
 			return site.Hub.ReceiveProven(r.Context(), pairing.Header(r.Header, pairing.CodeHeader), r.Header.Get(hub.PushProofHeader), body, push)
-		}))
+		}, PhoneAlerts(site.Devices, site.QuietHours)))
 		if site.Backups != nil {
 			mux.HandleFunc("POST /api/backup", changes.backup)
 		}

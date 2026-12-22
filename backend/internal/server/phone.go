@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -8,6 +9,7 @@ import (
 	"log/slog"
 	"mime"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/Programmer-Den/den-watcher/backend/internal/hub"
@@ -30,8 +32,9 @@ type AwayHub interface {
 // phone's key in hub.KeyHeader, or the device's in hub.DeviceKeyHeader,
 // checked before the body is read, and GET hub.AwayStatusPath, which
 // answers status, the remote status page's devices, to a phone or PC the
-// hub has, with its key. Everything else is not found.
-func NewAway(h AwayHub, status func() []hub.AwayDevice) http.Handler {
+// hub has, with its key. A phone's push is answered with alerts (see
+// PhoneAlerts). Everything else is not found.
+func NewAway(h AwayHub, status func() []hub.AwayDevice, alerts func() []hub.PhoneAlert) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+hub.AwayStatusPath, func(w http.ResponseWriter, r *http.Request) {
 		if !h.AwayMember(pairing.Header(r.Header, pairing.CodeHeader), r.Header.Get(hub.KeyHeader), r.Header.Get(hub.DeviceKeyHeader)) {
@@ -42,7 +45,7 @@ func NewAway(h AwayHub, status func() []hub.AwayDevice) http.Handler {
 	})
 	push := pushHandler(func(r *http.Request, push hub.Push, _ []byte) (hub.PushAnswer, error) {
 		return h.ReceiveAway(r.Context(), pairing.Header(r.Header, pairing.CodeHeader), r.Header.Get(hub.KeyHeader), push)
-	})
+	}, alerts)
 	mux.HandleFunc("POST "+hub.PhoneMinutesPath, func(w http.ResponseWriter, r *http.Request) {
 		if !h.AwayKey(pairing.Header(r.Header, pairing.CodeHeader), r.Header.Get(hub.KeyHeader)) {
 			wrongCode(w, r)
@@ -120,11 +123,37 @@ func isJSON(r *http.Request) bool {
 	return mediaType == "application/json"
 }
 
+// maxPhoneAlerts is how many alerts a phone is told, so the answer stays
+// below the 64 KiB its app reads.
+const maxPhoneAlerts = 50
+
+// PhoneAlerts returns what tells a phone the alerts that last on devices, the
+// ones that need action first, or nil during the quiet hours.
+func PhoneAlerts(devices Devices, quiet QuietHours) func() []hub.PhoneAlert {
+	return func() []hub.PhoneAlert {
+		if quiet != nil && quiet.Quiet(time.Now()) {
+			return nil
+		}
+		active := []hub.PhoneAlert{}
+		for _, d := range devices.List() {
+			for _, a := range d.Alerts {
+				active = append(active, hub.PhoneAlert{
+					ID: a.ID, Device: d.Name, Kind: string(a.Kind), Subject: a.Subject, Level: string(a.Level), Value: a.Value,
+				})
+			}
+		}
+		// "alert" sorts before "warning".
+		slices.SortStableFunc(active, func(a, b hub.PhoneAlert) int { return cmp.Compare(a.Level, b.Level) })
+		return active[:min(len(active), maxPhoneAlerts)]
+	}
+}
+
 // pushHandler serves POST /api/phone/minutes: what a phone kept of its own
 // usage, sent by the phone with its pairing code (see hub.Push), which
-// receive takes. A code no phone has is answered a second late, as a wrong
-// code is on a device, so codes cannot be tried quickly.
-func pushHandler(receive func(r *http.Request, push hub.Push, body []byte) (hub.PushAnswer, error)) http.HandlerFunc {
+// receive takes, answered with alerts too. A code no phone has is answered a
+// second late, as a wrong code is on a device, so codes cannot be tried
+// quickly.
+func pushHandler(receive func(r *http.Request, push hub.Push, body []byte) (hub.PushAnswer, error), alerts func() []hub.PhoneAlert) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !isJSON(r) {
 			writeJSON(w, http.StatusUnsupportedMediaType, problemResponse{problemRequest, "send the push as application/json"})
@@ -146,6 +175,7 @@ func pushHandler(receive func(r *http.Request, push hub.Push, body []byte) (hub.
 		answer, err := receive(r, push, body)
 		switch {
 		case err == nil:
+			answer.Alerts = alerts()
 			writeJSON(w, http.StatusOK, answer)
 		case errors.Is(err, hub.ErrUnknownPhone):
 			wrongCode(w, r)

@@ -358,6 +358,7 @@ object Recorder {
                             settings.releasedUntil = now + minOf(answer.releaseSeconds, Release.MAX_SECONDS)
                         }
                         takeAway(settings, answer)
+                        AlertNotice.tell(context, settings, answer.alerts)
                         if (newest != null && !own) {
                             checkNetwork(context, settings)
                         }

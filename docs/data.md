@@ -174,6 +174,8 @@ The alert log can switch on notifications from the browser, in each browser on i
 
 On Windows the [tray icon](setup.md#the-tray-icon) shows a notification about each new alert and each warning that became one, on every PC the hub collects from, switched off in its menu on that PC. It asks the hub every 30 seconds (`GET /api/devices`), only while the hub itself asked the PC for its usage within the last minute, and keeps the ids of the alerts it told about in the user's registry (`HKCU\Software\Den-Watcher`), so each is told about once, also over a restart. Away from home it shows none.
 
+On a phone the [Android app](setup.md#add-an-android-phone) shows the same notifications, switched off in its settings on that phone. It asks for nothing extra: the hub's answer to each push of the phone (`POST /api/phone/minutes`, also on the away port) carries the alerts that last, at most 50, those that need action first, and none at all in the quiet hours. So a phone hears of an alert only while it records: at home within a few minutes, away from home once an hour with the [away port](setup.md#9-send-from-phones-and-laptops-away-from-home) and otherwise once it is back.
+
 The hub's owner can set quiet hours (*Devices* › *Quiet hours for alerts*, with the password for changing devices): a time of each day, on the hub's clock, in which no notification is shown. Alerts are raised, shown on the page and logged as always; once the quiet hours are over, the ones that began in them and still last are told about, and the ones that ended meanwhile are only in the log.
 
 | Kind | Warning | Alert | Must last |
