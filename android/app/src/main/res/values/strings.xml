@@ -46,6 +46,26 @@
     <string name="save_battery">Save battery</string>
     <string name="save_battery_hint">Pauses the app\'s own Wi-Fi scans and position requests, and while the screen is off it reads every 5 minutes instead of every minute. The hub\'s lock never blocks this, so you can always switch it on. The hub then has fewer points, fewer Wi-Fi networks and a coarser route for the time.</string>
     <string name="save_battery_auto">On by itself now, as Android\'s battery saver is on.</string>
+    <string name="alerts_title">Alerts</string>
+    <string name="alert_notices">Notify about alerts</string>
+    <string name="alert_notices_hint">Shows a notification about each new alert on the hub\'s devices, and about a warning that became an alert. The app hears of them while it records, when it sends to the hub: at home within a few minutes, away from home once an hour. The switch counts for this phone only.</string>
+    <string name="alerts_channel_description">New alerts on the hub\'s devices.</string>
+    <string name="alerts_new">%1$d new alerts</string>
+    <string name="alert_host_hub">Host Hub</string>
+    <string name="alert_offline">Does not answer</string>
+    <string name="alert_disk">Disk %1$s is %2$s full</string>
+    <string name="alert_memory">Memory is %1$s used</string>
+    <string name="alert_cpu">CPU is %1$s busy</string>
+    <string name="alert_temperature">%1$s is at %2$s</string>
+    <string name="alert_throttling">Power supply or cooling: %1$s</string>
+    <string name="alert_smart">The SMART check of %1$s failed</string>
+    <string name="alert_wifi_lookalike">A network named like %1$s but secured otherwise is nearby</string>
+    <string name="alert_extra">%1$s needs attention</string>
+    <string name="alert_other">Something needs attention</string>
+    <string name="alert_undervoltage">Undervoltage</string>
+    <string name="alert_frequency_capped">Clock capped</string>
+    <string name="alert_throttled">Throttled</string>
+    <string name="alert_soft_temperature_limit">Soft temperature limit</string>
     <!-- How the phone tracks where it is, on the Route tab. -->
     <string name="tracking_title">Location tracking</string>
     <string name="tracking_off">Off</string>

@@ -51,6 +51,7 @@ class Settings(context: Context) {
             nextAway = 0
             awayFailures = 0
             awayProblem = null
+            alertsTold = emptySet()
         }
         hubAddress = address
     }
@@ -207,6 +208,16 @@ class Settings(context: Context) {
     var saveBattery: Boolean
         get() = prefs.getBoolean(SAVE_BATTERY, false)
         set(value) = prefs.edit().putBoolean(SAVE_BATTERY, value).apply()
+
+    /** Whether the app notifies about the hub's alerts; on until switched off, and never locked by the hub. */
+    var alertNotices: Boolean
+        get() = prefs.getBoolean(ALERT_NOTICES, true)
+        set(value) = prefs.edit().putBoolean(ALERT_NOTICES, value).apply()
+
+    /** The alerts that lasted when the hub last told them, as HubAlert.key, so none is told about twice. */
+    var alertsTold: Set<String>
+        get() = prefs.getStringSet(ALERTS_TOLD, null)?.toSet() ?: emptySet()
+        set(value) = prefs.edit().putStringSet(ALERTS_TOLD, value).apply()
 
     /**
      * Whether the user switched on active tracking (see Active): a GPS
@@ -371,6 +382,8 @@ class Settings(context: Context) {
         const val UNREACHABLE_AT = "unreachableAt"
         const val LAST_SCAN = "lastScan"
         const val COLLECT_SYSTEM = "collectSystem"
+        const val ALERT_NOTICES = "alertNotices"
+        const val ALERTS_TOLD = "alertsTold"
         const val SAVE_BATTERY = "saveBattery"
         const val ACTIVE_TRACKING = "activeTracking"
         const val ACTIVE_TRACKING_MINUTES = "activeTrackingMinutes"

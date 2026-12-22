@@ -45,6 +45,26 @@
     <string name="save_battery">Ahorrar batería</string>
     <string name="save_battery_hint">Pausa los escaneos de Wi-Fi y las peticiones de posición propios de la app y, con la pantalla apagada, lee cada 5 minutos en lugar de cada minuto. El bloqueo del hub nunca lo impide, así que siempre puedes activarlo. El hub tiene entonces menos puntos, menos redes Wi-Fi y una ruta más aproximada de ese tiempo.</string>
     <string name="save_battery_auto">Activado solo ahora, porque el ahorro de batería de Android está activado.</string>
+    <string name="alerts_title">Alertas</string>
+    <string name="alert_notices">Avisar de las alertas</string>
+    <string name="alert_notices_hint">Muestra una notificación por cada alerta nueva en los dispositivos del hub y por cada aviso que pasó a ser alerta. La app se entera mientras registra, cuando envía al hub: en casa en pocos minutos, fuera de casa una vez por hora. El interruptor vale solo para este móvil.</string>
+    <string name="alerts_channel_description">Alertas nuevas en los dispositivos del hub.</string>
+    <string name="alerts_new">%1$d alertas nuevas</string>
+    <string name="alert_host_hub">Hub anfitrión</string>
+    <string name="alert_offline">No responde</string>
+    <string name="alert_disk">El disco %1$s está lleno al %2$s</string>
+    <string name="alert_memory">La memoria está usada al %1$s</string>
+    <string name="alert_cpu">La CPU está ocupada al %1$s</string>
+    <string name="alert_temperature">%1$s está a %2$s</string>
+    <string name="alert_throttling">Alimentación o refrigeración: %1$s</string>
+    <string name="alert_smart">La comprobación SMART de %1$s falló</string>
+    <string name="alert_wifi_lookalike">Hay cerca una red que se llama como %1$s pero con otra seguridad</string>
+    <string name="alert_extra">%1$s requiere atención</string>
+    <string name="alert_other">Algo requiere atención</string>
+    <string name="alert_undervoltage">Subtensión</string>
+    <string name="alert_frequency_capped">Frecuencia limitada</string>
+    <string name="alert_throttled">Ralentizado</string>
+    <string name="alert_soft_temperature_limit">Límite suave de temperatura</string>
     <!-- How the phone tracks where it is, on the Route tab. -->
     <string name="tracking_title">Seguimiento de ubicación</string>
     <string name="tracking_off">Apagado</string>

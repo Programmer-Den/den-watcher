@@ -11,6 +11,7 @@ import (
 	"testing/iotest"
 	"time"
 
+	"github.com/Programmer-Den/den-watcher/backend/internal/alerts"
 	"github.com/Programmer-Den/den-watcher/backend/internal/hub"
 	"github.com/Programmer-Den/den-watcher/backend/internal/pairing"
 )
@@ -64,7 +65,7 @@ func TestAPhonePushesWithItsCode(t *testing.T) {
 	// Sent by the app as shown, with the dash and in small letters, without
 	// a password: the code is what lets it in.
 	ok := push(handler, "7kqm-x2rp", `{"now":1800000000,"snapshot":{"cpu":{"usagePercent":3}},"minutes":[{"time":1799999940,"values":{"memory":40}}],"newerField":true}`)
-	if ok.Code != http.StatusOK || strings.TrimSpace(ok.Body.String()) != `{"after":1800000000}` {
+	if ok.Code != http.StatusOK || strings.TrimSpace(ok.Body.String()) != `{"after":1800000000,"alerts":[]}` {
 		t.Fatalf("push = %d %s, want 200 with the newest minute the hub has", ok.Code, ok.Body)
 	}
 	if len(devices.pushes) != 1 || len(devices.pushes[0].Minutes) != 1 || devices.pushes[0].Snapshot == nil {
@@ -131,7 +132,7 @@ func TestTheAwayPortTellsHowDevicesAreOnlyToAPhoneOrPCWithItsKey(t *testing.T) {
 	t.Cleanup(func() { wrongCodeDelay = delay })
 	handler := NewAway(&awayHub{fakeHub: fakeHub{phoneCode: "7KQMX2RP"}}, func() []hub.AwayDevice {
 		return []hub.AwayDevice{{Name: "Pi", State: "online"}, {Name: "NAS", State: "offline", Alerts: 2}}
-	})
+	}, noAlerts)
 	ask := func(method, code, header, key string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(method, hub.AwayStatusPath, nil)
 		req.RemoteAddr = "203.0.113.5:4000"
@@ -172,7 +173,7 @@ func TestTheAwayPortTakesOnlyDevicePushesWithTheKey(t *testing.T) {
 	wrongCodeDelay = 0
 	t.Cleanup(func() { wrongCodeDelay = delay })
 	devices := &awayHub{fakeHub: fakeHub{phoneCode: "7KQMX2RP"}}
-	handler := NewAway(devices, nil)
+	handler := NewAway(devices, nil, noAlerts)
 	send := func(code, key string, body io.Reader) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(http.MethodPost, hub.DeviceMinutesPath, body)
 		req.RemoteAddr = "203.0.113.5:4000"
@@ -227,7 +228,7 @@ func TestTheAwayPortTakesOnlyPushesWithTheKey(t *testing.T) {
 	wrongCodeDelay = 0
 	t.Cleanup(func() { wrongCodeDelay = delay })
 	devices := &awayHub{fakeHub: fakeHub{phoneCode: "7KQMX2RP"}}
-	handler := NewAway(devices, nil)
+	handler := NewAway(devices, nil, noAlerts)
 	send := func(method, path, key string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(method, path, strings.NewReader(`{"now":1800000000,"minutes":[]}`))
 		// From the internet, to a name the hub does not know: the away
@@ -270,5 +271,44 @@ func TestTheAwayPortTakesOnlyPushesWithTheKey(t *testing.T) {
 	handler.ServeHTTP(rec, req)
 	if rec.Code != http.StatusForbidden {
 		t.Errorf("push without the key = %d %s, want 403 before the body is read", rec.Code, rec.Body)
+	}
+}
+
+func noAlerts() []hub.PhoneAlert { return nil }
+
+func TestAPhonesPushIsAnsweredWithTheAlertsOutsideTheQuietHours(t *testing.T) {
+	value := 93.0
+	quiet := &fakeQuietHours{}
+	devices := DeviceList{
+		Device{ID: "pi", Alerts: []alerts.Alert{{ID: 1, Kind: "disk", Subject: "/", Level: "warning", Value: &value}}},
+		Device{ID: "nas", Name: "NAS", Alerts: []alerts.Alert{{ID: 2, Kind: "offline", Level: "alert"}}},
+	}
+	phones := &awayHub{fakeHub: fakeHub{phoneCode: "7KQMX2RP"}}
+	home := New(Site{Devices: devices, Hub: phones, Password: &fakePassword{}, Files: site, QuietHours: quiet})
+	away := NewAway(phones, nil, PhoneAlerts(devices, quiet))
+	push := func(handler http.Handler) string {
+		req := httptest.NewRequest(http.MethodPost, hub.PhoneMinutesPath, strings.NewReader(`{"now":1}`))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set(pairing.CodeHeader, "7KQM-X2RP")
+		req.Header.Set(hub.KeyHeader, "k1")
+		req.RemoteAddr, req.Host = "192.168.1.5:4000", "192.168.1.9:9393"
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		return strings.TrimSpace(rec.Body.String())
+	}
+	const want = `{"after":1,"alerts":[{"id":2,"device":"NAS","kind":"offline","level":"alert"},{"id":1,"kind":"disk","subject":"/","level":"warning","value":93}]}`
+	for name, handler := range map[string]http.Handler{"home": home, "away": away} {
+		quiet.quiet = false
+		if got := push(handler); got != want {
+			t.Errorf("%s: push answered %s, want %s", name, got, want)
+		}
+		quiet.quiet = true
+		if got := push(handler); got != `{"after":1}` {
+			t.Errorf("%s: push in the quiet hours answered %s, want no alerts", name, got)
+		}
+	}
+	quiet.quiet = false
+	if got := PhoneAlerts(DeviceList{Device{ID: "pi"}}, quiet)(); got == nil || len(got) != 0 {
+		t.Errorf("without alerts = %v, want an empty list, so the phone forgets the ones told", got)
 	}
 }

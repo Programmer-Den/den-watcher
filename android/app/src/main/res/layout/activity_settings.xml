@@ -72,6 +72,22 @@
 
                 <TextView
                     style="@style/Heading"
+                    android:text="@string/alerts_title" />
+
+                <Switch
+                    android:id="@+id/alert_notices"
+                    style="@style/CollectGroup"
+                    android:text="@string/alert_notices" />
+
+                <TextView
+                    style="@style/Hint"
+                    android:text="@string/alert_notices_hint" />
+            </LinearLayout>
+
+            <LinearLayout style="@style/Card">
+
+                <TextView
+                    style="@style/Heading"
                     android:text="@string/nearby_title" />
 
                 <TextView
