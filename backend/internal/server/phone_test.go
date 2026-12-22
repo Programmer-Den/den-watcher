@@ -83,6 +83,10 @@ func TestAPhonePushesWithItsCode(t *testing.T) {
 	if rec := push(handler, "7KQM-X2RP", `{"now":`); rec.Code != http.StatusBadRequest {
 		t.Errorf("push that is no JSON = %d, want 400", rec.Code)
 	}
+	devices.err = hub.ErrStaleProof
+	if rec := push(handler, "7KQM-X2RP", `{"now":1800000000,"minutes":[]}`); rec.Code != http.StatusForbidden || rec.Header().Get(pairing.ProblemHeader) != "stale" {
+		t.Errorf("push with a stale proof = %d, %s header %q; want 403 and stale", rec.Code, pairing.ProblemHeader, rec.Header().Get(pairing.ProblemHeader))
+	}
 	devices.err = hub.ErrPushTooLarge
 	if rec := push(handler, "7KQM-X2RP", `{"now":1800000000,"minutes":[]}`); rec.Code != http.StatusRequestEntityTooLarge {
 		t.Errorf("push with too many minutes = %d, want 413", rec.Code)

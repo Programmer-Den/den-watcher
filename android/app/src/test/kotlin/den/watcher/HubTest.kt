@@ -61,4 +61,41 @@ class HubTest {
         }
         assertFalse(Hub.answers("not a url"))
     }
+
+    @Test
+    fun provesAPushAgainWithTheHubsTimeWhenItsClockIsOff() {
+        val key = "00".repeat(31) + "01"
+        val proofs = mutableListOf<Long>()
+        java.net.ServerSocket(0, 2, java.net.InetAddress.getLoopbackAddress()).use { server ->
+            val hub = kotlin.concurrent.thread {
+                listOf(
+                    "HTTP/1.1 403 Forbidden\r\nDen-Watcher-Pairing: stale\r\nDate: Tue, 14 Nov 2023 22:13:20 GMT\r\n" to "",
+                    "HTTP/1.1 200 OK\r\n" to "{\"after\":7}",
+                ).forEach { (head, body) ->
+                    server.accept().use { connection ->
+                        val input = connection.getInputStream()
+                        val request = StringBuilder()
+                        while (!request.endsWith("\r\n\r\n")) {
+                            request.append(input.read().toChar())
+                        }
+                        val header = { name: String ->
+                            request.lines().first { it.startsWith("$name: ", ignoreCase = true) }.substringAfter(": ").trim()
+                        }
+                        repeat(header("Content-Length").toInt()) { input.read() }
+                        proofs += header(Hub.PROOF_HEADER).substringBefore(" ").toLong()
+                        connection.getOutputStream().run {
+                            write("${head}Content-Length: ${body.length}\r\nConnection: close\r\n\r\n$body".toByteArray())
+                            flush()
+                        }
+                    }
+                }
+            }
+            val url = "http://127.0.0.1:${server.localPort}/api/phone/minutes"
+            val answer = Hub.push(url, "7KQM-X2RP", org.json.JSONObject().put("now", 1), proofKey = key)
+            hub.join(10_000)
+            assertTrue("$answer", answer is Hub.Answer.Taken && answer.after == 7L)
+        }
+        // The Date of the hub's answer, and what passed since.
+        assertTrue("$proofs", proofs.size == 2 && proofs[1] - 1_700_000_000_000 in 0..10_000)
+    }
 }

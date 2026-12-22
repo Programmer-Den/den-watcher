@@ -138,7 +138,15 @@ describe('Home', () => {
     vi.useRealTimers();
   });
 
-  it('tells the cost a month of a server measured only for part of the day by that part', () => {
+  it.each([
+    { was: 'first measured today by that part', before: [], cost: '≈ €36.53', since: true },
+    {
+      was: 'only off for part of the day by the whole day',
+      before: [{ time: 0, value: 100 }],
+      cost: '≈ €9.13',
+      since: false,
+    },
+  ])('tells the cost a month of a server $was', ({ before, cost: want, since }) => {
     vi.useFakeTimers();
     TestBed.configureTestingModule({
       imports: [Home],
@@ -152,7 +160,7 @@ describe('Home', () => {
     TestBed.tick();
     vi.advanceTimersByTime(0);
 
-    // Added 6 hours ago: 0.6 kWh in 6 hours is the same 100 W as a whole day of 2.4 kWh.
+    // Measured for 6 hours: 0.6 kWh in 6 hours is the same 100 W as a whole day of 2.4 kWh.
     const read = http.expectOne((r) => r.url === '/api/history');
     const to = Number(read.request.params.get('to'));
     read.flush({
@@ -170,11 +178,22 @@ describe('Home', () => {
         },
       ],
     });
+    const earlier = http.expectOne((r) => r.url === '/api/history');
+    expect(earlier.request.params.get('to')).toBe(String(to - ENERGY_SECONDS));
+    earlier.flush({
+      from: 0,
+      to: to - ENERGY_SECONDS,
+      stepSeconds: 3600,
+      retentionDays: 30,
+      series: before.length ? [{ metric: 'extra:power/raspberry-pi', points: before }] : [],
+    });
     fixture.detectChanges();
 
     const cost = (fixture.nativeElement as HTMLElement).querySelector('.cost')!;
-    expect(cost.textContent!.trim()).toBe('≈ €36.53 a month in energy');
-    expect(cost.getAttribute('title')).toContain('From the 6 h since its power was first measured');
+    expect(cost.textContent!.trim()).toBe(`${want} a month in energy`);
+    expect(
+      cost.getAttribute('title')!.includes('From the 6 h since its power was first measured'),
+    ).toBe(since);
     http.match(() => true);
     vi.useRealTimers();
   });

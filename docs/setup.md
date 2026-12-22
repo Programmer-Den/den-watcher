@@ -379,6 +379,45 @@ HUB_ROUTERS=Router=upnp:192.168.1.1,Office router=asus:admin@192.168.2.1,Box=fri
 
 The router shows as *Router* in the *Edit devices* dialog and is removed only where it is set. Its page shows only what the router tells: over UPnP the network card (*WAN*) and the internet connection, with an ASUS login the CPU, memory and temperatures too, from a FRITZ!Box the line and the clients, over SNMP every port. A router that does not answer is an outage, as for a server. Routers that pass traffic in hardware (NAT acceleration) may count less traffic than goes through them; the page shows what the router counts.
 
+### Router passwords in a container of their own
+
+When the status page or the away port is reachable from the internet, the router add-on can read the routers in a container of its own, so the one that serves the pages never has their passwords. With Docker, after `setup-router.sh`, put this in `compose.override.yaml` next to `compose.yaml`, then run `docker compose up -d`:
+
+```yaml
+services:
+  den-watcher:
+    environment:
+      ROUTERS_DIR: /routers
+    volumes:
+      - routers:/routers:ro
+      # In place of the folder with the passwords.
+      - type: tmpfs
+        target: /run/secrets
+  router:
+    image: ghcr.io/programmer-den/den-watcher:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    entrypoint: ["/den-watcher-router"]
+    environment:
+      HUB_ROUTERS: ${HUB_ROUTERS:-}
+      ROUTER_PASSWORDS_FILE: /run/secrets/router-passwords
+      ROUTERS_DIR: /routers
+    volumes:
+      - routers:/routers
+      - ./router-secrets:/run/secrets:ro
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  # In memory only: the routers' newest readings.
+  routers:
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+```
+
 ## 6. Check other things on the network
 
 Things that cannot run den-watcher, such as a printer, a NAS, an IP camera or a smart TV, can still show on the hub as devices of their own: the hub checks every 15 seconds whether each one answers, and how long the answer took. The page shows the response time with its chart, and the time it did not answer as outages in its availability, like any device. A thing that is pinged gets 5 pings per check, 200 milliseconds apart, so the page also shows the packet loss, the share of them that got no answer, and the jitter, how much the response times varied, each with its chart: a Wi-Fi camera that loses pings now and then shows it there before it drops out. It counts as not answering only when none of the 5 is answered. Set a thing that is switched off when not in use, such as a TV, to *PC or laptop* in the *Edit devices* dialog, so that time counts as not in use instead.
@@ -534,7 +573,7 @@ Settings are environment variables. In Docker they go in `.env` next to `compose
 | `HUB_CHECKS` | none | things that run no den-watcher, such as a printer, to show as devices the hub checks for whether they answer, as `name=address:port` to connect to a TCP port or `name=address` to ping, comma-separated; see [Check other things on the network](#6-check-other-things-on-the-network) |
 | `HUB_ROUTERS` | none | routers to show as devices, as `name=upnp:address`, `name=snmp:address`, or `name=asus:user@address` (`user@https://address` for HTTPS), `name=fritzbox:user@address` or `name=snmpv3:user@address`, comma-separated; see [Show the router](#5-show-the-router) |
 | `ROUTER_PASSWORDS_FILE` | `router-passwords` in systemd's credentials folder; set by `compose.yaml`; on Windows, without it, the passwords the installer stored (see [Show the router](#5-show-the-router)) | the file with the passwords of routers that need a login, and SNMP communities other than `public`, one `name=password` per line |
-| `ROUTERS_DIR` | none | a folder where the router add-on (`den-watcher-router`, in the same image) writes what it reads of the routers in `HUB_ROUTERS`. Set the same `ROUTERS_DIR`, `HUB_ROUTERS` and `ROUTER_PASSWORDS_FILE` for the add-on, and here only `ROUTERS_DIR` and `HUB_ROUTERS`: den-watcher then reads the routers from that folder and holds no router password, which matters when the status page or the away port is reachable from the internet |
+| `ROUTERS_DIR` | none | a folder where the router add-on (`den-watcher-router`, in the same image) writes what it reads of the routers in `HUB_ROUTERS`. Set the same `ROUTERS_DIR`, `HUB_ROUTERS` and `ROUTER_PASSWORDS_FILE` for the add-on, and here only `ROUTERS_DIR` and `HUB_ROUTERS`: den-watcher then reads the routers from that folder and holds no router password, which matters when the status page or the away port is reachable from the internet. In Docker, `.env` alone does not set it: see [Router passwords in a container of their own](#router-passwords-in-a-container-of-their-own) |
 | `HUB_OWN_PHONE` | none; set by the Android hub app | the phone part of the device the hub runs on, as `name=pairing code` such as `Old Pixel=7KQM-X2RP`, which the hub pairs at every start, so the Android hub app's own recording needs no code to scan. Not with `DATA_ONLY`: both together stop the program |
 | `DATA_ONLY` | `false` | `true` serves only the usage for a hub, with no website and no history of its own |
 | `BUFFER_HOURS` | `24` | with `DATA_ONLY`, hours of usage kept for a hub that cannot reach the device, 1 to 168; see [While the hub is away](architecture.md#while-the-hub-is-away) |

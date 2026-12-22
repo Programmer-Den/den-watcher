@@ -178,25 +178,36 @@ export class Home {
     return forkJoin(
       ids.map(({ id, pc }) =>
         this.metrics.history(from, to, id, 'extra:power/').pipe(
-          map((history): [string, DayEnergy] | null => {
+          switchMap((history): Observable<[string, DayEnergy] | null> => {
             const used = deviceEnergy(history, from, to);
             if (!used) {
               this.noPowerUntil.set(id, Date.now() + NO_POWER_RETRY_MS);
+              return of(null);
             }
-            return (
-              used && [
-                id,
-                {
-                  wattHours: used.wattHours,
-                  // A PC that was off used nothing then; a server not measured yet, as one
-                  // added today, is counted from when it was.
-                  seconds: pc ? ENERGY_SECONDS : to - used.first,
-                  parts: used.metrics.map(
-                    (metric) => history.extras?.[metric] ?? { label: metric },
+            const over = (seconds: number): [string, DayEnergy] => [
+              id,
+              {
+                wattHours: used.wattHours,
+                seconds,
+                parts: used.metrics.map((metric) => history.extras?.[metric] ?? { label: metric }),
+              },
+            ];
+            if (pc || used.first <= from) {
+              return of(over(ENERGY_SECONDS));
+            }
+            // One never measured before, as a server added today, is counted from when it was;
+            // one that was, such as a hub on a PC, was only off and used nothing then.
+            return this.metrics
+              .history(from - history.retentionDays * ENERGY_SECONDS, from, id, 'extra:power/')
+              .pipe(
+                map((before) =>
+                  over(
+                    before.series.some((s) => s.points.length > 0)
+                      ? ENERGY_SECONDS
+                      : to - used.first,
                   ),
-                },
-              ]
-            );
+                ),
+              );
           }),
           catchError(() => of(null)),
         ),
