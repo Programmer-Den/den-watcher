@@ -15,7 +15,8 @@ import (
 
 func TestParseConfigs(t *testing.T) {
 	configs, err := ParseConfigs(" Router=upnp:192.168.1.1, Office router = ASUS:admin@router.local:8080 ," +
-		"Switch=snmp:10.0.0.2:1161,Core=SNMPv3:monitor@10.0.0.1,Box=fritzbox:monitor@fritz.box")
+		"Switch=snmp:10.0.0.2:1161,Core=SNMPv3:monitor@10.0.0.1,Box=fritzbox:monitor@fritz.box," +
+		"Secure=asus:admin@https://192.168.1.1:8443")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -25,6 +26,7 @@ func TestParseConfigs(t *testing.T) {
 		{Name: "Switch", Protocol: SNMP, Address: "10.0.0.2:1161"},
 		{Name: "Core", Protocol: SNMPv3, Address: "10.0.0.1", User: "monitor"},
 		{Name: "Box", Protocol: FritzBox, Address: "fritz.box", User: "monitor"},
+		{Name: "Secure", Protocol: ASUS, Address: "192.168.1.1:8443", User: "admin", HTTPS: true},
 	}
 	if len(configs) != len(want) {
 		t.Fatalf("got %+v, want %+v", configs, want)
@@ -47,6 +49,8 @@ func TestParseConfigsRefusesWrongEntries(t *testing.T) {
 		"Router=asus:ad min@192.168.1.1",
 		"Router=upnp:192.168.1.1:5000",
 		"Router=upnp:http://192.168.1.1/",
+		"Router=snmp:https://192.168.1.1",
+		"Router=asus:admin@https://192.168.1.1/path",
 		"Router=upnp:192.168.1.1/path",
 		"=upnp:192.168.1.1",
 	} {

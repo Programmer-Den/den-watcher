@@ -1,6 +1,8 @@
 package router
 
 import (
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -440,5 +442,38 @@ func TestASUSWithoutAiMeshIsAskedForNodesOnlyNowAndThen(t *testing.T) {
 				t.Errorf("asked %d times after asusMeshRetry, want again", router.meshAsks)
 			}
 		})
+	}
+}
+
+func TestASUSReadsTheRouterOverHTTPS(t *testing.T) {
+	router := newFakeASUSRouter(t)
+	server := httptest.NewTLSServer(router.server.Config.Handler)
+	t.Cleanup(server.Close)
+
+	snapshot, err := NewASUS(server.URL, "admin", "right").Collect(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if snapshot.CPU.Cores != 2 {
+		t.Errorf("snapshot %+v has no CPU", snapshot)
+	}
+}
+
+func TestPinFirstRefusesAnotherCertificate(t *testing.T) {
+	verify := pinFirst().VerifyConnection
+	state := func(key string) tls.ConnectionState {
+		return tls.ConnectionState{PeerCertificates: []*x509.Certificate{{RawSubjectPublicKeyInfo: []byte(key)}}}
+	}
+	if err := verify(state("router")); err != nil {
+		t.Fatalf("first certificate: %v", err)
+	}
+	if err := verify(state("router")); err != nil {
+		t.Errorf("same certificate again: %v", err)
+	}
+	if err := verify(state("other")); !errors.Is(err, errASUSCertificate) {
+		t.Errorf("other certificate: %v, want %v", err, errASUSCertificate)
+	}
+	if err := verify(tls.ConnectionState{}); !errors.Is(err, errASUSCertificate) {
+		t.Errorf("no certificate: %v", err)
 	}
 }
