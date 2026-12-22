@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"sync"
 	"time"
 
@@ -23,6 +24,10 @@ const releasesURL = "https://github.com/Programmer-Den/den-watcher/releases/late
 
 // checkEvery is how often the icon asks the service how it is.
 const checkEvery = 5 * time.Second
+
+// alertsEvery is how often the hub is asked for its alerts; it checks its
+// devices every 15 seconds itself.
+const alertsEvery = 30 * time.Second
 
 //go:embed all:icons
 var icons embed.FS
@@ -41,6 +46,12 @@ func main() {
 		check:  make(chan struct{}, 1),
 	}
 	t.addressOf.lookup = localAddress
+	t.icon.noticeClicked = make(chan struct{}, 1)
+	t.hubClient = &http.Client{
+		Timeout: 5 * time.Second,
+		// Only the hub itself is asked.
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
 	if err := t.icon.run(t.ready); err != nil {
 		showError(fmt.Sprintf("The tray icon could not be shown: %v", err))
 	}
@@ -49,6 +60,8 @@ func main() {
 type tray struct {
 	text   texts
 	client *http.Client
+	// hubClient asks the hub, over the network.
+	hubClient *http.Client
 	// check asks for a check right away, after a menu action.
 	check chan struct{}
 
@@ -68,9 +81,13 @@ type tray struct {
 	shown    string
 	// addressOf is only used by refresh, which runs one at a time.
 	addressOf cachedAddress
+	// alertsFrom is the page whose alerts are told about, empty for none.
+	alertsFrom string
+	// noticePage is the page a click on the last notification opens.
+	noticePage string
 
-	icon                                                                                      notifyIcon
-	status, address, pairing, lastSent, awayAddress, openHub, openPage, updates, toggle, stop *menuItem
+	icon                                                                                                    notifyIcon
+	status, address, pairing, lastSent, awayAddress, openHub, openPage, updates, notifyAlerts, toggle, stop *menuItem
 	// awayLines show how the hub's devices are away from home, hidden at
 	// home: a heading, maxAwayLines devices and a line with how many more.
 	awayLines [maxAwayLines + 2]*menuItem
@@ -101,11 +118,14 @@ func (t *tray) ready() {
 	t.openHub = t.icon.addItem(t.text.noHub)
 	t.openPage = t.icon.addItem(t.text.openPage)
 	t.updates = t.icon.addItem(t.text.updates)
+	t.notifyAlerts = t.icon.addItem(t.text.notifyAlerts)
+	t.notifyAlerts.check(!alertsOff())
 	t.icon.addSeparator()
 	t.toggle = t.icon.addItem(t.text.pause)
 	t.stop = t.icon.addItem(t.text.stopAndExit)
 	go t.watch()
 	go t.handleClicks()
+	go t.watchAlerts()
 }
 
 // watch checks the service every few seconds, and after each menu action.
@@ -171,6 +191,10 @@ func (t *tray) refresh() {
 	// Only what the running service tells now: at home, or stopped, none.
 	t.away = told.Away
 	t.settings = current
+	t.alertsFrom = ""
+	if answers {
+		t.alertsFrom = alertsPage(told, current, time.Now())
+	}
 	t.state = stateOf(service, answers, t.paused)
 
 	if icon := t.state.icon(); icon != t.shown {
@@ -248,6 +272,83 @@ func (t *tray) refresh() {
 	}
 }
 
+// watchAlerts tells about the hub's new alerts, unless the user switched that
+// off.
+func (t *tray) watchAlerts() {
+	ticker := time.NewTicker(alertsEvery)
+	defer ticker.Stop()
+	for ; ; <-ticker.C {
+		if !alertsOff() {
+			t.tellAlerts()
+		}
+	}
+}
+
+// tellAlerts shows a notification about the alerts that are new since the
+// last time. In the hub's quiet hours it changes nothing, so the ones that
+// still last after them are told about then.
+func (t *tray) tellAlerts() {
+	t.mu.Lock()
+	page := t.alertsFrom
+	t.mu.Unlock()
+	if page == "" {
+		return
+	}
+	active, quiet, err := askAlerts(context.Background(), t.hubClient, page)
+	if err != nil || quiet {
+		return
+	}
+	told := userString(alertsToldValue)
+	fresh, keep := newAlerts(told, active)
+	if len(fresh) > 0 {
+		t.mu.Lock()
+		t.noticePage = page
+		t.mu.Unlock()
+		title, text := t.text.notice(fresh)
+		critical := slices.ContainsFunc(fresh, func(a hubAlert) bool { return a.Level == "alert" })
+		if !t.icon.notify(title, text, critical) {
+			return
+		}
+	}
+	if keep != told {
+		_ = setUserValue(alertsToldValue, keep)
+	}
+}
+
+// userKey is where the icon keeps what the signed-in user chose.
+const userKey = `Software\Den-Watcher`
+
+const (
+	// alertsOffValue is "1" while the user wants no notifications.
+	alertsOffValue = "AlertsOff"
+	// alertsToldValue are the alerts that lasted when the hub was last
+	// asked, so none is told about twice, also over a restart of the PC.
+	alertsToldValue = "AlertsTold"
+)
+
+// alertsOff tells whether the user switched the notifications off.
+func alertsOff() bool { return userString(alertsOffValue) == "1" }
+
+// userString reads a value of userKey, empty while it is not set.
+func userString(name string) string {
+	key, err := registry.OpenKey(registry.CURRENT_USER, userKey, registry.QUERY_VALUE)
+	if err != nil {
+		return ""
+	}
+	defer func() { _ = key.Close() }()
+	value, _, _ := key.GetStringValue(name)
+	return value
+}
+
+func setUserValue(name, value string) error {
+	key, _, err := registry.CreateKey(registry.CURRENT_USER, userKey, registry.SET_VALUE)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = key.Close() }()
+	return key.SetStringValue(name, value)
+}
+
 func (t *tray) handleClicks() {
 	for {
 		select {
@@ -265,6 +366,23 @@ func (t *tray) handleClicks() {
 			openInBrowser(link)
 		case <-t.updates.clicked:
 			openInBrowser(releasesURL)
+		case <-t.icon.noticeClicked:
+			t.mu.Lock()
+			link := t.noticePage
+			t.mu.Unlock()
+			if link != "" {
+				openInBrowser(link)
+			}
+		case <-t.notifyAlerts.clicked:
+			off := "1"
+			if alertsOff() {
+				off = "0"
+			}
+			if err := setUserValue(alertsOffValue, off); err != nil {
+				showError(err.Error())
+				continue
+			}
+			t.notifyAlerts.check(off == "0")
 		case <-t.toggle.clicked:
 			t.mu.Lock()
 			running := t.state.running()

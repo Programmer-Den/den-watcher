@@ -56,9 +56,19 @@ const (
 	nifMessage = 0x1
 	nifIcon    = 0x2
 	nifTip     = 0x4
+	nifInfo    = 0x10
+
+	niifWarning          = 0x2
+	niifError            = 0x3
+	niifRespectQuietTime = 0x80
+
+	// ninBalloonUserClick comes as the icon's message when its notification
+	// is clicked.
+	ninBalloonUserClick = 0x0405
 
 	mfString    = 0x0
 	mfGrayed    = 0x1
+	mfChecked   = 0x8
 	mfSeparator = 0x800
 
 	tpmBottomAlign = 0x20
@@ -125,6 +135,8 @@ type notifyIcon struct {
 	data  notifyIconData
 	shown bool
 	items []*menuItem
+	// noticeClicked receives a value when a notification is clicked.
+	noticeClicked chan struct{}
 }
 
 // menuItem is an entry of the menu. Its number, counted from 1 over the
@@ -139,6 +151,7 @@ type menuItem struct {
 	// Guarded by owner.mu.
 	title    string
 	disabled bool
+	checked  bool
 	hidden   bool
 }
 
@@ -204,6 +217,12 @@ func (n *notifyIcon) windowProc(window, msg, wParam, lParam uintptr) uintptr {
 	switch {
 	case msg == wmIconClicked && (lParam == wmLButtonUp || lParam == wmRButtonUp):
 		n.showMenu()
+		return 0
+	case msg == wmIconClicked && lParam == ninBalloonUserClick:
+		select {
+		case n.noticeClicked <- struct{}{}:
+		default:
+		}
 		return 0
 	case msg == wmCommand && wParam>>16 == 0:
 		n.picked(uint16(wParam))
@@ -279,6 +298,32 @@ func (n *notifyIcon) setTooltip(text string) {
 	n.updateLocked()
 }
 
+// notify shows a notification from the icon, with a red sign when critical
+// and a yellow one otherwise, and reports whether Windows took it. Windows
+// holds it back itself while the user does not want to be disturbed.
+//
+//nolint:gosec // the Windows API takes pointers, which needs unsafe.
+func (n *notifyIcon) notify(title, text string, critical bool) bool {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if !n.shown {
+		return false
+	}
+	// A copy, so the next change of the icon does not show it again.
+	data := n.data
+	data.flags |= nifInfo
+	data.infoFlags = niifWarning | niifRespectQuietTime
+	if critical {
+		data.infoFlags = niifError | niifRespectQuietTime
+	}
+	heading, _ := windows.UTF16FromString(title)
+	copy(data.infoTitle[:len(data.infoTitle)-1], heading)
+	body, _ := windows.UTF16FromString(text)
+	copy(data.info[:len(data.info)-1], body)
+	r, _, _ := procShellNotifyIcon.Call(nimModify, uintptr(unsafe.Pointer(&data)))
+	return r != 0
+}
+
 // updateLocked adds the icon, or shows its new image and tooltip. The icon
 // is added once it has an image, so it never appears empty.
 //
@@ -328,6 +373,9 @@ func (n *notifyIcon) showMenu() {
 			if item.disabled {
 				flags |= mfGrayed
 			}
+			if item.checked {
+				flags |= mfChecked
+			}
 			// A single & would underline the next letter.
 			title := windows.StringToUTF16Ptr(strings.ReplaceAll(item.title, "&", "&&"))
 			_, _, _ = procAppendMenu.Call(menu, flags, uintptr(item.id), uintptr(unsafe.Pointer(title)))
@@ -372,5 +420,6 @@ func (m *menuItem) set(change func()) {
 func (m *menuItem) setTitle(title string) { m.set(func() { m.title = title }) }
 func (m *menuItem) enable()               { m.set(func() { m.disabled = false }) }
 func (m *menuItem) disable()              { m.set(func() { m.disabled = true }) }
+func (m *menuItem) check(on bool)         { m.set(func() { m.checked = on }) }
 func (m *menuItem) show()                 { m.set(func() { m.hidden = false }) }
 func (m *menuItem) hide()                 { m.set(func() { m.hidden = true }) }

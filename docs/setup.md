@@ -216,7 +216,8 @@ Its menu, opened with a click:
 - **Open hub (address)** opens the page of the hub that collects from this PC, at the address it names. The hub tells the PC its address each time it asks for the usage, so this needs no setup; until a hub has asked, the entry is greyed out. Any device on the local network could claim to be the hub, so check the address before opening it
 - **Open the page on this PC** appears when the PC shows the website itself (`WEBSITE=1`)
 - **Updates on GitHub** opens the newest release on GitHub, with the installers to update this PC and the other devices
-- **Pause** stops collecting until **Resume**. The service starts again with Windows
+- **Notify about alerts**, ticked at first, shows a Windows notification about each new [alert](data.md#alerts) on the hub, and about a warning that became an alert, while the PC is at home and the hub collects from it (or the PC shows the website itself). A click on it opens the hub's page. Clicking the entry switches it off and on, for the signed-in user of this PC only. In the hub's quiet hours no notification comes; the alerts that still last after them are told about then
+- **Pause** stops collecting until **Resume**, and the notifications with it. The service starts again with Windows
 - **Stop and exit** stops the service and closes the icon until the next login. The service starts again with Windows
 - **Start** appears when the service was stopped some other way
 

@@ -172,6 +172,8 @@ A device with the website (every hub) checks its own values and those of every d
 
 The alert log can switch on notifications from the browser, in each browser on its own (kept in its `localStorage`): while the page is open in a tab that is not in front, a new alert, a warning that became an alert and, when asked for too, the end of an alert each show one, in the page's language. The browser asks for leave the first time. Browsers offer notifications only to a page opened over https or on `localhost`; a page opened at the device's address on the local network over plain http has none, and the alert log says so. Some browsers, such as Chrome on Android, show them only from a service worker, which the page has only where it is opened over https ([details](setup.md#install-the-page-as-an-app)).
 
+On Windows the [tray icon](setup.md#the-tray-icon) shows a notification about each new alert and each warning that became one, on every PC the hub collects from, switched off in its menu on that PC. It asks the hub every 30 seconds (`GET /api/devices`), only while the hub itself asked the PC for its usage within the last minute, and keeps the ids of the alerts it told about in the user's registry (`HKCU\Software\Den-Watcher`), so each is told about once, also over a restart. Away from home it shows none.
+
 The hub's owner can set quiet hours (*Devices* › *Quiet hours for alerts*, with the password for changing devices): a time of each day, on the hub's clock, in which no notification is shown. Alerts are raised, shown on the page and logged as always; once the quiet hours are over, the ones that began in them and still last are told about, and the ones that ended meanwhile are only in the log.
 
 | Kind | Warning | Alert | Must last |
