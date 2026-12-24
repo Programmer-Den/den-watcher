@@ -13,9 +13,11 @@
 
 // The build's files below the page, the page itself as '', and a version that changes with any
 // of them; scripts/precache.mjs puts them in after each build.
-const BUILD = {"version":"eb396c8a95851675","files":["apple-touch-icon.png","chunk-BCN2pKys.js","chunk-BjWjYGgm.js","chunk-Blz_X29M.js","chunk-C9Xnovin.js","chunk-CRhKk8lL.js","chunk-CTZ6IEd3.js","chunk-Cc9CpIyC.js","chunk-CeNSXdSo.js","chunk-D0kT68fb.js","chunk-DZxNnmZr.js","chunk-al_f-Sd9.js","flags/de.svg","flags/en-GB.svg","flags/en-US.svg","flags/es.svg","flags/fr.svg","icon-192.png","icon-512.png","icon-maskable-512.png","","main-KRQGNFFJ.js","manifest.webmanifest","mascot.svg","styles-L2XH4KDW.css"]};
+const BUILD = {"version":"a9ec6a07d2ec354c","files":["apple-touch-icon.png","chunk-B3WLgCK8.js","chunk-BH54E0k8.js","chunk-BTXvnLSi.js","chunk-C1wD6LxC.js","chunk-C69Eh8wh.js","chunk-CLTg67EN.js","chunk-D6QFX_yB.js","chunk-DD-zU2zy.js","chunk-DOrRsXAC.js","chunk-DYBeXklh.js","chunk-DdbkMIsf.js","chunk-DooYq7Hj.js","chunk-N_w8Htsg.js","flags/de.svg","flags/en-GB.svg","flags/en-US.svg","flags/es.svg","flags/fr.svg","icon-192.png","icon-512.png","icon-maskable-512.png","","main-6M4WQUGJ.js","manifest.webmanifest","mascot.svg","styles-L2XH4KDW.css"]};
 
 const scope = new URL(self.registration.scope);
+/** The addresses of the page below the scope; the new page, v2, is the same document. */
+const pages = /^(index\.html|v2\/?)?$/i;
 /** Each page its own caches, as the demo has two pages on one site, one inside the other. */
 const prefix = `den-watcher ${scope.pathname} `;
 const CACHE = prefix + BUILD.version;
@@ -38,7 +40,11 @@ self.addEventListener('fetch', (event) => {
   }
   const url = new URL(request.url);
   const href = url.origin + url.pathname;
-  if (request.mode === 'navigate' && (href === scope.href || href === `${scope.href}index.html`)) {
+  if (
+    request.mode === 'navigate' &&
+    href.startsWith(scope.href) &&
+    pages.test(href.slice(scope.href.length))
+  ) {
     event.respondWith(openPage(request));
   } else if (files.has(href)) {
     event.respondWith(fromCache(request, href));
