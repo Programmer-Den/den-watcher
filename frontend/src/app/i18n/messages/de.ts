@@ -939,4 +939,13 @@ export const de: Messages = {
   'manageMenu.locked': 'Gesperrt',
   'manageMenu.off': 'Aus',
   'manageMenu.statusOn': 'An · Port {port}',
+  'v2.den': 'Der Bau',
+  'v2.noRoom': 'In keinem Raum',
+  'v2.alsoIn': 'Auch in: {room}',
+  'v2.experts.one': '{count} weiterer Wert für Experten',
+  'v2.experts.other': '{count} weitere Werte für Experten',
+  'v2.topics': 'Was über das Gerät gezeigt wird',
+  'v2.noWay':
+    'Der Hub hat aus dieser Zeit keine WLAN-Scans dieses Geräts, also gibt es keine Karte, wo es war.',
+  'v2.oldPage': 'Bisherige Seite',
 };

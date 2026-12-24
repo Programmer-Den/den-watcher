@@ -1,0 +1,61 @@
+<header>
+  <a class="brand" [href]="address.overview">
+    <app-mascot />
+    <span>Den-Watcher</span>
+  </a>
+  @if (several()) {
+    <select [attr.aria-label]="i18n.t('devices.label')" (change)="jump($event)">
+      <option value="" [selected]="view() !== 'device'">{{ i18n.t('v2.den') }}</option>
+      @for (d of names(); track d.id) {
+        <option [value]="d.id" [selected]="view() === 'device' && d.id === devices.selectedId()">
+          {{ d.name }}
+        </option>
+      }
+    </select>
+  }
+  <app-manage-button />
+  <span class="tools">
+    <app-alerts-button />
+    <app-install-button />
+    <app-updates-link />
+    <app-theme-toggle />
+    <app-language-switcher />
+  </span>
+</header>
+<main>
+  <app-connection-banner />
+  @if (locationAccess.locked()) {
+    @defer {
+      <app-location-locked />
+    } @error {
+      <app-missing-part />
+    }
+  }
+  @if (parts.missing()) {
+    <p role="alert">{{ i18n.t('update.partMissing') }}</p>
+  }
+  <app-update-notice />
+  @if (devices.loaded()) {
+    @switch (view()) {
+      @case ('overview') {
+        <app-overview />
+      }
+      @case ('wifi') {
+        @defer {
+          <app-wifi-map />
+        } @error {
+          <app-missing-part />
+        }
+      }
+      @default {
+        <app-device-page />
+      }
+    }
+  } @else {
+    <p>{{ i18n.t('dashboard.loading') }}</p>
+  }
+  <p>
+    <a class="old" [href]="oldPage">{{ i18n.t('v2.oldPage') }}</a>
+  </p>
+  <app-version-footer />
+</main>

@@ -318,6 +318,8 @@ func TestServesWebsite(t *testing.T) {
 		path, wantBody, wantCache string
 	}{
 		{"/", "page", "no-cache"},
+		{"/v2", "page", "no-cache"},
+		{"/V2/", "page", "no-cache"},
 		{"/main-7EIQR62F.js", "hashed script", "public, max-age=31536000, immutable"},
 		{"/main.js", "script", "public, max-age=3600"},
 		{"/sw.js", "service worker", "no-cache"},

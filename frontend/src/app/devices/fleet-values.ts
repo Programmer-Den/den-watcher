@@ -1,7 +1,7 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, catchError, map, of, share, tap } from 'rxjs';
 
-import { MetricsService } from '../metrics/metrics';
+import { MetricsService, Snapshot } from '../metrics/metrics';
 import { Summary, summarize } from '../metrics/summary';
 import { PageVisibility } from '../page-visibility';
 import { DeviceService, readByHub } from './devices';
@@ -22,7 +22,18 @@ export class FleetValues {
   private readonly devices = inject(DeviceService);
 
   /** The values of each device read; null for one whose values could not be read. */
-  readonly summaries = signal<ReadonlyMap<string, Summary | null>>(new Map());
+  readonly snapshots = signal<ReadonlyMap<string, Snapshot | null>>(new Map());
+
+  /** The main values of each device read. */
+  readonly summaries = computed((): ReadonlyMap<string, Summary | null> => {
+    const byHub = new Set(
+      this.devices
+        .devices()
+        .filter(readByHub)
+        .map((d) => d.id),
+    );
+    return new Map([...this.snapshots()].map(([id, s]) => [id, s && summarize(s, byHub.has(id))]));
+  });
 
   /** How many reads in a row failed. */
   private failures = 0;
@@ -31,7 +42,7 @@ export class FleetValues {
   readonly watch: Observable<unknown> = inject(PageVisibility)
     .poll(FLEET_REFRESH_MS, () => this.read())
     .pipe(
-      tap((summaries) => this.summaries.set(summaries)),
+      tap((snapshots) => this.snapshots.set(snapshots)),
       share(),
     );
 
@@ -40,7 +51,7 @@ export class FleetValues {
    * for those of one that does not. When the request fails, the values read before stay for the
    * devices that still answer, for FLEET_KEPT_FAILURES reads; after that they could not be read.
    */
-  private read(): Observable<Map<string, Summary | null>> {
+  private read(): Observable<Map<string, Snapshot | null>> {
     if (!this.devices.devices().some((d) => !d.unreachable)) {
       return of(new Map());
     }
@@ -49,19 +60,16 @@ export class FleetValues {
       map((usage) => {
         this.failures = 0;
         return new Map(
-          answering().map((d): [string, Summary | null] => [
-            d.id,
-            usage[d.id] ? summarize(usage[d.id], readByHub(d)) : null,
-          ]),
+          answering().map((d): [string, Snapshot | null] => [d.id, usage[d.id] ?? null]),
         );
       }),
       catchError(() => {
         this.failures++;
-        const before = this.summaries();
+        const before = this.snapshots();
         const kept = this.failures <= FLEET_KEPT_FAILURES;
         return of(
           new Map(
-            answering().map((d): [string, Summary | null] => [
+            answering().map((d): [string, Snapshot | null] => [
               d.id,
               (kept && before.get(d.id)) || null,
             ]),

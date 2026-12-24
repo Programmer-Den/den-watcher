@@ -97,3 +97,17 @@ export function formatExtra(value: number, unit: ExtraUnit, language: LanguageCo
       return decimal('1.0-2');
   }
 }
+
+/** The label of an extra in the page's language, without its section, which shows above it. */
+export function extraLabel(item: ExtraItem, language: LanguageCode): string {
+  const label = localized(item.label, item.labels, language);
+  const prefix = `${item.section}: `;
+  return item.section && label.startsWith(prefix) ? label.slice(prefix.length) : label;
+}
+
+/** The value of an extra with its unit, in the page's language. */
+export function extraValue(item: ExtraItem, language: LanguageCode): string {
+  return item.unit === 'text' || item.value === undefined
+    ? localized(item.text ?? '', item.texts, language)
+    : formatExtra(item.value, item.unit, language);
+}

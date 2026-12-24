@@ -1,0 +1,71 @@
+:host {
+  display: block;
+  overflow-x: clip;
+  font-variant-numeric: tabular-nums;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.625rem clamp(0.875rem, 2.5vw, 2.25rem);
+  border-bottom: 1px solid var(--mat-sys-surface-container-highest);
+}
+
+main {
+  padding: 1.25rem clamp(0.875rem, 2.5vw, 2.25rem) 2rem;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 2.75rem;
+  margin-right: auto;
+  color: inherit;
+  font-size: 1.125rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.brand:focus-visible,
+select:focus-visible,
+.old:focus-visible {
+  outline: 2px solid var(--mat-sys-primary);
+  outline-offset: 2px;
+}
+
+select {
+  max-width: 15rem;
+  height: 2.5rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--mat-sys-corner-small);
+  background: var(--mat-sys-surface);
+  color: inherit;
+  font: inherit;
+}
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.old {
+  color: var(--mat-sys-primary);
+}
+
+@media (width < 48rem) {
+  .brand > span {
+    display: none;
+  }
+
+  select {
+    flex: 1;
+    min-width: 0;
+    max-width: none;
+  }
+}

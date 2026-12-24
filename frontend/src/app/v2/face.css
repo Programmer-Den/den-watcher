@@ -1,0 +1,76 @@
+/* The values stand under their eyes, so the face as a whole has the widest size. */
+:host {
+  display: block;
+  width: 100%;
+  max-width: var(--face-width, 12rem);
+  margin: 0 auto;
+}
+
+svg {
+  display: block;
+  width: 100%;
+}
+
+.ball {
+  fill: var(--face-ball, var(--mat-sys-surface-container-lowest));
+}
+
+.track,
+.fill {
+  fill: none;
+  stroke-width: 5;
+}
+
+.track {
+  stroke: var(--face-track, var(--mat-sys-surface-container-highest));
+}
+
+.fill {
+  stroke: var(--face-fill, var(--mascot-fur));
+}
+
+.fill.warning {
+  stroke: var(--warning-level);
+}
+
+.fill.alert {
+  stroke: var(--alert-level);
+}
+
+.needle {
+  stroke: var(--face-needle, var(--mat-sys-on-surface));
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.pupil {
+  fill: var(--face-needle, var(--mat-sys-on-surface));
+}
+
+.lid {
+  fill: none;
+  stroke: var(--face-lid, var(--mat-sys-on-surface-variant));
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+.values {
+  display: flex;
+  margin-top: 0.25rem;
+  font-size: 0.8125rem;
+  line-height: 1.25;
+}
+
+.values > span {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  hyphens: auto;
+  overflow-wrap: break-word;
+}
+
+b {
+  display: block;
+  font-size: var(--face-value, 1rem);
+  font-weight: 650;
+}

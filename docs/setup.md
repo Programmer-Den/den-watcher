@@ -271,6 +271,8 @@ On the hub's page, click *Devices* › *Add a device*, then add each device with
 
 Once the hub has another device, its page opens on *Compare devices*, which shows all devices side by side; pick one in the list of devices to see its own page, the hub's own too.
 
+A new design of the page is at `/v2`, such as `http://192.168.1.20:9393/v2`; the page you know stays as it is. *The den* there shows all devices at once by room (the groups of *Group devices*), each with its CPU and memory as the bear's eyes, its fullest disk and what needs a look, with the router and the internet connection at the top. Each device has a page with a link of its own, to bookmark, that shows everything the hub knows about it by topic. *Compare devices*, the timeline and the wall display are only on the page you know so far, which *Previous page* at the bottom opens.
+
 Each device has a pairing code, such as `7KQM-X2RP`, which the dialog asks for too, so a hub collects a device's usage only once someone who can see the device gave it the code. The device shows it:
 
 - **with its own website:** on its page, under *Devices* › *This device's pairing code*

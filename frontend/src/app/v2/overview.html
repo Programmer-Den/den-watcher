@@ -1,0 +1,62 @@
+@let c = counts();
+<div class="head">
+  <h1>{{ i18n.t('v2.den') }}</h1>
+  <p role="status">
+    @if (c.look > 0) {
+      <b [class.alert]="c.alert">{{ i18n.plural(c.look, 'home.look.one', 'home.look.other') }}</b>
+    } @else {
+      <b>{{ i18n.t('home.allFine') }}</b>
+    }
+    <span>{{ i18n.plural(c.fine, 'home.fine.one', 'home.fine.other') }}</span>
+    @if (c.off > 0) {
+      <span>{{ i18n.plural(c.off, 'home.notInUse.one', 'home.notInUse.other') }}</span>
+    }
+    @if (cost(); as text) {
+      <span>{{ text }}</span>
+    }
+  </p>
+</div>
+
+<div class="house" #house [class.wired]="gate()" [class.stale]="connection.lost()">
+  <svg class="wires" aria-hidden="true"><path [attr.d]="wires()" /></svg>
+  @if (gate(); as g) {
+    <a class="gate" [class]="g.mood" [href]="address.device(g.device.id)">
+      <app-face [device]="g.device" [vitals]="g.vitals" [mood]="g.mood" />
+      <span class="told">
+        <h2>{{ g.name }}</h2>
+        @if (g.note) {
+          <span class="note">{{ g.note }}</span>
+        }
+        <span class="traffic">{{ g.traffic }}</span>
+        <span class="facts">
+          @if (internet(); as text) {
+            <span>{{ text }}</span>
+          }
+          @for (fact of g.facts; track $index) {
+            <span>{{ fact }}</span>
+          }
+        </span>
+      </span>
+    </a>
+  } @else if (internet()) {
+    <p class="internet">{{ internet() }}</p>
+  }
+  <div class="rooms">
+    @for (room of rooms(); track room.name) {
+      <section class="room" [style.--tiles]="room.devices.length">
+        <h2>{{ room.name }}</h2>
+        <div class="tiles">
+          @for (device of room.devices; track device.id) {
+            <app-device-tile [device]="device" />
+          }
+        </div>
+      </section>
+    }
+  </div>
+</div>
+
+@if (devices.hasPhone()) {
+  <p>
+    <a class="map" [href]="address.wifi()">{{ i18n.t('wifiMap.title') }}</a>
+  </p>
+}

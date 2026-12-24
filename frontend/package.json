@@ -7,7 +7,7 @@
     "build": "ng build",
     "postbuild": "node scripts/precache.mjs ../backend/internal/web/files/build",
     "build:demo": "ng build --configuration demo",
-    "postbuild:demo": "node scripts/precache.mjs dist/demo",
+    "postbuild:demo": "node scripts/precache.mjs dist/demo && node -e \"fs.copyFileSync('dist/demo/index.html', 'dist/demo/v2.html')\"",
     "watch": "ng build --watch --configuration development",
     "test": "ng test --watch=false && node --test \"scripts/*.test.mjs\"",
     "test:demo": "node --test scripts/demo-smoke.mjs",

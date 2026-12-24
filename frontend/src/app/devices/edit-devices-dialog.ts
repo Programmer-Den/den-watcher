@@ -23,7 +23,6 @@ import { MatInputModule } from '@angular/material/input';
 import { Observable, catchError, of, tap } from 'rxjs';
 
 import { I18n } from '../i18n/i18n';
-import { formatDuration } from '../metrics/format';
 import { DeviceChange } from './device-change';
 import { DeviceGroups } from './device-groups';
 import {
@@ -32,11 +31,11 @@ import {
   DeviceKind,
   DeviceService,
   Health,
-  HealthProblem,
   LOCAL_DEVICE,
   deviceName,
   kindName,
 } from './devices';
+import { healthText } from './health-text';
 import { PasswordDialogData, PasswordDialogResult } from './password-dialog';
 
 /**
@@ -87,7 +86,7 @@ export class EditDevicesDialog {
       const device = list.find((d) => d.id === problem.device);
       return {
         name: device ? deviceName(device, this.i18n) : problem.device,
-        text: this.healthText(problem, health.version),
+        text: healthText(problem, health.version, this.i18n),
       };
     });
   });
@@ -198,32 +197,6 @@ export class EditDevicesDialog {
     makeChange: (result: PasswordDialogResult) => Observable<unknown>,
   ): Observable<unknown> {
     return this.change.run(ask, makeChange, () => this.loadHealth());
-  }
-
-  /** Says in words what needs a look about a device, for the version of the hub. */
-  private healthText(problem: HealthProblem, hubVersion: string): string {
-    switch (problem.kind) {
-      case 'pairing':
-        return this.i18n.t(
-          problem.detail === 'wrong'
-            ? 'devicesDialog.healthPairingWrong'
-            : 'devicesDialog.healthPairingNeeded',
-        );
-      case 'version':
-        return this.i18n.t('devicesDialog.healthVersion', {
-          version: problem.detail ?? '',
-          hub: hubVersion,
-        });
-      case 'addOn':
-        return this.i18n.t('devicesDialog.healthAddOn', { addOn: problem.detail ?? '' });
-      case 'clock': {
-        const seconds = problem.seconds ?? 0;
-        return this.i18n.t(
-          seconds < 0 ? 'devicesDialog.healthClockBehind' : 'devicesDialog.healthClockAhead',
-          { time: formatDuration(Math.abs(seconds), this.i18n) },
-        );
-      }
-    }
   }
 
   /**

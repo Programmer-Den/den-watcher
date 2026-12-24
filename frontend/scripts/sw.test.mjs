@@ -119,6 +119,8 @@ test('opens the page from the hub, and the kept one while the hub cannot be reac
     throw new TypeError('Failed to fetch');
   };
   assert.equal(await text('https://hub/', { mode: 'navigate' }), 'hub https://hub/');
+  assert.equal(await text('https://hub/v2', { mode: 'navigate' }), 'hub https://hub/');
+  assert.equal(await get('https://hub/v22', { mode: 'navigate' }), undefined);
 
   hub = async () => new Response('Not Found', { status: 404 });
   assert.equal((await get('https://hub/', { mode: 'navigate' })).status, 404);

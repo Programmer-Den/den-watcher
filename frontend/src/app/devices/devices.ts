@@ -122,6 +122,16 @@ export interface Availability {
   lastOutage?: { start: string; end: string };
 }
 
+/**
+ * The share of the time the device was watched that it answered, rounded down: its
+ * availability for a server, how much of the time it was in use for a PC or laptop.
+ */
+export function availablePercent(a: Availability): number {
+  const seconds = Math.max(1, (Date.now() - Date.parse(a.countedSince)) / 1000);
+  const percent = 100 * (1 - Math.min(a.offlineSeconds, seconds) / seconds);
+  return Math.floor(percent * 100) / 100;
+}
+
 /** The body of GET /api/devices. */
 export interface DeviceList {
   devices: Device[];
