@@ -38,7 +38,9 @@ before(async () => {
       response.writeHead(404).end();
       return;
     }
-    const file = normalize(join(root, path.slice(base.length) || 'index.html'));
+    // GitHub Pages serves v2.html at /v2.
+    const name = path.slice(base.length).replace(/^v2$/, 'v2.html');
+    const file = normalize(join(root, name || 'index.html'));
     try {
       const body = await readFile(file.startsWith(root) ? file : join(root, 'index.html'));
       response.writeHead(200, {
@@ -61,7 +63,7 @@ after(async () => {
 });
 
 /** Opens the demo and collects every error the page throws or logs from its own files. */
-async function open(options) {
+async function open(options, path = '', ready = 'app-device-item') {
   const page = await browser.newPage(options);
   const errors = [];
   page.on('pageerror', (error) => errors.push(`thrown: ${error.message}`));
@@ -80,9 +82,9 @@ async function open(options) {
   await page.route(/^https?:\/\//, (route) =>
     route.request().url().startsWith(origin) ? route.continue() : route.abort(),
   );
-  await page.goto(origin + base);
+  await page.goto(origin + base + path);
   // At phone width the list is in a drawer, so it is there but not shown.
-  await page.locator('app-device-item').first().waitFor({ state: 'attached' });
+  await page.locator(ready).first().waitFor({ state: 'attached' });
   return { page, errors };
 }
 
@@ -155,3 +157,43 @@ test('the page opens without errors at phone width', async () => {
   );
   await page.close();
 });
+
+for (const [name, options] of [
+  ['dark', { colorScheme: 'dark', viewport: { width: 1400, height: 900 } }],
+  ['light at phone width', { colorScheme: 'light', viewport: { width: 390, height: 844 } }],
+]) {
+  test(`every page of the new design opens without errors, ${name}`, async () => {
+    const { page, errors } = await open(options, 'v2', 'app-device-tile');
+    const fits = async () =>
+      assert.ok(
+        await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+        `${page.url()} does not scroll sideways`,
+      );
+    await fits();
+    const links = await page
+      .locator('.house a')
+      .evaluateAll((all) => all.map((a) => a.getAttribute('href')));
+    assert.ok(links.length > 1, 'the overview links to several devices');
+    for (const link of links) {
+      await page.goto(origin + link);
+      await page.locator('app-device-page h1').waitFor();
+      const topics = page.locator('.topics button');
+      await topics.first().waitFor();
+      for (let i = 0; i < (await topics.count()); i++) {
+        await topics.nth(i).click();
+        const experts = page.locator('.fold[aria-expanded="false"]');
+        if (await experts.count()) {
+          await experts.click();
+        }
+        await page.waitForTimeout(100);
+        await fits();
+      }
+    }
+    await page.goto(`${origin}${base}v2#/wifi`);
+    await page.locator('app-wifi-map').waitFor();
+    await page.locator('header .brand').click();
+    await page.locator('app-overview').waitFor();
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+}

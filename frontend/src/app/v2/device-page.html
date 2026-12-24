@@ -1,0 +1,107 @@
+<section class="hero" [class.off]="mood() === 'off'" [class.stale]="connection.lost()">
+  <div class="bear">
+    <i></i><i></i>
+    <app-face [device]="device()" [vitals]="vitals()" [mood]="mood()" />
+  </div>
+  <div class="about">
+    <h1>{{ name() }}</h1>
+    <p class="what">
+      @for (fact of what(); track $index) {
+        <span>{{ fact }}</span>
+      }
+    </p>
+    @if (mood() === 'off') {
+      <p role="status">{{ offSince() }}</p>
+    } @else if (mood() === 'unknown') {
+      <p role="status">{{ i18n.t('home.unknown') }}</p>
+    }
+    @for (note of notes(); track $index) {
+      <p class="note" [class]="note.level" role="status">
+        <app-alert-icon [level]="note.level" />
+        <span
+          ><b>{{ note.text }}</b> {{ note.detail }}</span
+        >
+      </p>
+    } @empty {
+      @if (mood() === 'fine') {
+        <p role="status">{{ i18n.t('deviceHeader.fine') }}</p>
+      }
+    }
+    @if (loading()) {
+      <p>{{ i18n.t('dashboard.loading') }}</p>
+    }
+    <dl>
+      @for (fact of facts(); track fact.label) {
+        <div [title]="fact.hint">
+          <dt>{{ fact.label }}</dt>
+          <dd [class]="fact.level">{{ fact.value }}</dd>
+          <dd class="sub">{{ fact.sub }}</dd>
+        </div>
+      }
+    </dl>
+  </div>
+</section>
+
+@if (topic(); as shown) {
+  <div class="topics" role="group" [attr.aria-label]="i18n.t('v2.topics')">
+    @for (t of topics(); track t.id) {
+      <button type="button" [attr.aria-pressed]="t.id === shown.id" (click)="pick(t.id)">
+        {{ i18n.t(titles[t.id]) }}
+      </button>
+    }
+  </div>
+  <app-range-picker />
+  <div class="blocks" [class.stale]="connection.lost()">
+    @for (block of shown.blocks; track block.id) {
+      <app-block-card [block]="block" />
+    }
+    @if (shown.id === 'device' && happened().rows.length > 0) {
+      <app-block-card [block]="happened()" />
+    }
+  </div>
+  @if (shown.details.length > 0) {
+    <button
+      type="button"
+      class="fold"
+      [attr.aria-expanded]="experts()"
+      (click)="experts.set(!experts())"
+    >
+      <span class="chevron" aria-hidden="true"></span>
+      {{ i18n.plural(expertCount(), 'v2.experts.one', 'v2.experts.other') }}
+    </button>
+    @if (experts()) {
+      <div class="blocks">
+        @for (block of shown.details; track block.id) {
+          <app-block-card [block]="block" />
+        }
+      </div>
+    }
+  }
+  @switch (shown.id) {
+    @case ('phone') {
+      <app-phone-usage />
+    }
+    @case ('network') {
+      @if (device().kind === 'phone') {
+        <app-phone-wifi />
+      }
+    }
+    @case ('map') {
+      @if (device().kind === 'phone') {
+        <app-phone-route />
+      } @else {
+        <app-device-way />
+        <p class="no-map">{{ i18n.t('v2.noWay') }}</p>
+      }
+    }
+  }
+}
+
+@if (room(); as r) {
+  <h2>{{ i18n.t('v2.alsoIn', { room: r.name }) }}</h2>
+  <div class="tiles">
+    @for (d of r.devices; track d.id) {
+      <app-device-tile [device]="d" />
+    }
+  </div>
+}

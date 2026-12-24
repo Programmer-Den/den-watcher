@@ -1,0 +1,69 @@
+@let b = block();
+<ng-template #row let-r>
+  @if (r.section) {
+    <h4>{{ r.section }}</h4>
+  }
+  <div class="row" [class.alone]="!r.value" [title]="r.hint ?? ''">
+    <span class="label">{{ r.label }}</span>
+    @if (r.value) {
+      <b [class]="r.level">{{ r.value }}</b>
+    }
+    @if (r.percent !== undefined) {
+      <progress max="100" [value]="r.percent" [class]="r.level" aria-hidden="true"></progress>
+    }
+    @if (r.sub) {
+      <span class="sub">{{ r.sub }}</span>
+    }
+    @if (r.disk) {
+      <app-disk-forecast class="sub" [path]="r.disk" [percent]="r.percent" />
+    }
+  </div>
+</ng-template>
+
+<h3>
+  {{ b.title }}
+  @if (b.info) {
+    <app-card-info [text]="b.info" />
+  }
+</h3>
+@if (store.history(); as h) {
+  @for (chart of b.charts; track chart.card) {
+    <app-line-chart
+      [chart]="chart"
+      [from]="h.from"
+      [to]="h.to"
+      [step]="h.stepSeconds"
+      [markers]="events.markers()"
+      [shared]="true"
+    />
+  }
+}
+@if (b.cores?.length) {
+  <div
+    class="cores"
+    role="group"
+    [attr.aria-label]="i18n.t('dashboard.coresUsage')"
+    [style.--columns]="coreColumns(b.cores!.length)"
+  >
+    @for (usage of b.cores; track $index) {
+      @let text = coreText($index + 1, usage);
+      <span role="img" [title]="text" [attr.aria-label]="text"
+        ><i [style.height.%]="usage"></i
+      ></span>
+    }
+  </div>
+}
+@for (r of rows().shown; track $index) {
+  <ng-container *ngTemplateOutlet="row; context: { $implicit: r }" />
+}
+@if (rows().more.length > 0) {
+  <details>
+    <summary>{{ i18n.t('glance.also.more', { count: rows().more.length }) }}</summary>
+    @for (r of rows().more; track $index) {
+      <ng-container *ngTemplateOutlet="row; context: { $implicit: r }" />
+    }
+  </details>
+}
+@for (line of b.lines; track $index) {
+  <p>{{ line }}</p>
+}

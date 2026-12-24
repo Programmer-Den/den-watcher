@@ -939,4 +939,13 @@ export const fr: Messages = {
   'manageMenu.locked': 'Verrouillés',
   'manageMenu.off': 'Désactivé',
   'manageMenu.statusOn': 'Activée · port {port}',
+  'v2.den': 'La tanière',
+  'v2.noRoom': 'Dans aucune pièce',
+  'v2.alsoIn': 'Aussi dans : {room}',
+  'v2.experts.one': '{count} valeur de plus pour experts',
+  'v2.experts.other': '{count} valeurs de plus pour experts',
+  'v2.topics': 'Ce qui est affiché sur l’appareil',
+  'v2.noWay':
+    'Le hub n’a aucune analyse du Wi-Fi capté par cet appareil pendant cette période, donc aucune carte de ses positions.',
+  'v2.oldPage': 'Page précédente',
 };

@@ -925,6 +925,15 @@ export const en = {
   'manageMenu.locked': 'Locked',
   'manageMenu.off': 'Off',
   'manageMenu.statusOn': 'On · port {port}',
+  'v2.den': 'The den',
+  'v2.noRoom': 'Not in a room',
+  'v2.alsoIn': 'Also in {room}',
+  'v2.experts.one': '{count} more value for experts',
+  'v2.experts.other': '{count} more values for experts',
+  'v2.topics': 'What to show about the device',
+  'v2.noWay':
+    'The hub has no scans of the Wi-Fi this device heard in this time, so there is no map of where it was.',
+  'v2.oldPage': 'Previous page',
 } as const;
 
 /** The key of one text on the website. */

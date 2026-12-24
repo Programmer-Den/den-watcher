@@ -4,7 +4,8 @@ import { TestBed } from '@angular/core/testing';
 
 import { Device, DeviceService, LOCAL_DEVICE } from '../devices/devices';
 import { I18n } from '../i18n/i18n';
-import { ENERGY_SECONDS, Home, problemsOf } from './home';
+import { ENERGY_SECONDS } from '../energy/month-costs';
+import { Home, problemsOf } from './home';
 
 const DEVICES: Device[] = [
   LOCAL_DEVICE,

@@ -28,24 +28,28 @@ import {
   Availability,
   DeviceService,
   LOCAL_DEVICE,
+  availablePercent,
   deviceName,
   switchedOff,
   readByHub,
 } from '../devices/devices';
-import {
-  EnergyPriceService,
-  energyCost,
-  energyUsed,
-  formatEnergy,
-  formatMoney,
-} from '../energy/energy-price';
+import { EnergyPriceService } from '../energy/energy-price';
+import { rangeCost } from '../energy/range-cost';
 import { I18n } from '../i18n/i18n';
 import { MessageKey } from '../i18n/messages/en';
 import { KioskMode } from '../kiosk/kiosk';
 import { EvenColumns } from '../layout/even-columns';
 import { ScrollRows } from '../layout/scroll-rows';
 import { BytesPipe } from '../metrics/bytes.pipe';
-import { Extra, ExtraItem, ExtraUnit, formatExtra, localized } from '../metrics/extras';
+import {
+  Extra,
+  ExtraItem,
+  ExtraUnit,
+  extraLabel,
+  extraValue,
+  formatExtra,
+  localized,
+} from '../metrics/extras';
 import {
   MetricsService,
   NetworkInterface,
@@ -55,11 +59,15 @@ import {
   TimeZone,
 } from '../metrics/metrics';
 import {
+  activeInterfaces,
   cpuDetail,
+  deviceTime,
   formatDuration,
   formatUptime,
+  linkDetails,
   loadAverageText,
   usedOfTotal,
+  zoneLabel,
 } from '../metrics/format';
 import { systemFacts } from '../metrics/system';
 import { PageVisibility } from '../page-visibility';
@@ -698,16 +706,6 @@ export class Dashboard {
     return !this.readsLess() || s.uptimeSeconds > 0;
   }
 
-  /**
-   * The share of the time the device was watched that it answered, rounded down: its
-   * availability for a server, how much of the time it was in use for a PC or laptop.
-   */
-  protected availablePercent(a: Availability): number {
-    const seconds = Math.max(1, (Date.now() - Date.parse(a.countedSince)) / 1000);
-    const percent = 100 * (1 - Math.min(a.offlineSeconds, seconds) / seconds);
-    return Math.floor(percent * 100) / 100;
-  }
-
   /** The length of an outage, from its start and end as ISO times. */
   protected outageLength(outage: { start: string; end: string }): string {
     return formatDuration((Date.parse(outage.end) - Date.parse(outage.start)) / 1000, this.i18n);
@@ -716,18 +714,6 @@ export class Dashboard {
   /** A date and time in the page's language, from an ISO time. */
   protected when(time: string): string {
     return formatDate(time, 'short', this.i18n.language());
-  }
-
-  /**
-   * The interfaces that carried traffic since the machine started, busiest first, and how many
-   * others are left out. Machines such as Windows PCs list many adapters that are never used.
-   */
-  protected activeInterfaces(s: Snapshot): { shown: NetworkInterface[]; idle: number } {
-    const total = (n: NetworkInterface) => n.receivedBytes + n.sentBytes;
-    const shown = s.network
-      .filter((n) => total(n) > 0)
-      .sort((a, b) => total(b) - total(a) || a.name.localeCompare(b.name));
-    return { shown, idle: s.network.length - shown.length };
   }
 
   /** What the uptime card shows: the uptime, and how much the device answered or was in use if it tells. */
@@ -743,65 +729,6 @@ export class Dashboard {
     return localized(text, texts, this.i18n.language());
   }
 
-  /** The label of an extra in the page's language, without its section, which shows above it. */
-  protected extraLabel(item: ExtraItem): string {
-    const label = this.extraText(item.label, item.labels);
-    const prefix = `${item.section}: `;
-    return item.section && label.startsWith(prefix) ? label.slice(prefix.length) : label;
-  }
-
-  /** The value of an extra with its unit, in the page's language. */
-  protected extraValue(item: ExtraItem): string {
-    return item.unit === 'text' || item.value === undefined
-      ? localized(item.text ?? '', item.texts, this.i18n.language())
-      : formatExtra(item.value, item.unit, this.i18n.language());
-  }
-
-  /**
-   * The energy a value of the power add-on used in the range picked at the top of the page, or in
-   * the stretch its card's chart is zoomed into, and what it cost, with a hint that tells how it was
-   * worked out; null for other values, while no price was entered, and while the range's history is
-   * not there. The energy is worked out from the value's history, the same the chart draws.
-   */
-  protected powerCost(
-    group: Extra,
-    item: ExtraItem,
-    zoom: { from: number; to: number } | null,
-  ): { cost: string; hint: string } | null {
-    const price = this.energy.price();
-    const history = this.history.history();
-    if (group.id !== POWER_GROUP || item.unit !== 'watts' || !price || !history) {
-      return null;
-    }
-    const metric = `extra:${POWER_GROUP}/${item.id}`;
-    const series = history.series.find((s) => s.metric === metric);
-    if (!series || history.stepSeconds <= 0) {
-      return null;
-    }
-    const used = energyUsed(
-      series.points,
-      history.stepSeconds,
-      zoom?.from ?? history.from,
-      zoom?.to ?? history.to,
-    );
-    const cost = energyCost(used, price);
-    if (cost === null) {
-      return null;
-    }
-    const language = this.i18n.language();
-    const energy = formatEnergy(used, language);
-    return {
-      cost: this.i18n.t('energy.inRange', {
-        energy,
-        cost: formatMoney(cost, price.currency, language),
-      }),
-      hint: this.i18n.t(zoom ? 'energy.inZoomHint' : 'energy.inRangeHint', {
-        energy,
-        price: formatMoney(price.perKwh ?? 0, price.currency, language, 4),
-      }),
-    };
-  }
-
   /** A number in the page's language, for text parameters (the number pipe may return null). */
   protected formatMilliseconds(ms: number): string {
     return formatExtra(ms, 'milliseconds', this.i18n.language());
@@ -809,19 +736,6 @@ export class Dashboard {
 
   protected decimal(value: number, digits: string): string {
     return formatNumber(value, this.i18n.language(), digits);
-  }
-
-  /** The addresses of an interface and the speed it is connected at, as one line. */
-  protected linkDetails(n: NetworkInterface): string {
-    const parts = [...(n.addresses ?? [])];
-    if (n.linkMbps) {
-      parts.push(
-        n.linkMbps >= 1000
-          ? this.i18n.t('dashboard.linkGbps', { speed: this.decimal(n.linkMbps / 1000, '1.0-1') })
-          : this.i18n.t('dashboard.linkMbps', { speed: n.linkMbps }),
-      );
-    }
-    return parts.join(' · ');
   }
 
   /** Describes each core's usage for screen readers, which cannot see the bars. */
@@ -841,30 +755,27 @@ export class Dashboard {
     return conditions.map((c) => throttlingText(c, this.i18n)).join(', ');
   }
 
-  /** The time of a reading as the device's own clock shows it, in the device's time zone. */
-  protected deviceTime(time: string, zone: TimeZone, format: string): string {
-    return formatDate(time, format, this.i18n.language(), offsetParts(zone.offsetSeconds).join(''));
-  }
-
-  /** The zone's name with its distance from UTC, such as "CEST (UTC+2)" or "IST (UTC+5:30)". */
-  protected zoneLabel(zone: TimeZone): string {
-    if (zone.offsetSeconds === 0) {
-      return 'UTC';
-    }
-    const [sign, hours, minutes] = offsetParts(zone.offsetSeconds);
-    const offset = `UTC${sign}${Number(hours)}${minutes === '00' ? '' : `:${minutes}`}`;
-    // Zones without a short name are named by their offset, such as "+03".
-    return /^[+-]/.test(zone.name) ? offset : `${zone.name} (${offset})`;
-  }
-
   protected readonly systemFacts = systemFacts;
-}
+  protected readonly availablePercent = availablePercent;
+  protected readonly activeInterfaces = activeInterfaces;
+  protected readonly zoneLabel = zoneLabel;
 
-/** The sign, hours and minutes of an offset from UTC, such as ["+", "02", "00"]. */
-function offsetParts(seconds: number): [string, string, string] {
-  const minutes = Math.abs(Math.round(seconds / 60));
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return [seconds < 0 ? '-' : '+', pad(Math.floor(minutes / 60)), pad(minutes % 60)];
+  protected readonly extraLabel = (item: ExtraItem) => extraLabel(item, this.i18n.language());
+  protected readonly extraValue = (item: ExtraItem) => extraValue(item, this.i18n.language());
+  protected readonly linkDetails = (n: NetworkInterface) => linkDetails(n, this.i18n);
+  protected readonly deviceTime = (time: string, zone: TimeZone, format: string) =>
+    deviceTime(time, zone, format, this.i18n);
+
+  /** What a value of the power add-on used and cost in the range picked, or in the chart's zoom. */
+  protected powerCost(
+    group: Extra,
+    item: ExtraItem,
+    zoom: { from: number; to: number } | null,
+  ): { cost: string; hint: string } | null {
+    return group.id === POWER_GROUP
+      ? rangeCost(item, this.history.history(), this.energy.price(), zoom, this.i18n)
+      : null;
+  }
 }
 
 /** The backend answers 503 when a device it collects from has not answered recently. */

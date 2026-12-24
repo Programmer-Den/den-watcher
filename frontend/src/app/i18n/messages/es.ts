@@ -941,4 +941,13 @@ export const es: Messages = {
   'manageMenu.locked': 'Bloqueados',
   'manageMenu.off': 'Desactivado',
   'manageMenu.statusOn': 'Activa · puerto {port}',
+  'v2.den': 'La guarida',
+  'v2.noRoom': 'En ninguna habitación',
+  'v2.alsoIn': 'También en: {room}',
+  'v2.experts.one': '{count} valor más para expertos',
+  'v2.experts.other': '{count} valores más para expertos',
+  'v2.topics': 'Qué se muestra del dispositivo',
+  'v2.noWay':
+    'El hub no tiene escaneos de la red Wi-Fi que oyó este dispositivo en este período, así que no hay mapa de dónde estuvo.',
+  'v2.oldPage': 'Página anterior',
 };

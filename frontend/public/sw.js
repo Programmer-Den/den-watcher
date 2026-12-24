@@ -16,6 +16,8 @@
 const BUILD = { version: '', files: [''] };
 
 const scope = new URL(self.registration.scope);
+/** The addresses of the page below the scope; the new page, v2, is the same document. */
+const pages = /^(index\.html|v2\/?)?$/i;
 /** Each page its own caches, as the demo has two pages on one site, one inside the other. */
 const prefix = `den-watcher ${scope.pathname} `;
 const CACHE = prefix + BUILD.version;
@@ -38,7 +40,11 @@ self.addEventListener('fetch', (event) => {
   }
   const url = new URL(request.url);
   const href = url.origin + url.pathname;
-  if (request.mode === 'navigate' && (href === scope.href || href === `${scope.href}index.html`)) {
+  if (
+    request.mode === 'navigate' &&
+    href.startsWith(scope.href) &&
+    pages.test(href.slice(scope.href.length))
+  ) {
     event.respondWith(openPage(request));
   } else if (files.has(href)) {
     event.respondWith(fromCache(request, href));

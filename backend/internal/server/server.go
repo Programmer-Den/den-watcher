@@ -571,7 +571,9 @@ func websiteHandler(site fs.FS) http.Handler {
 	files := http.FileServerFS(site)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		name := strings.TrimPrefix(path.Clean(r.URL.Path), "/")
-		if name == "" {
+		// The new page is the same document at an address of its own; its script picks the page.
+		newPage := strings.EqualFold(name, "v2")
+		if name == "" || newPage {
 			name = "index.html"
 		}
 		info, err := fs.Stat(site, name)
@@ -589,6 +591,10 @@ func websiteHandler(site fs.FS) http.Handler {
 		}
 		if path.Ext(name) == ".webmanifest" {
 			w.Header().Set("Content-Type", "application/manifest+json")
+		}
+		if newPage {
+			http.ServeFileFS(w, r, site, "index.html")
+			return
 		}
 		files.ServeHTTP(w, r)
 	})
