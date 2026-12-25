@@ -11,7 +11,7 @@ COPY frontend/ ./
 # Writes the website into /src/backend/internal/web/files/build.
 RUN npm run build
 
-FROM --platform=$BUILDPLATFORM golang:1.27-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1 AS backend
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS backend
 ARG TARGETOS
 ARG TARGETARCH
 # The version the program reports: 1.2.3 for a release, see the Docker image workflow.
