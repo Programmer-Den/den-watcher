@@ -13,7 +13,7 @@ val keystore = providers.environmentVariable("ANDROID_KEYSTORE_FILE").orNull
 
 android {
     namespace = "den.watcher"
-    compileSdk = 35
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "den.watcher"
