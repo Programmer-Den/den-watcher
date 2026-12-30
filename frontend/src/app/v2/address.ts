@@ -13,33 +13,27 @@ const DEVICE = '#/device/';
 @Injectable({ providedIn: 'root' })
 export class Address {
   private readonly devices = inject(DeviceService);
+  private readonly window = inject(DOCUMENT).defaultView;
   private readonly location = inject(DOCUMENT).location;
 
   /** The page's address without the part that tells what it shows. */
   readonly overview = this.location.pathname + this.location.search + '#';
 
   constructor() {
-    const window = inject(DOCUMENT).defaultView;
     this.read();
     // The page lives as long as this service, so the listener is never taken off.
-    window?.addEventListener('hashchange', () => {
+    this.window?.addEventListener('hashchange', () => {
       this.read();
-      window.scrollTo(0, 0);
+      this.window?.scrollTo(0, 0);
     });
     effect(() => {
       const shown = this.shown();
-      if (this.location.hash !== shown) {
-        this.location.hash = shown;
-      }
-    });
-    // The address of a device that was removed.
-    effect(() => {
-      if (
-        this.shown().startsWith(DEVICE) &&
-        this.devices.loaded() &&
-        !this.devices.devices().some((d) => d.id === this.devices.selectedId())
-      ) {
+      // The address still names a removed device after DeviceService went back to the hub.
+      if (this.gone(this.location.hash) || this.gone(shown)) {
         this.devices.goHome();
+        this.correct();
+      } else if (this.location.hash !== shown) {
+        this.location.hash = shown;
       }
     });
   }
@@ -71,6 +65,24 @@ export class Address {
       this.devices.show(decoded(hash.slice(DEVICE.length)));
     } else {
       this.devices.goHome();
+    }
+    this.correct();
+  }
+
+  /** Whether an address is that of a device that is not in the list, once it was read. */
+  private gone(hash: string): boolean {
+    return (
+      this.devices.loaded() &&
+      hash.startsWith(DEVICE) &&
+      !this.devices.devices().some((d) => d.id === decoded(hash.slice(DEVICE.length)))
+    );
+  }
+
+  /** Puts right an address that is not what is shown, without a step for the browser's Back. */
+  private correct(): void {
+    const shown = this.shown();
+    if (this.location.hash !== shown) {
+      this.window?.history.replaceState(null, '', this.overview.slice(0, -1) + shown);
     }
   }
 }

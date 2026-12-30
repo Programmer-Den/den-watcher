@@ -218,6 +218,15 @@ describe('Home', () => {
     vi.advanceTimersByTime(5 * 60 * 1000);
     expect(http.match((r) => r.url === '/api/history')).toHaveLength(0);
     vi.advanceTimersByTime(60 * 60 * 1000);
+    const again = http.match((r) => r.url === '/api/history');
+    expect(again).toHaveLength(1);
+    again[0].flush({ from: 0, to: 1, stepSeconds: 60, retentionDays: 30, series: [] });
+
+    // Opened anew it asks at once, as a power add-on may have been added meanwhile.
+    fixture.destroy();
+    TestBed.createComponent(Home).detectChanges();
+    TestBed.tick();
+    vi.advanceTimersByTime(0);
     expect(http.match((r) => r.url === '/api/history')).toHaveLength(1);
     http.match(() => true);
     vi.useRealTimers();

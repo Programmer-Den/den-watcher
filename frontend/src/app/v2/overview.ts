@@ -22,7 +22,7 @@ import { localized } from '../metrics/extras';
 import { Address } from './address';
 import { DeviceTile } from './device-tile';
 import { Face } from './face';
-import { Notes } from './notes';
+import { Mood, Notes } from './notes';
 import { VitalId, vitalsOf } from './vitals';
 
 /** Devices that are in one place, or of one kind while no device is in a group. */
@@ -78,11 +78,16 @@ export class Overview {
   private readonly price = inject(EnergyPriceService).price;
 
   protected readonly counts = computed(() => {
-    const moods = this.devices.devices().map((d) => this.notes.mood(d));
-    const count = (...of: string[]) => moods.filter((m) => of.includes(m)).length;
+    const devices = this.devices.devices();
+    const moods = devices.map((d) => this.notes.mood(d));
+    const count = (mood: Mood) => moods.filter((m) => m === mood).length;
+    // What was last known to be wrong still counts while the hub does not answer.
+    const worst = devices.flatMap((d, i) =>
+      moods[i] === 'off' ? [] : this.notes.of(d).slice(0, 1),
+    );
     return {
-      look: count('alert', 'warning'),
-      alert: count('alert') > 0,
+      look: worst.length,
+      alert: worst.some((note) => note.level === 'alert'),
       fine: count('fine'),
       off: count('off'),
     };
