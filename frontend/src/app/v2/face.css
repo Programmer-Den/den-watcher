@@ -56,7 +56,8 @@ svg {
 
 .values {
   display: flex;
-  margin-top: 0.25rem;
+  margin-top: var(--face-gap, 0.25rem);
+  padding: 0 var(--face-inset, 0);
   font-size: 0.8125rem;
   line-height: 1.25;
 }
