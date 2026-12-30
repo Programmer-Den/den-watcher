@@ -96,6 +96,8 @@ export class MonthCosts {
   /** Reads the price and the energy while it is subscribed to; any number of watchers share it. */
   readonly watch: Observable<unknown> = defer(() => {
     this.energy.load();
+    // A power add-on may have been added since the page was last open.
+    this.noPowerUntil.clear();
     return this.reads;
   }).pipe(share());
 

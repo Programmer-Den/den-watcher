@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 
 import { App } from '../app';
+import { HubConnection } from '../connection/connection';
 import { DeviceGroups } from '../devices/device-groups';
 import { Device, DeviceService, LOCAL_DEVICE } from '../devices/devices';
 import { FleetValues } from '../devices/fleet-values';
@@ -10,7 +11,7 @@ import { I18n } from '../i18n/i18n';
 import { Snapshot } from '../metrics/metrics';
 import { Address } from './address';
 import { DevicePage } from './device-page';
-import { notesOf } from './notes';
+import { Notes, notesOf } from './notes';
 import { Overview, roomsOf } from './overview';
 import { rootOf } from './root';
 import { topicsOf } from './topics';
@@ -155,6 +156,14 @@ describe('notesOf', () => {
     expect(notesOf(PI, null, i18n).map((n) => n.level)).toEqual(['alert']);
     expect(notesOf(LAPTOP, null, i18n)).toEqual([]);
   });
+
+  it('tells why a PC the hub does not connect to is not reachable', () => {
+    const refused = { ...LAPTOP, refused: true };
+    expect(notesOf(refused, null, TestBed.inject(I18n))[0].detail).toContain('HUB_DEVICES');
+    expect(TestBed.inject(Notes).mood(LAPTOP)).toBe('off');
+    TestBed.inject(DeviceService).devices.set([LOCAL_DEVICE, refused]);
+    expect(TestBed.inject(Notes).mood(refused)).toBe('alert');
+  });
 });
 
 describe('topicsOf', () => {
@@ -204,14 +213,33 @@ describe('Address', () => {
   it('goes to the overview for a device that was removed', () => {
     location.hash = '#/device/gone';
     const devices = TestBed.inject(DeviceService);
-    devices.devices.set([LOCAL_DEVICE, NAS]);
     TestBed.inject(Address);
     TestBed.tick();
     expect(devices.home()).toBe(false);
-    devices.loaded.set(true);
+    const steps = history.length;
+    devices.load().subscribe();
+    TestBed.inject(HttpTestingController)
+      .expectOne('/api/devices')
+      .flush({ devices: [LOCAL_DEVICE, NAS], passwordSet: false });
     TestBed.tick();
     expect(devices.home()).toBe(true);
     expect(location.hash).toBe('');
+    expect(history.length).toBe(steps);
+
+    // As from the alert log, which still names it.
+    devices.show('gone');
+    TestBed.tick();
+    expect(devices.home()).toBe(true);
+    expect(location.hash).toBe('');
+  });
+
+  it('puts an unknown address right without a step for Back', () => {
+    location.hash = '#foo';
+    const steps = history.length;
+    TestBed.inject(Address);
+    TestBed.tick();
+    expect(location.hash).toBe('');
+    expect(history.length).toBe(steps);
   });
 });
 
@@ -265,6 +293,21 @@ describe('Overview', () => {
     expect(text(nas.querySelector('.flag')!)).toBe('Disk /srv is 96 % full');
     const laptop = tiles.find((t) => t.textContent!.includes('Laptop'))!;
     expect(laptop.classList).toContain('off');
+  });
+
+  it('keeps what needs a look, and does not call the hub fine, while the hub does not answer', () => {
+    fleet().goHome();
+    TestBed.inject(HubConnection).failed();
+    const fixture = TestBed.createComponent(Overview);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+
+    const head = text(element.querySelector('.head')!);
+    expect(head).toContain('3 devices need a look');
+    expect(head).toContain('0 are fine');
+    const hub = element.querySelector('app-device-tile a[href$="/local"]')!;
+    expect(hub.classList).toContain('alert');
+    expect(text(hub.querySelector('.flag')!)).toBe('Not reachable');
   });
 });
 

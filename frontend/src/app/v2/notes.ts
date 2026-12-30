@@ -9,6 +9,7 @@ import {
   Device,
   DeviceService,
   Health,
+  LOCAL_DEVICE,
   deviceName,
   deviceState,
   switchedOff,
@@ -47,7 +48,22 @@ export class Notes {
     );
 
   private readonly notes = computed(
-    () => new Map(this.devices.devices().map((d) => [d.id, notesOf(d, this.health(), this.i18n)])),
+    () =>
+      new Map(
+        this.devices.devices().map((d): [string, Note[]] => {
+          const notes = notesOf(d, this.health(), this.i18n);
+          // The hub cannot tell itself that it does not answer.
+          return this.connection.lost() && d.id === LOCAL_DEVICE.id
+            ? [
+                d.id,
+                [
+                  { level: 'alert', text: this.i18n.t('devices.unreachable'), detail: '' },
+                  ...notes,
+                ],
+              ]
+            : [d.id, notes];
+        }),
+      ),
   );
 
   of(device: Device): Note[] {
@@ -59,7 +75,7 @@ export class Notes {
     if (state === 'unknown') {
       return 'unknown';
     }
-    if (state === 'notInUse') {
+    if (state === 'notInUse' && !device.refused) {
       return 'off';
     }
     return this.of(device)[0]?.level ?? 'fine';
@@ -94,7 +110,7 @@ export function notesOf(device: Device, health: Health | null, i18n: I18n): Note
         name,
       ),
     });
-  } else if (device.unreachable && !switchedOff(device.kind)) {
+  } else if (device.unreachable && (device.refused || !switchedOff(device.kind))) {
     const since = device.unreachableSince;
     notes.push({
       level: 'alert',
