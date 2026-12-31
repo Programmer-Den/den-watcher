@@ -266,6 +266,9 @@ export class Dashboard {
           case 'wrong':
             return { key: 'dashboard.devicePairingWrong' };
         }
+        if (this.devices.selected().loginRefused) {
+          return { key: 'dashboard.routerLoginRefused' };
+        }
         if (this.isPC()) {
           return { key: 'dashboard.deviceNotInUse', quiet: true };
         }

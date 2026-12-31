@@ -379,7 +379,7 @@ Set it up:
 HUB_ROUTERS=Router=upnp:192.168.1.1,Office router=asus:admin@192.168.2.1,Box=fritzbox:monitor@192.168.178.1,Switch=snmp:192.168.1.2,Core=snmpv3:monitor@192.168.1.3
 ```
 
-The router shows as *Router* in the *Edit devices* dialog and is removed only where it is set. Its page shows only what the router tells: over UPnP the network card (*WAN*) and the internet connection, with an ASUS login the CPU, memory and temperatures too, from a FRITZ!Box the line and the clients, over SNMP every port. A router that does not answer is an outage, as for a server. Routers that pass traffic in hardware (NAT acceleration) may count less traffic than goes through them; the page shows what the router counts.
+The router shows as *Router* in the *Edit devices* dialog and is removed only where it is set. Its page shows only what the router tells: over UPnP the network card (*WAN*) and the internet connection, with an ASUS login the CPU, memory and temperatures too, from a FRITZ!Box the line and the clients, over SNMP every port. A router that does not answer is an outage, as for a server. One that answers but does not let the hub log in, as after its password was changed, still counts as available: the page warns that the hub cannot log in and shows only the availability until the hub is given the new password the way the router was set up. Routers that pass traffic in hardware (NAT acceleration) may count less traffic than goes through them; the page shows what the router counts.
 
 ### Router passwords in a container of their own
 

@@ -18,10 +18,12 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/Programmer-Den/den-watcher/backend/internal/lan"
 	"github.com/Programmer-Den/den-watcher/backend/internal/metrics"
+	"github.com/Programmer-Den/den-watcher/backend/internal/reach"
 )
 
 // ASUSPaths are the only pages of an ASUS router's web interface a reader
@@ -42,7 +44,7 @@ const (
 )
 
 // errASUSLogin is a login the router refused.
-var errASUSLogin = errors.New("the router refused the login; check the user and password")
+var errASUSLogin = fmt.Errorf("%w: it refused the login; check the user and password", metrics.ErrLoginRefused)
 
 // ASUSReader reads an ASUS router through its web interface, as the ASUS
 // app does: CPU, memory, traffic per port and Wi-Fi band, clients and
@@ -53,6 +55,10 @@ type ASUSReader struct {
 	user     string
 	password string
 	client   *http.Client
+	// answering checks that the router still answers while no login is tried.
+	answering *reach.Reader
+	// loginRefused is whether the newest reading could not log in.
+	loginRefused atomic.Bool
 
 	mu          sync.Mutex
 	token       string
@@ -87,7 +93,11 @@ func NewASUS(address, user, password string) *ASUSReader {
 	} else {
 		base = "http://" + address
 	}
-	return &ASUSReader{base: base, user: user, password: password, client: client}
+	port := 80
+	if secure {
+		port = 443
+	}
+	return &ASUSReader{base: base, user: user, password: password, client: client, answering: answering(strings.TrimPrefix(address, "https://"), port)}
 }
 
 // errASUSCertificate is a router whose certificate changed since the first
@@ -127,6 +137,7 @@ func (a *ASUSReader) Collect(ctx context.Context) (metrics.Snapshot, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	values, err := a.values(ctx)
+	a.loginRefused.Store(errors.Is(err, metrics.ErrLoginRefused))
 	if err != nil {
 		return metrics.Snapshot{}, err
 	}
@@ -178,9 +189,12 @@ func (a *ASUSReader) values(ctx context.Context) (map[string]json.RawMessage, er
 }
 
 // login asks the router for a token. A refused login is not tried again for
-// asusLoginBackoff.
+// asusLoginBackoff; until then, only whether the router answers is checked.
 func (a *ASUSReader) login(ctx context.Context) error {
 	if !a.refusedAt.IsZero() && time.Since(a.refusedAt) < asusLoginBackoff {
+		if _, err := a.answering.Collect(ctx); err != nil {
+			return err
+		}
 		return errASUSLogin
 	}
 	form := url.Values{"login_authorization": {base64.StdEncoding.EncodeToString([]byte(a.user + ":" + a.password))}}
@@ -206,7 +220,7 @@ func (a *ASUSReader) login(ctx context.Context) error {
 	if json.Unmarshal(data, &answer) != nil {
 		// Not an answer to the login, as from a busy router: tried again at
 		// the next reading.
-		return fmt.Errorf("log in to %s: answered %s without a login answer", a.base, response.Status)
+		return fmt.Errorf("log in to %s: %w: answered %s without a login answer", a.base, metrics.ErrLoginRefused, response.Status)
 	}
 	if answer.Token == "" {
 		a.refusedAt = time.Now()
@@ -222,7 +236,7 @@ func (a *ASUSReader) login(ctx context.Context) error {
 }
 
 // errASUSSignedOut is an answer that shows the token is no longer taken.
-var errASUSSignedOut = errors.New("the router no longer takes the login token")
+var errASUSSignedOut = fmt.Errorf("%w: it does not take the login token", metrics.ErrLoginRefused)
 
 // trailingComma matches a comma before a closing brace, which some ASUS
 // firmware writes into its JSON.

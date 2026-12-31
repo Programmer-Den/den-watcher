@@ -48,6 +48,7 @@ func (d hubDevices) List() []server.Device {
 			Unreachable:      unreachable,
 			UnreachableSince: unreachableSince,
 			Refused:          remote.Refused(),
+			LoginRefused:     remote.LoginRefused(),
 			Pairing:          remote.Pairing(),
 			ReleasedUntil:    releasedUntil,
 			Router:           remote.Router(),
@@ -212,8 +213,8 @@ func (m asusMesh) MeshNodes() ([]hub.MeshNode, bool) {
 	return list, !at.IsZero() && time.Since(at) < meshFresh
 }
 
-func (m asusMesh) Node(key string) hub.Usage {
-	return m.reader.Node(key)
+func (m asusMesh) Node(key, address string) hub.Usage {
+	return m.reader.Node(key, address)
 }
 
 func (m asusMesh) Radios() []string {

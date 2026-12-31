@@ -224,9 +224,10 @@ func (w *Watcher) Check(ctx context.Context, now time.Time) {
 	// The alerts of a device whose usage could not be read for a moment, or
 	// of a server that does not answer, last on. Only a device that answers
 	// keeps the conditions it was waiting on: a hold counts only while it
-	// is seen.
+	// is seen. A device that answers is not offline, even when its usage
+	// cannot be read, as of a router the hub cannot log in to.
 	for key, a := range w.active {
-		if unknown[a.Device] {
+		if unknown[a.Device] && (a.Kind != KindOffline || !unread[a.Device]) {
 			seen[key] = *a
 		}
 	}

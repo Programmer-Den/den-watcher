@@ -18,11 +18,13 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/Programmer-Den/den-watcher/backend/internal/metrics"
+	"github.com/Programmer-Den/den-watcher/backend/internal/reach"
 )
 
 // Protocol is how a router is read.
@@ -223,6 +225,19 @@ func New(config Config, password string) Reader {
 	default:
 		return NewUPnP(config.Address)
 	}
+}
+
+// answering returns a reader that only checks whether a router still answers
+// at address (host or host:port, the port else being port), for while a
+// refused login is not tried again.
+func answering(address string, port int) *reach.Reader {
+	host := address
+	if h, p, err := net.SplitHostPort(address); err == nil {
+		if n, err := strconv.Atoi(p); err == nil {
+			host, port = h, n
+		}
+	}
+	return reach.New(reach.Config{Host: strings.Trim(host, "[]"), Port: port})
 }
 
 const (

@@ -89,7 +89,7 @@ export class Notes {
   }
 }
 
-/** What needs a look on one device: alerts, no answer, its pairing code, then how it is set up. */
+/** What needs a look on one device: alerts, no answer, its pairing code or login, then how it is set up. */
 export function notesOf(device: Device, health: Health | null, i18n: I18n): Note[] {
   const name = { device: deviceName(device, i18n) };
   // That it does not answer has a note of its own below.
@@ -109,6 +109,12 @@ export function notesOf(device: Device, health: Health | null, i18n: I18n): Note
         wrong ? 'dashboard.devicePairingWrong' : 'dashboard.devicePairingNeeded',
         name,
       ),
+    });
+  } else if (device.loginRefused) {
+    notes.push({
+      level: 'warning',
+      text: i18n.t('home.loginRefused'),
+      detail: i18n.t('dashboard.routerLoginRefused', name),
     });
   } else if (device.unreachable && (device.refused || !switchedOff(device.kind))) {
     const since = device.unreachableSince;

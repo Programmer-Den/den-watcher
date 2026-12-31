@@ -15,6 +15,7 @@ import (
 	"github.com/gosnmp/gosnmp"
 
 	"github.com/Programmer-Den/den-watcher/backend/internal/lan"
+	"github.com/Programmer-Den/den-watcher/backend/internal/metrics"
 )
 
 const (
@@ -220,13 +221,13 @@ func (c *snmpClient) explain(ctx context.Context, err error) error {
 	case ctx.Err() != nil:
 		return fmt.Errorf("ask %s over SNMP: %w", c.address, ctx.Err())
 	case errors.Is(err, gosnmp.ErrUnknownUsername):
-		return errors.New("the router does not know the SNMPv3 user")
+		return fmt.Errorf("%w: the router does not know the SNMPv3 user", metrics.ErrLoginRefused)
 	case errors.Is(err, gosnmp.ErrWrongDigest):
-		return errors.New("the router refused the SNMPv3 password; check it, and that the user authenticates with SHA (SHA-1)")
+		return fmt.Errorf("%w: the router refused the SNMPv3 password; check it, and that the user authenticates with SHA (SHA-1)", metrics.ErrLoginRefused)
 	case errors.Is(err, gosnmp.ErrDecryption):
-		return errors.New("the router could not decrypt the request; the SNMPv3 user must encrypt with AES (AES-128)")
+		return fmt.Errorf("%w: the router could not decrypt the request; the SNMPv3 user must encrypt with AES (AES-128)", metrics.ErrLoginRefused)
 	case errors.Is(err, gosnmp.ErrUnknownSecurityLevel):
-		return errors.New("the SNMPv3 user must both authenticate (SHA) and encrypt (AES-128)")
+		return fmt.Errorf("%w: the SNMPv3 user must both authenticate (SHA) and encrypt (AES-128)", metrics.ErrLoginRefused)
 	case errors.Is(err, gosnmp.ErrUnknownEngineID):
 		return errors.New("the router's SNMP engine changed; it is asked again next time")
 	case errors.Is(err, gosnmp.ErrMaxRetriesExceeded), errors.Is(err, syscall.ECONNREFUSED):
@@ -235,7 +236,7 @@ func (c *snmpClient) explain(ctx context.Context, err error) error {
 		// A router answers a wrong password or an unknown user with a report
 		// that is not signed, which the library does not tell apart from an
 		// answer signed with another password.
-		return errors.New("the router refused the SNMPv3 user or password, or its answer was not signed with them; check both, and that the user authenticates with SHA (SHA-1) and encrypts with AES (AES-128)")
+		return fmt.Errorf("%w: the router refused the SNMPv3 user or password, or its answer was not signed with them; check both, and that the user authenticates with SHA (SHA-1) and encrypts with AES (AES-128)", metrics.ErrLoginRefused)
 	case strings.Contains(err.Error(), "OID not increasing"):
 		return fmt.Errorf("the router %s answered an SNMP walk out of order", c.address)
 	}

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"net"
 	"slices"
@@ -12,6 +13,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/Programmer-Den/den-watcher/backend/internal/metrics"
 )
 
 func TestBEROIDRoundTrip(t *testing.T) {
@@ -566,11 +569,11 @@ func TestSNMPv3Refusals(t *testing.T) {
 	agent.withUser("monitor", "the right password")
 
 	_, err := newTestSNMP(t, agent, true, "monitor", "a wrong password").Collect(context.Background())
-	if err == nil || !strings.Contains(err.Error(), "refused the SNMPv3 user or password") {
+	if !errors.Is(err, metrics.ErrLoginRefused) || !strings.Contains(err.Error(), "refused the SNMPv3 user or password") {
 		t.Errorf("a wrong password: %v", err)
 	}
 	_, err = newTestSNMP(t, agent, true, "someone", "the right password").Collect(context.Background())
-	if err == nil || !strings.Contains(err.Error(), "refused the SNMPv3 user or password") {
+	if !errors.Is(err, metrics.ErrLoginRefused) || !strings.Contains(err.Error(), "refused the SNMPv3 user or password") {
 		t.Errorf("an unknown user: %v", err)
 	}
 

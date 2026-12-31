@@ -13,6 +13,8 @@ export const fr: Messages = {
   'dashboard.deviceUnreachable': '{device} n’a pas répondu récemment. Den-Watcher y est-il lancé ?',
   'dashboard.routerUnreachable':
     '{device} n’a pas répondu récemment. Est-il allumé, et son adresse et ses identifiants sont-ils corrects ?',
+  'dashboard.routerLoginRefused':
+    '{device} répond, mais le hub ne peut pas se connecter au routeur avec ses identifiants, donc seule sa disponibilité est suivie. Si le mot de passe du routeur a changé, donnez le nouveau au hub là où vous avez configuré le routeur.',
   'dashboard.checkUnreachable':
     '{device} n’a pas répondu récemment. Est-il allumé, et son adresse et son port sont-ils corrects ?',
   'dashboard.deviceRefused':
@@ -574,6 +576,7 @@ export const fr: Messages = {
   'home.notInUse.other': '{count} non utilisés',
   'home.checked': 'Répond ; seule la réponse est vérifiée',
   'home.pairing': "Attend son code d'appairage",
+  'home.loginRefused': 'Le hub ne peut pas s’identifier',
   'home.unknown': 'Inconnu pour le moment',
   'home.disk': 'Disque',
   'home.energyCost': '≈ {cost} d’électricité par mois',

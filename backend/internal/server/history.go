@@ -68,7 +68,7 @@ func readHistory(w http.ResponseWriter, r *http.Request, d Device, retention tim
 	to = min(max(to, from+1), now.Unix()+1)
 
 	var lastReading int64
-	if d.Unreachable {
+	if d.Unreachable || d.LoginRefused {
 		newest, ok, err := reader.Newest(r.Context())
 		if err != nil {
 			slog.Error("read the newest reading", "device", d.ID, "error", err)

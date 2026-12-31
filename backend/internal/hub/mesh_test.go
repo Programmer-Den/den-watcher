@@ -27,7 +27,7 @@ func (f *fakeMesh) MeshNodes() ([]MeshNode, bool) {
 	return append([]MeshNode(nil), f.nodes...), f.fresh
 }
 
-func (f *fakeMesh) Node(key string) Usage {
+func (f *fakeMesh) Node(key, _ string) Usage {
 	return nodeUsage(key)
 }
 

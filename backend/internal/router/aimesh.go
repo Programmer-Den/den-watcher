@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/Programmer-Den/den-watcher/backend/internal/metrics"
+	"github.com/Programmer-Den/den-watcher/backend/internal/reach"
 )
 
 // asusMeshHook asks the main router of an AiMesh for its nodes. It is asked
@@ -240,22 +241,42 @@ var errNodeOffline = errors.New("the main router of the AiMesh reports the node 
 type NodeReader struct {
 	mesh interface {
 		MeshNodes() ([]MeshNode, time.Time)
+		LoginRefused() bool
 	}
 	mac string
+	// answering pings the node itself while the hub cannot log in to the main
+	// router, which then tells nothing about it.
+	answering Reader
+}
+
+func newNodeReader(mesh Mesh, mac, address string) *NodeReader {
+	return &NodeReader{mesh: mesh, mac: strings.ToUpper(mac), answering: reach.New(reach.Config{Host: address})}
 }
 
 // Node returns the reader of the node with the hardware address mac in the
-// AiMesh of the main router mesh reads.
-func (a *ASUSReader) Node(mac string) *NodeReader {
-	return &NodeReader{mesh: a, mac: strings.ToUpper(mac)}
+// AiMesh of the main router a reads; address is the node's own.
+func (a *ASUSReader) Node(mac, address string) *NodeReader {
+	return newNodeReader(a, mac, address)
+}
+
+// LoginRefused reports whether the newest reading could not log in.
+func (a *ASUSReader) LoginRefused() bool {
+	return a.loginRefused.Load()
 }
 
 // Collect returns the node's usage as the main router last reported it. It
 // fails while the node is offline, and while the main router was not read
-// lately, as then nothing is known.
-func (r *NodeReader) Collect(context.Context) (metrics.Snapshot, error) {
+// lately, as then nothing is known but, while the hub cannot log in to it,
+// whether the node answers a ping.
+func (r *NodeReader) Collect(ctx context.Context) (metrics.Snapshot, error) {
 	nodes, at := r.mesh.MeshNodes()
 	if at.IsZero() || time.Since(at) > meshStale {
+		if r.mesh.LoginRefused() {
+			if _, err := r.answering.Collect(ctx); err != nil {
+				return metrics.Snapshot{}, err
+			}
+			return metrics.Snapshot{}, metrics.ErrLoginRefused
+		}
 		return metrics.Snapshot{}, errors.New("the main router of the AiMesh was not read lately")
 	}
 	i := slices.IndexFunc(nodes, func(n MeshNode) bool { return n.MAC == r.mac })

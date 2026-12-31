@@ -157,6 +157,14 @@ describe('notesOf', () => {
     expect(notesOf(LAPTOP, null, i18n)).toEqual([]);
   });
 
+  it('warns about a router the hub cannot log in to', () => {
+    const router = { id: 'router', name: 'Router', router: true, loginRefused: true };
+    const [note, ...others] = notesOf(router, null, TestBed.inject(I18n));
+    expect(note.level).toBe('warning');
+    expect(note.detail).toContain('Router answers, but the hub cannot log in');
+    expect(others).toEqual([]);
+  });
+
   it('tells why a PC the hub does not connect to is not reachable', () => {
     const refused = { ...LAPTOP, refused: true };
     expect(notesOf(refused, null, TestBed.inject(I18n))[0].detail).toContain('HUB_DEVICES');

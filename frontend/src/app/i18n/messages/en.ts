@@ -16,6 +16,8 @@ export const en = {
     '{device} has not answered recently. Is Den-Watcher running on it?',
   'dashboard.routerUnreachable':
     '{device} has not answered recently. Is it on, and are its address and login right?',
+  'dashboard.routerLoginRefused':
+    '{device} answers, but the hub cannot log in to the router, so only its availability is kept. If the router’s password changed, give the hub the new one where you set the router up.',
   'dashboard.checkUnreachable':
     '{device} has not answered recently. Is it on, and are its address and port right?',
   'dashboard.deviceRefused':
@@ -567,6 +569,7 @@ export const en = {
   'home.notInUse.other': '{count} not in use',
   'home.checked': 'Answers; only checked whether it does',
   'home.pairing': 'Waits for its pairing code',
+  'home.loginRefused': 'The hub cannot log in',
   'home.unknown': 'Unknown right now',
   'home.disk': 'Disk',
   'home.energyCost': '≈ {cost} a month in energy',

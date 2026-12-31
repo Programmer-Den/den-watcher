@@ -56,6 +56,35 @@ func TestStoredReadsWhatStoreWrote(t *testing.T) {
 	}
 }
 
+func TestStoredTellsARefusedLogin(t *testing.T) {
+	dir := t.TempDir()
+	now := time.Now()
+	reader := &fakeMesh{err: errASUSLogin}
+	if err := Store(t.Context(), dir, "home", reader, now); err != nil {
+		t.Fatal(err)
+	}
+	stored := NewStored(dir, "home")
+	if _, err := stored.Collect(t.Context()); !errors.Is(err, metrics.ErrLoginRefused) || !stored.LoginRefused() {
+		t.Errorf("a refused login: %v, want %v", err, metrics.ErrLoginRefused)
+	}
+
+	// Nothing is known of the nodes then but whether they answer a ping.
+	node := stored.Node("AA:00:00:00:00:02", "192.168.1.2")
+	node.answering = &fakeMesh{}
+	if _, err := node.Collect(t.Context()); !errors.Is(err, metrics.ErrLoginRefused) {
+		t.Errorf("a node that answers: %v, want %v", err, metrics.ErrLoginRefused)
+	}
+	node.answering = &fakeMesh{err: errors.New("no answer")}
+	if _, err := node.Collect(t.Context()); err == nil || errors.Is(err, metrics.ErrLoginRefused) {
+		t.Errorf("a node that is off: %v", err)
+	}
+
+	stored.now = func() time.Time { return now.Add(storedStale + time.Second) }
+	if stored.LoginRefused() {
+		t.Error("LoginRefused() = true long after the add-on stopped")
+	}
+}
+
 func TestStoredWithoutTheAddOn(t *testing.T) {
 	if _, err := NewStored(t.TempDir(), "home").Collect(t.Context()); err == nil || !strings.Contains(err.Error(), "den-watcher-router") {
 		t.Errorf("without a file: %v, want an error naming the add-on", err)
@@ -80,14 +109,14 @@ func TestStoredMeshNodes(t *testing.T) {
 	if radios := stored.Radios(); len(radios) != 1 || radios[0] != "AA:00:00:00:00:01" {
 		t.Errorf("Radios() = %v", radios)
 	}
-	snapshot, err := stored.Node("aa:00:00:00:00:02").Collect(t.Context())
+	snapshot, err := stored.Node("aa:00:00:00:00:02", "").Collect(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if clients := extraItem(snapshot, "aimesh-node", "clients"); clients == nil || *clients.Value != 3 {
 		t.Errorf("clients of the node %+v", clients)
 	}
-	if _, err := stored.Node("AA:00:00:00:00:03").Collect(t.Context()); !errors.Is(err, errNodeOffline) {
+	if _, err := stored.Node("AA:00:00:00:00:03", "").Collect(t.Context()); !errors.Is(err, errNodeOffline) {
 		t.Errorf("a node that is offline: %v", err)
 	}
 	if MeshOf(stored) != nil {
@@ -101,4 +130,7 @@ type meshReader struct{ fakeMesh }
 
 func (m *meshReader) MeshNodes() ([]MeshNode, time.Time) { return m.nodes, m.at }
 func (m *meshReader) Radios() []string                   { return []string{"AA:00:00:00:00:01"} }
-func (m *meshReader) Node(mac string) *NodeReader        { return &NodeReader{mesh: m, mac: mac} }
+func (m *meshReader) Node(mac, address string) *NodeReader {
+	return newNodeReader(m, mac, address)
+}
+func (m *meshReader) LoginRefused() bool { return false }

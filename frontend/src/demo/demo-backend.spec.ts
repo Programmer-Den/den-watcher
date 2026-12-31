@@ -24,7 +24,7 @@ import {
   historyCsv,
 } from './demo-backend';
 import { demoVersion } from './demo-build';
-import { DEMO_GROUPS, FLEET } from './fleet';
+import { DEMO_GROUPS, FLEET, keepsUsage } from './fleet';
 import { DEMO_MAX_ROUTE_POINTS } from './phone-route';
 import { DEMO_PHONE } from './phone-usage';
 import { DEMO_PLACES, demoWifi } from './wifi';
@@ -353,7 +353,7 @@ describe('DemoBackend', () => {
   });
 
   it('answers with values each device reports', async () => {
-    for (const machine of FLEET.filter((m) => !m.online && !m.device.pairing)) {
+    for (const machine of FLEET.filter((m) => !m.online && !keepsUsage(m))) {
       const s = await firstValueFrom(metrics.current(machine.device.id));
       expect(s.cpu.cores).toBe(machine.cores);
       expect(s.cpu.usagePercent).toBeGreaterThanOrEqual(0);
@@ -437,7 +437,7 @@ describe('DemoBackend', () => {
   });
 
   it('gives every value of the add-ons a number, the processes busiest first', async () => {
-    for (const machine of FLEET.filter((m) => !m.online && !m.device.pairing)) {
+    for (const machine of FLEET.filter((m) => !m.online && !keepsUsage(m))) {
       const s = await firstValueFrom(metrics.current(machine.device.id));
       for (const group of s.extras ?? []) {
         const values = group.items.filter((i) => i.unit !== 'text').map((i) => i.value);
@@ -527,6 +527,13 @@ describe('DemoBackend', () => {
     await expect(firstValueFrom(metrics.current(id))).rejects.toBeTruthy();
     expect((await firstValueFrom(metrics.history(0, 3600, id))).series).toEqual([]);
     expect(await firstValueFrom(metrics.fleet())).not.toHaveProperty(id);
+  });
+
+  it('shows a router the hub cannot log in to with its availability only', async () => {
+    const router = (await firstValueFrom(devices.load())).devices.find((d) => d.loginRefused)!;
+    expect(router.unreachable).toBeFalsy();
+    await expect(firstValueFrom(metrics.current(router.id))).rejects.toBeTruthy();
+    expect(await firstValueFrom(metrics.fleet())).not.toHaveProperty(router.id);
   });
 
   it('shows a pairing code of its own', async () => {

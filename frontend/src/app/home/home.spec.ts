@@ -41,6 +41,12 @@ describe('problemsOf', () => {
     ]);
   });
 
+  it('lists a router the hub cannot log in to as a warning, not as one that does not answer', () => {
+    const router = { id: 'router', name: 'Router', router: true, loginRefused: true };
+    const problems = problemsOf([router], TestBed.inject(I18n));
+    expect(problems.map((p) => [p.level, p.text])).toEqual([['warning', 'The hub cannot log in']]);
+  });
+
   it('lists a device that waits for its pairing code as a warning, after the alerts', () => {
     const problems = problemsOf(
       [{ ...DEVICES[2], unreachable: false, pairing: 'needed' }, DEVICES[1]],

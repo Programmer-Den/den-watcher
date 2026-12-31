@@ -3,6 +3,7 @@ package router
 import (
 	"crypto/md5" //nolint:gosec // the digest of the fake FRITZ!Box
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -261,8 +262,8 @@ func TestFritzBoxWrongPasswordBacksOff(t *testing.T) {
 	if box.unauthed != 2 {
 		t.Errorf("%d requests were refused, want 2", box.unauthed)
 	}
-	if _, err := reader.Collect(t.Context()); err == nil {
-		t.Fatal("a second reading logged in")
+	if _, err := reader.Collect(t.Context()); !errors.Is(err, metrics.ErrLoginRefused) {
+		t.Fatalf("a second reading: %v, want %v", err, metrics.ErrLoginRefused)
 	}
 	if box.unauthed != 2 {
 		t.Errorf("the login was tried again at once: %d refused", box.unauthed)
@@ -274,6 +275,16 @@ func TestFritzBoxWrongPasswordBacksOff(t *testing.T) {
 	}
 	if box.failed != 2 {
 		t.Errorf("%d failed logins, want 2", box.failed)
+	}
+}
+
+func TestFritzBoxSwitchedOffAfterARefusedLoginDoesNotAnswer(t *testing.T) {
+	server := httptest.NewServer(http.NotFoundHandler())
+	reader := NewFritzBox(strings.TrimPrefix(server.URL, "http://"), "monitor", "wrong")
+	reader.refusedAt = time.Now()
+	server.Close()
+	if _, err := reader.Collect(t.Context()); err == nil || errors.Is(err, metrics.ErrLoginRefused) {
+		t.Errorf("a FRITZ!Box that is off: %v, want an error that is no refused login", err)
 	}
 }
 

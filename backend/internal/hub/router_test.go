@@ -3,6 +3,7 @@ package hub
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -68,6 +69,47 @@ func TestARouterIsADeviceWithAvailability(t *testing.T) {
 	source.up.Store(false)
 	if _, err := remote.watched.Collect(ctx); err == nil {
 		t.Error("a router that does not answer was read")
+	}
+}
+
+// answersAs reads a router whose readings all fail with its error, or
+// answer for none.
+type answersAs struct{ err error }
+
+func (a *answersAs) Collect(context.Context) (metrics.Snapshot, error) {
+	return metrics.Snapshot{}, a.err
+}
+
+func TestARouterThatRefusesTheLoginIsAvailable(t *testing.T) {
+	ctx := context.Background()
+	source := &answersAs{err: fmt.Errorf("%w: wrong password", metrics.ErrLoginRefused)}
+	watched := &watchedAgent{agent: newReaderAgent(source), db: openTestStore(t).DB(), device: "router"}
+	if _, err := watched.db.ExecContext(ctx, availabilitySchema); err != nil {
+		t.Fatal(err)
+	}
+	remote := &Remote{Agent: watched.agent, watched: watched}
+	for i, step := range []struct {
+		err                       error
+		loginRefused, unreachable bool
+	}{
+		{metrics.ErrLoginRefused, true, false},
+		{metrics.ErrLoginRefused, true, false},
+		// One lost answer is no outage, two in a row are.
+		{errors.New("no answer"), true, false},
+		{errors.New("no answer"), false, true},
+		{metrics.ErrLoginRefused, true, false},
+		{nil, false, false},
+	} {
+		source.err = step.err
+		_, _ = watched.Collect(ctx)
+		_, unreachable := remote.Unreachable()
+		if remote.LoginRefused() != step.loginRefused || unreachable != step.unreachable {
+			t.Errorf("step %d: login refused %v, unreachable %v, want %v, %v", i, remote.LoginRefused(), unreachable, step.loginRefused, step.unreachable)
+		}
+	}
+	outages, err := readOutages(ctx, watched.db, "router", time.Now().Add(-time.Hour), time.Now().Add(time.Hour))
+	if err != nil || len(outages) != 1 {
+		t.Errorf("outages %+v, %v, want only the one without an answer", outages, err)
 	}
 }
 

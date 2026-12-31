@@ -26,7 +26,15 @@ import { alertLog, fleetAlerts } from './alerts';
 import { demoChanges } from './changes';
 import { demoEvents } from './events';
 import { demoHealth } from './health';
-import { DEMO_GROUPS, DemoMachine, FLEET, extraInfoOf, offlineSince, snapshotOf } from './fleet';
+import {
+  DEMO_GROUPS,
+  DemoMachine,
+  FLEET,
+  extraInfoOf,
+  keepsUsage,
+  offlineSince,
+  snapshotOf,
+} from './fleet';
 import { DEMO_PHONE, demoPhoneUsage } from './phone-usage';
 import { demoPhoneRoute } from './phone-route';
 import { DEMO_WAY_DEVICE, demoDeviceWay } from './device-way';
@@ -121,7 +129,7 @@ export class DemoBackend implements HttpBackend {
       return respond(
         request,
         Object.fromEntries(
-          FLEET.filter((m) => isOnline(m, now) && !m.device.pairing).map((m) => [
+          FLEET.filter((m) => isOnline(m, now) && !keepsUsage(m)).map((m) => [
             m.device.id,
             snapshotOf(m, Math.floor(now), this.version),
           ]),
@@ -259,8 +267,8 @@ export class DemoBackend implements HttpBackend {
     }
     const from = Number(url.searchParams.get('from'));
     const to = Number(url.searchParams.get('to'));
-    if (machine.device.pairing) {
-      return this.waitingForCode(request, url.pathname, machine, from, to, now);
+    if (keepsUsage(machine)) {
+      return this.withoutUsage(request, url.pathname, machine, from, to, now);
     }
     switch (url.pathname) {
       case '/api/metrics':
@@ -287,10 +295,10 @@ export class DemoBackend implements HttpBackend {
   }
 
   /**
-   * The answers for a device that waits for its pairing code: it answers the hub, so its
-   * availability is full, but the hub has no usage and no history of it.
+   * The answers for a device that waits for its pairing code or refuses the login: it answers the
+   * hub, so its availability is full, but the hub has no usage and no history of it.
    */
-  private waitingForCode(
+  private withoutUsage(
     request: HttpRequest<unknown>,
     path: string,
     machine: DemoMachine,
@@ -312,7 +320,7 @@ export class DemoBackend implements HttpBackend {
       case '/api/availability':
         return respond(request, availability(machine, now));
       default:
-        return fail(request, 503, 'the device waits for its pairing code');
+        return fail(request, 503, 'the device keeps its usage from the hub');
     }
   }
 

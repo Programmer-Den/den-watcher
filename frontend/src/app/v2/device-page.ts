@@ -87,7 +87,10 @@ export class DevicePage {
   );
   /** Whether values are still to come, rather than the device not telling any. */
   protected readonly loading = computed(
-    () => !this.fleet.snapshots().has(this.device().id) && !this.device().unreachable,
+    () =>
+      !this.fleet.snapshots().has(this.device().id) &&
+      !this.device().unreachable &&
+      !this.device().loginRefused,
   );
   protected readonly mood = computed(() => this.notesOf.mood(this.device()));
   protected readonly notes = computed(() => this.notesOf.of(this.device()));

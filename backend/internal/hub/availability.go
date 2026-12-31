@@ -217,6 +217,10 @@ type watchedAgent struct {
 	// empty when it was not. pairingLogged is the one the log said last.
 	pairing       string
 	pairingLogged string
+	// loginRefused is set while the device is a router that answers, but
+	// that the hub cannot log in to. Like an outage, one failed reading in
+	// between does not end it.
+	loginRefused bool
 }
 
 // Collect asks the device for its usage and notes an outage when it does not
@@ -229,7 +233,8 @@ type watchedAgent struct {
 // outage that lasts ends at its last failed reading. A reading the device
 // refuses, as the hub has no pairing code or a wrong one for it, counts as an
 // answer: the device is there, it only keeps its usage from this hub, so the
-// hub keeps its availability and nothing else.
+// hub keeps its availability and nothing else. So does a router the hub
+// cannot log in to.
 //
 // A refusal can hide or split a real outage. A host name that resolves to the
 // hub's own address first and to another, down, address next is refused, as
@@ -263,7 +268,11 @@ func (w *watchedAgent) Collect(ctx context.Context) (metrics.Snapshot, error) {
 		slog.Warn("a device does not answer this hub until it is given the device's pairing code; enter the code the device shows in the Devices dialog", "device", w.device, "problem", w.pairing)
 	}
 	// A device that refuses the hub its usage answered all the same.
-	failed := err != nil && w.pairing == ""
+	loginRefused := errors.Is(err, metrics.ErrLoginRefused)
+	failed := err != nil && w.pairing == "" && !loginRefused
+	if !failed || !w.firstFailed.IsZero() {
+		w.loginRefused = loginRefused
+	}
 	if w.refused {
 		w.firstFailed = time.Time{}
 		if !w.outageStart.IsZero() {
@@ -341,6 +350,14 @@ func (w *watchedAgent) isRefused() bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	return w.refused
+}
+
+// isLoginRefused reports whether the device is a router that answers, but
+// that the hub cannot log in to.
+func (w *watchedAgent) isLoginRefused() bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.loginRefused
 }
 
 // pairingRefused returns why the device refused the newest reading, as the
