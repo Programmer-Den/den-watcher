@@ -45,9 +45,10 @@ type Usage interface {
 }
 
 // Unreachable reports whether the device has not answered recently, and since
-// when it does not; since is zero when that is not known yet.
+// when it does not; since is zero when that is not known yet. A router the
+// hub cannot log in to answers all the same (see LoginRefused).
 func (r *Remote) Unreachable() (since time.Time, unreachable bool) {
-	if r.Agent.answers() {
+	if r.Agent.answers() || r.LoginRefused() {
 		return time.Time{}, false
 	}
 	if outage, _, ok := r.watched.ongoing(); ok {
@@ -62,6 +63,12 @@ func (r *Remote) Unreachable() (since time.Time, unreachable bool) {
 // refused right after one that was answered does not count yet.
 func (r *Remote) Refused() bool {
 	return !r.Agent.answers() && r.watched.isRefused()
+}
+
+// LoginRefused reports whether the device is a router that answers, but tells
+// nothing, as the hub cannot log in to it.
+func (r *Remote) LoginRefused() bool {
+	return !r.Agent.answers() && r.watched.isLoginRefused()
 }
 
 // Router reports whether the device is a router, which the hub reads in a

@@ -53,6 +53,11 @@ export interface Device {
    */
   refused?: boolean;
   /**
+   * Set for a router that answers, so it is not unreachable, but that the hub cannot log in to:
+   * the hub keeps only its availability meanwhile.
+   */
+  loginRefused?: boolean;
+  /**
    * Set for a device that answers but keeps its usage from the hub until it is given the device's
    * pairing code: `needed` while the hub has none for it, `wrong` while the one it has is another.
    * The hub keeps only its availability meanwhile.

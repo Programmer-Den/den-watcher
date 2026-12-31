@@ -21,6 +21,7 @@ import (
 
 	"github.com/Programmer-Den/den-watcher/backend/internal/lan"
 	"github.com/Programmer-Den/den-watcher/backend/internal/metrics"
+	"github.com/Programmer-Den/den-watcher/backend/internal/reach"
 )
 
 const (
@@ -50,7 +51,7 @@ const (
 var FritzBoxActions = []string{"GetAddonInfos", "GetCommonLinkProperties", "GetInfo", "GetStatusInfo", "X_AVM-DE_GetHostListPath"}
 
 // errFritzLogin is a login the FRITZ!Box refused.
-var errFritzLogin = errors.New("the FRITZ!Box refused the login; check the user and password, and that access for applications (TR-064) is allowed in Home Network > Network > Network Settings")
+var errFritzLogin = fmt.Errorf("%w: the FRITZ!Box refused the login; check the user and password, and that access for applications (TR-064) is allowed in Home Network > Network > Network Settings", metrics.ErrLoginRefused)
 
 // FritzBoxReader reads a FRITZ!Box over TR-064, its interface for
 // applications, with a login: the internet traffic and line, the uptime and
@@ -60,6 +61,8 @@ type FritzBoxReader struct {
 	port   string
 	client *http.Client
 	digest digest
+	// answering checks that the FRITZ!Box still answers while no login is tried.
+	answering *reach.Reader
 
 	mu sync.Mutex
 	// services are the TR-064 services found in the description, by the
@@ -84,7 +87,7 @@ func NewFritzBox(address, user, password string) *FritzBoxReader {
 	}
 	return &FritzBoxReader{
 		host: host, port: port, client: lan.NewClient(lan.Control, requestTimeout),
-		digest: digest{user: user, password: password},
+		digest: digest{user: user, password: password}, answering: answering(net.JoinHostPort(strings.Trim(host, "[]"), port), 0),
 	}
 }
 
@@ -93,6 +96,9 @@ func (f *FritzBoxReader) Collect(ctx context.Context) (metrics.Snapshot, error) 
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if !f.refusedAt.IsZero() && time.Since(f.refusedAt) < fritzLoginBackoff {
+		if _, err := f.answering.Collect(ctx); err != nil {
+			return metrics.Snapshot{}, err
+		}
 		return metrics.Snapshot{}, errFritzLogin
 	}
 	if f.services == nil {

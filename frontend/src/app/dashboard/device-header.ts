@@ -43,10 +43,13 @@ export function deviceIcon(device: Device): DeviceIcon {
 }
 
 /**
- * How a device is doing: not in use or not answering while it does not answer, else by its worst
- * alert, with how many it has of that level, else fine.
+ * How a device is doing: a router the hub cannot log in to, not in use or not answering while it
+ * does not answer, else by its worst alert, with how many it has of that level, else fine.
  */
 export function deviceStatus(device: Device, unanswered: boolean, i18n: I18n): DeviceStatus {
+  if (device.loginRefused) {
+    return { level: 'warning', text: i18n.t('home.loginRefused') };
+  }
   if (unanswered) {
     // A phone reports only while it is on the home Wi-Fi, so it is away rather than off.
     if (device.kind === 'phone') {

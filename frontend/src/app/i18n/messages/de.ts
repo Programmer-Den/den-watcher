@@ -15,6 +15,8 @@ export const de: Messages = {
     '{device} hat in letzter Zeit nicht geantwortet. Läuft Den-Watcher darauf?',
   'dashboard.routerUnreachable':
     '{device} hat in letzter Zeit nicht geantwortet. Ist das Gerät eingeschaltet, und stimmen Adresse und Anmeldung?',
+  'dashboard.routerLoginRefused':
+    '{device} antwortet, aber der Hub kann sich am Router nicht anmelden, daher wird nur seine Verfügbarkeit erfasst. Wurde das Passwort des Routers geändert, gib dem Hub das neue dort, wo du den Router eingerichtet hast.',
   'dashboard.checkUnreachable':
     '{device} hat in letzter Zeit nicht geantwortet. Ist das Gerät eingeschaltet, und stimmen Adresse und Port?',
   'dashboard.deviceRefused':
@@ -575,6 +577,7 @@ export const de: Messages = {
   'home.notInUse.other': '{count} nicht in Gebrauch',
   'home.checked': 'Antwortet; wird nur darauf geprüft',
   'home.pairing': 'Wartet auf seinen Kopplungscode',
+  'home.loginRefused': 'Der Hub kann sich nicht anmelden',
   'home.unknown': 'Gerade unbekannt',
   'home.disk': 'Laufwerk',
   'home.energyCost': '≈ {cost} Strom im Monat',

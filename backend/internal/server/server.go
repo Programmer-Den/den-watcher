@@ -53,6 +53,9 @@ type Device struct {
 	// hub does not connect to, as its address is the hub's own; it can be
 	// collected from when listed in HUB_DEVICES instead.
 	Refused bool `json:"refused,omitempty"`
+	// LoginRefused is set for a router that answers, so it is not
+	// unreachable, but whose usage is not known, as the hub cannot log in.
+	LoginRefused bool `json:"loginRefused,omitempty"`
 	// Pairing is set for an unreachable device that does not answer the hub
 	// until it is given the device's pairing code: "needed" while the hub
 	// has none for it, "wrong" while the one it has is another.

@@ -14,6 +14,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/Programmer-Den/den-watcher/backend/internal/metrics"
 )
 
 // fakeASUSRouter answers like the web interface of an ASUS router: a
@@ -261,14 +263,29 @@ func TestASUSDoesNotRetryAWrongPasswordAtOnce(t *testing.T) {
 	router := newFakeASUSRouter(t)
 	reader := router.reader("wrong")
 	for range 3 {
-		if _, err := reader.Collect(t.Context()); err == nil {
-			t.Fatal("a wrong password was taken")
+		if _, err := reader.Collect(t.Context()); !errors.Is(err, metrics.ErrLoginRefused) {
+			t.Fatalf("a wrong password: %v, want %v", err, metrics.ErrLoginRefused)
 		}
+	}
+	if !reader.LoginRefused() {
+		t.Error("LoginRefused() = false after a wrong password")
 	}
 	router.mu.Lock()
 	defer router.mu.Unlock()
 	if router.logins != 1 {
 		t.Errorf("tried to log in %d times, want once until the backoff is over", router.logins)
+	}
+}
+
+func TestASUSSwitchedOffAfterARefusedLoginDoesNotAnswer(t *testing.T) {
+	router := newFakeASUSRouter(t)
+	reader := router.reader("wrong")
+	if _, err := reader.Collect(t.Context()); !errors.Is(err, metrics.ErrLoginRefused) {
+		t.Fatalf("a wrong password: %v", err)
+	}
+	router.server.Close()
+	if _, err := reader.Collect(t.Context()); err == nil || errors.Is(err, metrics.ErrLoginRefused) || reader.LoginRefused() {
+		t.Errorf("a router that is off: %v, want an error that is no refused login", err)
 	}
 }
 
@@ -374,7 +391,7 @@ func TestASUSReadsTheAiMeshNodes(t *testing.T) {
 		t.Errorf("second node %+v", nodes[1])
 	}
 
-	snapshot, err := reader.Node("aa:00:00:00:00:02").Collect(t.Context())
+	snapshot, err := reader.Node("aa:00:00:00:00:02", "").Collect(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -384,10 +401,10 @@ func TestASUSReadsTheAiMeshNodes(t *testing.T) {
 	if link := extraItem(snapshot, "aimesh-node", "backhaul"); link == nil || link.Text != "Wi-Fi 5 GHz" || link.Texts["de"] != "WLAN 5 GHz" {
 		t.Errorf("link of the node %+v", link)
 	}
-	if _, err := reader.Node("AA:00:00:00:00:04").Collect(t.Context()); !errors.Is(err, errNodeOffline) {
+	if _, err := reader.Node("AA:00:00:00:00:04", "").Collect(t.Context()); !errors.Is(err, errNodeOffline) {
 		t.Errorf("a node that is offline: %v", err)
 	}
-	if _, err := reader.Node("AA:00:00:00:00:99").Collect(t.Context()); err == nil {
+	if _, err := reader.Node("AA:00:00:00:00:99", "").Collect(t.Context()); err == nil {
 		t.Error("a node the router no longer lists is read")
 	}
 	if MeshOf(New(Config{Protocol: ASUS, Address: host}, "right")) == nil || MeshOf(NewUPnP(host)) != nil {
@@ -404,7 +421,7 @@ func TestASUSWithoutAiMeshHasNoNodes(t *testing.T) {
 	if nodes, _ := reader.MeshNodes(); len(nodes) != 0 {
 		t.Errorf("nodes %+v", nodes)
 	}
-	if _, err := reader.Node("AA:00:00:00:00:02").Collect(t.Context()); err == nil {
+	if _, err := reader.Node("AA:00:00:00:00:02", "").Collect(t.Context()); err == nil {
 		t.Error("a node of a router without AiMesh is read")
 	}
 }

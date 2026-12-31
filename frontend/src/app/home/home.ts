@@ -119,13 +119,16 @@ export class Home {
     if (device.pairing) {
       return this.i18n.t('home.pairing');
     }
+    if (device.loginRefused) {
+      return this.i18n.t('home.loginRefused');
+    }
     return device.checked ? this.i18n.t('home.checked') : '';
   }
 }
 
 /**
- * What needs a look on the devices: each alert, a server that does not answer, and a device that
- * waits for its pairing code. A PC or laptop that is switched off needs nothing.
+ * What needs a look on the devices: each alert, a server that does not answer, a device that waits
+ * for its pairing code and a router the hub cannot log in to. A PC or laptop that is switched off needs nothing.
  */
 export function problemsOf(devices: readonly Device[], i18n: I18n): Problem[] {
   const problems = devices.flatMap((device): Problem[] => {
@@ -146,6 +149,8 @@ export function problemsOf(devices: readonly Device[], i18n: I18n): Problem[] {
       });
     } else if (device.pairing) {
       alerts.push({ device, level: 'warning', text: i18n.t('home.pairing') });
+    } else if (device.loginRefused) {
+      alerts.push({ device, level: 'warning', text: i18n.t('home.loginRefused') });
     }
     return alerts;
   });

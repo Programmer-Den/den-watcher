@@ -2641,6 +2641,32 @@ const garagePi: DemoMachine = {
   values: () => ({}),
 };
 
+/** A router whose password was changed: it answers, but the hub cannot log in to read its usage. */
+const officeRouter: DemoMachine = {
+  device: {
+    id: 'office-router',
+    kind: 'server',
+    name: 'Office router',
+    address: '192.168.2.1',
+    router: true,
+    loginRefused: true,
+  },
+  os: 'linux',
+  router: true,
+  cores: 0,
+  maxClockMHz: 0,
+  memoryBytes: 0,
+  disks: [],
+  network: [],
+  bootedDaysAgo: 0,
+  values: () => ({}),
+};
+
+/** Whether the hub knows only that a device answers, not its usage. */
+export function keepsUsage({ device }: DemoMachine): boolean {
+  return !!device.pairing || !!device.loginRefused;
+}
+
 /** A thing checked by ping, which also tells the share of pings lost and the jitter. */
 const camera: DemoMachine = {
   device: {
@@ -2783,6 +2809,7 @@ export const FLEET: readonly DemoMachine[] = [
   garagePi,
   homeRouter,
   meshNode,
+  officeRouter,
   printer,
   camera,
 ];
@@ -2800,6 +2827,7 @@ export const DEMO_GROUPS: Readonly<Record<string, string>> = {
   'windows-pc': 'Office',
   'linux-desktop': 'Office',
   'windows-laptop': 'Office',
+  'office-router': 'Office',
   printer: 'Office',
   'living-room': 'Living room',
   'linux-laptop': 'Living room',

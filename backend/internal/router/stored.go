@@ -20,7 +20,8 @@ import (
 type Mesh interface {
 	MeshNodes() ([]MeshNode, time.Time)
 	Radios() []string
-	Node(mac string) *NodeReader
+	Node(mac, address string) *NodeReader
+	LoginRefused() bool
 }
 
 // storedStale is how old the reading the router add-on last wrote may be:
@@ -42,6 +43,8 @@ type stored struct {
 	// Snapshot is the router's usage, or Error why it could not be read.
 	Snapshot *metrics.Snapshot `json:"snapshot,omitempty"`
 	Error    string            `json:"error,omitempty"`
+	// LoginRefused is set when Error is metrics.ErrLoginRefused.
+	LoginRefused bool `json:"loginRefused,omitempty"`
 	// Mesh, MeshAt and Radios are what MeshNodes and Radios return, for an
 	// ASUS router.
 	Mesh   []MeshNode `json:"mesh,omitempty"`
@@ -61,7 +64,7 @@ func Store(ctx context.Context, dir, id string, reader Reader, now time.Time) er
 	s := stored{Time: now.UTC()}
 	snapshot, err := reader.Collect(ctx)
 	if err != nil {
-		s.Error = err.Error()
+		s.Error, s.LoginRefused = err.Error(), errors.Is(err, metrics.ErrLoginRefused)
 	} else {
 		s.Snapshot = &snapshot
 	}
@@ -147,6 +150,9 @@ func (s *Stored) Collect(context.Context) (metrics.Snapshot, error) {
 	if s.now().Sub(last.Time) > storedStale {
 		return metrics.Snapshot{}, fmt.Errorf("the router add-on (den-watcher-router) has not read the router since %s", last.Time.Format(time.RFC3339))
 	}
+	if last.LoginRefused {
+		return metrics.Snapshot{}, metrics.ErrLoginRefused
+	}
 	if last.Error != "" {
 		return metrics.Snapshot{}, errors.New(last.Error)
 	}
@@ -176,7 +182,15 @@ func (s *Stored) Radios() []string {
 	return slices.Clone(last.Radios)
 }
 
-// Node returns the reader of the AiMesh node with the hardware address mac.
-func (s *Stored) Node(mac string) *NodeReader {
-	return &NodeReader{mesh: s, mac: strings.ToUpper(mac)}
+// Node returns the reader of the AiMesh node with the hardware address mac;
+// address is the node's own.
+func (s *Stored) Node(mac, address string) *NodeReader {
+	return newNodeReader(s, mac, address)
+}
+
+// LoginRefused reports whether the add-on could not log in to the router the
+// last time it read it, which was lately.
+func (s *Stored) LoginRefused() bool {
+	last, err := s.read()
+	return err == nil && last.LoginRefused && s.now().Sub(last.Time) <= storedStale
 }

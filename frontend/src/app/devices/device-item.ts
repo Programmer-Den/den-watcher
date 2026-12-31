@@ -61,6 +61,9 @@ export class DeviceItem {
     if (device.pairing) {
       return this.i18n.t('home.pairing');
     }
+    if (device.loginRefused) {
+      return this.i18n.t('home.loginRefused');
+    }
     if (!device.unreachable) {
       return this.i18n.t('devices.reachable');
     }

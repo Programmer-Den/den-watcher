@@ -32,9 +32,9 @@ type Mesh interface {
 	// MeshNodes returns the nodes as last read, and whether that was
 	// lately; an old list is not acted on.
 	MeshNodes() (nodes []MeshNode, fresh bool)
-	// Node returns the reader of the node with key, which fails while the
-	// main router does not report it online.
-	Node(key string) Usage
+	// Node returns the reader of the node with key at address, which fails
+	// while the main router does not report it online.
+	Node(key, address string) Usage
 	// Radios returns the hardware addresses of the main router's own access
 	// points.
 	Radios() []string
@@ -83,7 +83,7 @@ func meshDevices(ctx context.Context, db *sql.DB, fixed []Device) ([]Device, err
 				_ = rows.Close()
 				return nil, err
 			}
-			d.Source = router.Mesh.Node(key)
+			d.Source = router.Mesh.Node(key, d.Address)
 			devices = append(devices, d)
 		}
 		if err := rows.Close(); err != nil {
@@ -240,7 +240,7 @@ func (h *Hub) nodeDevice(router Device, node MeshNode) (Device, bool) {
 		key = key[len(key)-4:]
 	}
 	for _, candidate := range []string{name, name + " (AiMesh)", name + " (AiMesh " + key + ")"} {
-		device, err := NewRouter(candidate, node.Address, router.Mesh.Node(node.Key))
+		device, err := NewRouter(candidate, node.Address, router.Mesh.Node(node.Key, node.Address))
 		if err != nil {
 			continue
 		}

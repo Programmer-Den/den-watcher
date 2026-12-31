@@ -7,6 +7,7 @@ package metrics
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"runtime"
@@ -20,6 +21,10 @@ import (
 	"github.com/shirou/gopsutil/v4/mem"
 	"github.com/shirou/gopsutil/v4/sensors"
 )
+
+// ErrLoginRefused is a reading of a router that answers, but that the hub
+// cannot log in to: the router is there, only its usage is not known.
+var ErrLoginRefused = errors.New("the router answers, but the hub cannot log in to it")
 
 // Snapshot is the usage of the machine at one point in time.
 type Snapshot struct {

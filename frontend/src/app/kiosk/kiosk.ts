@@ -38,9 +38,9 @@ export function kioskSeconds(search: string): number | null {
   return Math.min(MAX_KIOSK_SECONDS, Math.max(MIN_KIOSK_SECONDS, Math.round(seconds)));
 }
 
-/** Whether a device has a problem: an alert, or it does not answer. */
+/** Whether a device has a problem: an alert, no answer, or a login that does not work. */
 function hasProblem(device: Device): boolean {
-  return (device.alerts?.length ?? 0) > 0 || !!device.unreachable;
+  return (device.alerts?.length ?? 0) > 0 || !!device.unreachable || !!device.loginRefused;
 }
 
 /**

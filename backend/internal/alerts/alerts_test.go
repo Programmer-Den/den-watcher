@@ -139,6 +139,22 @@ func TestAFullMemoryIsNoAlert(t *testing.T) {
 	}
 }
 
+func TestARouterThatAnswersButRefusesTheLoginIsNoLongerOffline(t *testing.T) {
+	ctx := context.Background()
+	now := time.Unix(1_800_000_000, 0)
+	targets := []Target{{ID: "router", Name: "Router", Unreachable: true, UnreachableSince: now.Add(-time.Hour)}}
+	w, _ := openTest(t, &targets)
+	w.Check(ctx, now)
+	if got := w.Active("router"); len(got) != 1 {
+		t.Fatalf("while it does not answer: %+v", got)
+	}
+	targets[0] = Target{ID: "router", Name: "Router", Usage: &usage{err: metrics.ErrLoginRefused}}
+	w.Check(ctx, now.Add(time.Minute))
+	if got := w.Active("router"); len(got) != 0 {
+		t.Errorf("once it answers without its usage: %+v", got)
+	}
+}
+
 func TestAServerThatDoesNotAnswerIsAnAlertButAPCIsNot(t *testing.T) {
 	ctx := context.Background()
 	now := time.Unix(1_800_000_000, 0)
