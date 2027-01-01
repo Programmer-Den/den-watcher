@@ -129,6 +129,9 @@ type Site struct {
 	// Places keeps the places named on the page; nil leaves out GET and PUT
 	// /api/wifi/places.
 	Places PlaceStore
+	// Survey keeps the Wi-Fi coverage map; nil leaves out every
+	// /api/wifi/survey.
+	Survey SurveyStore
 	// EnergyPrice keeps what a kilowatt-hour costs; nil leaves out GET and
 	// PUT /api/energy-price.
 	EnergyPrice EnergyPriceStore
@@ -348,6 +351,9 @@ func New(site Site) http.Handler {
 	if site.Places != nil {
 		mux.HandleFunc("GET /api/wifi/places", located(readPlaces(site.Places)))
 		mux.HandleFunc("PUT /api/wifi/places", located(writePlaces(site.Places)))
+	}
+	if site.Survey != nil {
+		handleSurvey(mux, site.Survey, site.Devices, located)
 	}
 	if site.EnergyPrice != nil {
 		mux.HandleFunc("GET /api/energy-price", readEnergyPrice(site.EnergyPrice))

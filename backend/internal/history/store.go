@@ -120,7 +120,7 @@ func Open(ctx context.Context, path string) (*Store, error) {
 		_ = db.Close()
 		return nil, err
 	}
-	if _, err := db.ExecContext(ctx, schema+extraSchema+wifiSchema+appUseSchema+wifiConnectionSchema+routeSchema+phoneScanSchema+positionPlaceSchema+unlinkSchema); err != nil {
+	if _, err := db.ExecContext(ctx, schema+extraSchema+wifiSchema+appUseSchema+wifiConnectionSchema+routeSchema+phoneScanSchema+positionPlaceSchema+unlinkSchema+surveySchema); err != nil {
 		_ = db.Close()
 		return nil, err
 	}
@@ -460,7 +460,12 @@ func (s *Store) DeleteRoute(ctx context.Context, device string, from, to time.Ti
 	if err != nil {
 		return route, err
 	}
-	s.shrinkLog(ctx, route+scans+connections+places)
+	// A point tapped just before the stretch can have its scan from within it.
+	surveyed, err := s.deleteChunks(ctx, "survey_points", "id", `device = ?1 AND (time >= ?2 AND time < ?3 OR scan_time >= ?2 AND scan_time < ?3)`, device, from.UnixMilli(), to.UnixMilli())
+	if err != nil {
+		return route, err
+	}
+	s.shrinkLog(ctx, route+scans+connections+places+surveyed)
 	return route, nil
 }
 
