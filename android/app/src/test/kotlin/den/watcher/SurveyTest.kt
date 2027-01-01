@@ -37,6 +37,7 @@ class SurveyTest {
     private val asked = mutableListOf<Long>()
     private var allowed = true
     private var recorded = 0
+    private var taken = true
     private val begun = SystemClock.uptimeMillis()
 
     @Before
@@ -48,10 +49,13 @@ class SurveyTest {
             asked += SystemClock.uptimeMillis() - begun
             allowed
         }
-        Survey.record = { _, done ->
+        Survey.record = {
             recorded++
-            done()
+            if (taken) {
+                settings.lastPush = System.currentTimeMillis() / 1000
+            }
         }
+        Survey.run = { _, work -> work() }
     }
 
     @After
@@ -59,7 +63,8 @@ class SurveyTest {
         Survey.stop()
         Survey.onChange = null
         Survey.scan = Nearby::requestScan
-        Survey.record = RecordAlarm::record
+        Survey.record = Recorder::recordAndPush
+        Survey.run = RecordAlarm::run
     }
 
     private fun pass(millis: Long) = main.idleFor(Duration.ofMillis(millis))
@@ -105,9 +110,31 @@ class SurveyTest {
         results(true)
         assertEquals(2, recorded)
         assertTrue(Survey.notSent)
+        // Away from home, a reading may send nothing without a problem.
+        settings.problem = null
+        settings.lastPush = 0
+        taken = false
+        results(true)
+        assertTrue(Survey.notSent)
         Survey.stop()
         results(true)
-        assertEquals(2, recorded)
+        assertEquals(3, recorded)
+    }
+
+    @Test
+    fun queuesOneReadingAndDropsItOnceStopped() {
+        val queue = mutableListOf<() -> Unit>()
+        Survey.run = { _, work -> queue += work }
+        Survey.start(app)
+        results(true)
+        results(true)
+        assertEquals(1, queue.size)
+        queue.removeFirst()()
+        assertEquals(1, recorded)
+        results(true)
+        Survey.stop()
+        queue.removeFirst()()
+        assertEquals(1, recorded)
     }
 
     @Test
@@ -171,9 +198,14 @@ class SurveyTest {
             timestamp = (seen - agoSeconds * 1000) * 1000
         }
         shadowOf(app.getSystemService(WifiManager::class.java))
-            .setScanResults(listOf(network("aa:bb:cc:dd:ee:01", 1), network("aa:bb:cc:dd:ee:02", 32)))
-        assertEquals(2, Nearby.read(app, now)!!.accessPoints.size)
-        assertEquals(1, Nearby.read(app, now, oneScan = true)!!.accessPoints.size)
+            .setScanResults(listOf(network("aa:bb:cc:dd:ee:01", 1), network("aa:bb:cc:dd:ee:02", 32), network("aa:bb:cc:dd:ee:03", 6)))
+        val usual = Nearby.read(app, now)!!
+        assertEquals(3, usual.accessPoints.size)
+        assertEquals(now - 1, usual.time)
+        // From when the scan began, so one that was running at a tap does not count as made after it.
+        val one = Nearby.read(app, now, oneScan = true)!!
+        assertEquals(2, one.accessPoints.size)
+        assertEquals(now - 6, one.time)
     }
 
     @Test

@@ -132,7 +132,9 @@ object Nearby {
     /**
      * The networks Android last saw, at the time it saw them, or null when the
      * app may not read them or Android saw none within FRESH_SECONDS before now.
-     * With oneScan, only those of the newest scan (see SCAN_SECONDS).
+     * With oneScan, only those of the newest scan (see SCAN_SECONDS), at the time
+     * it saw the first of them: a scan that began before the user tapped heard
+     * some of them on the way there, so it must not count as made after the tap.
      */
     // Lint cannot tell that allowed checks the permission.
     @SuppressLint("MissingPermission")
@@ -157,7 +159,7 @@ object Nearby {
         val newest = fresh.maxOf { it.timestamp }
         val kept = if (oneScan) fresh.filter { newest - it.timestamp <= SCAN_SECONDS * 1_000_000 } else fresh
         return Scan(
-            time = now - (sinceBoot - newest) / 1_000_000,
+            time = now - (sinceBoot - if (oneScan) kept.minOf { it.timestamp } else newest) / 1_000_000,
             accessPoints = kept.map {
                 @Suppress("DEPRECATION")
                 val ssid = it.SSID ?: ""

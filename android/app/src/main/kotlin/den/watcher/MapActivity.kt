@@ -19,12 +19,12 @@ import kotlin.math.roundToInt
 
 /**
  * The Route tab: how the phone tracks where it is (TrackingCard), the survey
- * for the hub's Wi-Fi coverage map (SurveyCard), and its
- * own location route on a map, as the hub's page shows it, from what the
- * phone kept for it: over the last day or week, how far it went, the
- * places it stayed at, and for a tapped point the Wi-Fi networks the phone
- * scanned there. It works anywhere, also without the hub; only the map's
- * tiles come from OpenStreetMap. The points and scans are read off the
+ * for the hub's Wi-Fi coverage map (SurveyCard), and its own location route on
+ * a map, as the hub's page shows it, from what the phone kept for it: over
+ * the last day or week, how far it went, the places it stayed at, and for a
+ * tapped point the Wi-Fi networks the phone scanned there. It works
+ * anywhere, also without the hub; only the map's tiles come from
+ * OpenStreetMap. The points and scans are read off the
  * main thread, on one thread of its own with one connection to the
  * database, and every minute while the map is shown it looks whether the
  * recorder kept new points.

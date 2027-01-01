@@ -11,7 +11,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
-import android.os.SystemClock
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** Why the survey cannot start or ended, or why a scan is missing. */
 enum class SurveyProblem {
@@ -76,9 +76,13 @@ object Survey {
     /** Called after any of it changed, by the card that shows it. */
     var onChange: (() -> Unit)? = null
 
-    /** Asks Android for a scan, and takes and sends a reading; replaced in tests. */
+    /** Asks Android for a scan, takes and sends a reading, and runs that on the worker; replaced in tests. */
     var scan: (Context) -> Boolean = Nearby::requestScan
-    var record: (Context, () -> Unit) -> Unit = RecordAlarm::record
+    var record: (Context) -> Unit = Recorder::recordAndPush
+    var run: (Context, () -> Unit) -> Unit = RecordAlarm::run
+
+    /** Whether a reading waits on the worker: it takes the scans that come meanwhile too. */
+    private val waiting = AtomicBoolean(false)
 
     private val main = Handler(Looper.getMainLooper())
     private var app: Context? = null
@@ -169,18 +173,24 @@ object Survey {
     private fun received(app: Context, updated: Boolean) {
         problem = if (updated) null else SurveyProblem.REFUSED
         onChange?.invoke()
-        if (!updated) {
+        if (!updated || !waiting.compareAndSet(false, true)) {
             return
         }
-        record(app) {
+        run(app) {
+            waiting.set(false)
             val settings = Settings(app)
-            val failed = settings.problem != null
-            main.post {
-                notSent = failed
-                if (!failed) {
-                    sentAt = System.currentTimeMillis()
+            if (on && settings.recording) {
+                val began = System.currentTimeMillis() / 1000
+                record(app)
+                // No problem alone may also mean that nothing was due to be sent.
+                val taken = settings.problem == null && settings.lastPush >= began
+                main.post {
+                    notSent = !taken
+                    if (taken) {
+                        sentAt = System.currentTimeMillis()
+                    }
+                    onChange?.invoke()
                 }
-                onChange?.invoke()
             }
         }
     }

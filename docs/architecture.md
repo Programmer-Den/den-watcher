@@ -299,7 +299,7 @@ The hub keeps floors with rooms, drawn as rectangles in meters, and the points a
 
 Scans are matched on the hub's clock. For the minutes the hub keeps a phone's clock offset until it moved by more than 10 s, which could take a scan from before the tap, so for the points it compares each push's `now` with when it came and takes the least of the last 10 minutes, as a push over weak Wi-Fi can take seconds. That is right to about a second.
 
-The app's survey mode (`Survey`) asks for a scan every 31 s, which keeps to Android's 4 in 2 minutes, and takes and sends a reading when Android tells that the scan is done instead of at the next alarm. Of the results it then keeps only the newest scan's, as Android also lists networks it last saw up to 2 minutes ago, at another spot. Otherwise the scans go the app's usual way, and the usual requests pause meanwhile.
+The app's survey mode (`Survey`) asks for a scan every 31 s, which keeps to Android's 4 in 2 minutes, and takes and sends a reading when Android tells that the scan is done instead of at the next alarm. Of the results it then keeps only the newest scan's, as Android also lists networks it last saw up to 2 minutes ago, at another spot. The scan gets the time it began, so one that was already running at a tap is not matched to it. Otherwise the scans go the app's usual way, and the usual requests pause meanwhile.
 
 ## How often the page asks
 
