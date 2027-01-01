@@ -16,8 +16,9 @@ import (
 	"github.com/Programmer-Den/den-watcher/backend/internal/password"
 )
 
-// maxChangeBytes is the largest request body that adds or removes a device.
-const maxChangeBytes = 4096
+// maxChangeBytes is the largest request body of a change: room for a floor
+// with the most rooms of a survey, each name escaped.
+const maxChangeBytes = 64 << 10
 
 // Hub adds and removes the other devices the site collects from. Problems
 // with the device asked for are hub.InputErrors.

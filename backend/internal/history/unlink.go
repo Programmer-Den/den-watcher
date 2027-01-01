@@ -44,6 +44,7 @@ func (s *Store) NoteUnlink(ctx context.Context, device string) error {
 			OR EXISTS (SELECT 1 FROM app_uses WHERE device = ?1)
 			OR EXISTS (SELECT 1 FROM wifi_connections WHERE device = ?1)
 			OR EXISTS (SELECT 1 FROM route_deleted WHERE device = ?1)
+			OR EXISTS (SELECT 1 FROM survey_points WHERE device = ?1)
 		ON CONFLICT (device) DO NOTHING`, device, RemovedPhonePrefix+hex.EncodeToString(random))
 	return err
 }
@@ -53,7 +54,7 @@ func (s *Store) NoteUnlink(ctx context.Context, device string) error {
 // entry per id of each table, not every row.
 func (s *Store) PhoneDataDevices(ctx context.Context) ([]string, error) {
 	var all []string
-	for _, table := range []string{"route_points", "phone_scans", "app_uses", "wifi_connections", "route_deleted"} {
+	for _, table := range []string{"route_points", "phone_scans", "app_uses", "wifi_connections", "route_deleted", "survey_points"} {
 		rows, err := s.db.QueryContext(ctx, fmt.Sprintf(`
 			WITH RECURSIVE ids(device) AS (
 				SELECT MIN(device) FROM %[1]s
@@ -106,9 +107,10 @@ func (s *Store) PendingUnlinks(ctx context.Context) ([]string, error) {
 	return devices, err
 }
 
-// UnlinkPhoneData keeps where a phone was and the Wi-Fi networks it scanned,
-// for the Wi-Fi map, but no longer as the phone's: they move to a new id of
-// their own, which tells nothing of the phone, and age out with
+// UnlinkPhoneData keeps where a phone was, the Wi-Fi networks it scanned and
+// the points of the coverage map measured with it, for the Wi-Fi map, but no
+// longer as the phone's: they move to a new id of their own, which tells
+// nothing of the phone, and age out (the points do not) with
 // PHONE_RETENTION_DAYS as before. What tells who it was goes: when its apps
 // were in use, which Wi-Fi it was connected to, and the stretches of its
 // route the user deleted (DeleteRoute deleted the points and scans in them). A phone added later
@@ -155,6 +157,7 @@ func (s *Store) UnlinkPhoneData(ctx context.Context, device string) error {
 			SELECT json_group_array(CASE WHEN type = 'object' THEN json(json_remove(value, '$.connected')) ELSE value END ORDER BY key)
 			FROM json_each(networks)) ELSE networks END`},
 		{"route_points", "device, phone_time", ""},
+		{"survey_points", "id", ""},
 	} {
 		if t.table == "route_points" {
 			s.waitPlacing()

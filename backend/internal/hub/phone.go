@@ -239,6 +239,10 @@ type phone struct {
 	// wifiAfter is the phone's time of the newest scan counted, under
 	// pushing.
 	wifiAfter int64
+	// clock is how far the hub's clock is ahead of the phone's, as its push
+	// that came fastest told at clockAt, under pushing (see clockOffset).
+	clock   time.Duration
+	clockAt time.Time
 	// started is when the hub began to take its pushes, and proofs when the
 	// proofs of late were taken, by their HMAC, under mu (see takeProof).
 	started time.Time
@@ -469,6 +473,23 @@ func (p *phone) receive(ctx context.Context, push Push, now time.Time, key []byt
 	return answer, err
 }
 
+// clockKept is how long the offset of a phone's clock is taken from the push
+// that came fastest.
+const clockKept = 10 * time.Minute
+
+// clockOffset returns how far the hub's clock is ahead of the phone's, whose
+// push sent at phoneNow came at now. A push that took long, as over weak
+// Wi-Fi, makes that look more than it is, never less, so the least of the
+// last clockKept is the closest; a change of more than maxClockJitter is the
+// phone's clock set anew. The caller holds pushing.
+func (p *phone) clockOffset(phoneNow int64, now time.Time) time.Duration {
+	offset := now.Sub(time.Unix(phoneNow, 0))
+	if offset < p.clock || offset > p.clock+maxClockJitter || now.Sub(p.clockAt) > clockKept {
+		p.clock, p.clockAt = offset, now
+	}
+	return p.clock
+}
+
 // receiveWiFi counts the scans of a push the hub does not have yet into the
 // Wi-Fi history, at their time on the hub's clock, as the minutes are moved
 // (see fetcher.receive), keeps each of them on its own too, for the points
@@ -492,6 +513,10 @@ func (p *phone) receiveWiFi(ctx context.Context, push Push, now time.Time) (int6
 		nearby *metrics.NearbyWiFi
 	}
 	var counted []countedScan
+	// For the points of the coverage map, whose scan must be made after the
+	// tap, as f.offset may be maxClockJitter off.
+	var surveyed []history.FoundScan
+	offset := p.clockOffset(push.Now, now)
 	for _, scan := range scans {
 		if scan.Time <= after {
 			continue
@@ -509,6 +534,7 @@ func (p *phone) receiveWiFi(ctx context.Context, push Push, now time.Time) (int6
 			continue
 		}
 		cleaned := metrics.CleanNearbyWiFi(&metrics.NearbyWiFi{AccessPoints: scan.AccessPoints})
+		surveyed = append(surveyed, history.FoundScan{At: time.Unix(scan.Time, 0).Add(offset), Found: cleaned.AccessPoints})
 		if keep {
 			found = append(found, history.FoundScan{At: at, Found: cleaned.AccessPoints})
 		}
@@ -519,6 +545,9 @@ func (p *phone) receiveWiFi(ctx context.Context, push Push, now time.Time) (int6
 	// Stored first, so scans that could not be stored are neither counted
 	// nor taken as had, and come again with the next push.
 	if err := f.store.AddPhoneScans(ctx, f.device, found); err != nil {
+		return 0, err
+	}
+	if err := f.store.MatchSurveyPoints(ctx, f.device, surveyed); err != nil {
 		return 0, err
 	}
 	// A scan of a stretch of the route the user deleted, sent only now, is
