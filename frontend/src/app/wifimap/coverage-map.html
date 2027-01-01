@@ -4,6 +4,7 @@
     [attr.viewBox]="'0 0 ' + map.width + ' ' + map.height"
     role="application"
     [attr.aria-label]="i18n.t('coverage.map', { floor: floor().name })"
+    (pointerdown)="cancel()"
     (click)="tap($event)"
     (keydown.enter)="enter($event)"
   >

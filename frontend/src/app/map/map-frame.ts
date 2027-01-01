@@ -35,7 +35,7 @@ export class MapFrame {
       text:
         bar.meters >= 1000
           ? this.i18n.t('map.km', { km: formatNumber(bar.meters / 1000, language, '1.0-0') })
-          : this.i18n.t('map.m', { m: formatNumber(bar.meters, language, '1.0-0') }),
+          : this.i18n.t('map.m', { m: formatNumber(bar.meters, language, '1.0-1') }),
     };
   });
 }

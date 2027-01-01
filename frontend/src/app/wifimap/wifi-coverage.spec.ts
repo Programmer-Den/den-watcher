@@ -203,6 +203,32 @@ describe('the Wi-Fi coverage', () => {
     expect(element.querySelector('.problem')?.textContent).toContain('no phone');
   });
 
+  it('forgets a tap once the user presses again, as on the point beside it', () => {
+    reply();
+    const svg = element.querySelector('svg.map-zoom')!;
+    svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: 800, height: 520 }) as DOMRect;
+    svg.dispatchEvent(new MouseEvent('click', { clientX: 400, clientY: 260, detail: 1 }));
+    const point = element.querySelector('g.point')!;
+    point.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    point.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    vi.advanceTimersByTime(DOUBLE_TAP_MS);
+    fixture.detectChanges();
+    expect(element.querySelector('section.picked')?.textContent).toContain('Kitchen · -48 dBm');
+  });
+
+  it('reads the floors again when that fails after a change, and adds no point meanwhile', () => {
+    reply();
+    tap(0.5, 0.5);
+    http.expectOne('/api/wifi/survey/floors/7/points').flush({ id: 9 });
+    http.expectOne('/api/wifi/survey').error(new ProgressEvent('error'));
+    tap(0.5, 0.5);
+    vi.advanceTimersByTime(WAITING_REFRESH_MS);
+    reply(floors([WAITING]));
+    expect(values().at(-1)).toBe('…');
+    vi.advanceTimersByTime(0);
+    reply(floors([WAITING]));
+  });
+
   it('asks which phone is carried when there are several', () => {
     TestBed.inject(DeviceService).devices.update((d) => [
       ...d,
@@ -255,6 +281,8 @@ describe('the Wi-Fi coverage', () => {
     type(6, 'Office');
     expect(element.querySelectorAll('.room').length).toBe(2);
     type(7, '');
+    // An unfinished number, which the browser tells as none, is not written back.
+    expect(element.querySelectorAll<HTMLInputElement>('form input')[1].value).toBe('Bedroom');
     expect(element.querySelectorAll('.room').length).toBe(1);
     type(7, '3');
     element.querySelector('form')!.dispatchEvent(new Event('submit'));

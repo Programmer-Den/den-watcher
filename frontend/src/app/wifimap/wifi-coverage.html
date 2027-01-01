@@ -27,14 +27,14 @@
       </label>
       <p class="hint">{{ i18n.t('coverage.roomsHint') }}</p>
       <ol class="rooms">
-        @for (r of d.rooms; track $index) {
+        @for (r of d.rooms; track r.before) {
           <li>
             <label class="wide">
               {{ i18n.t('coverage.room') }}
               <input
                 required
                 maxlength="100"
-                [value]="r.name"
+                [value]="r.before.name"
                 (input)="changeRoom($index, { name: $any($event.target).value })"
               />
             </label>
@@ -46,7 +46,7 @@
                 min="0.5"
                 max="100"
                 step="any"
-                [value]="r.width"
+                [value]="r.before.width"
                 (input)="changeRoom($index, { width: $any($event.target).valueAsNumber })"
               />
             </label>
@@ -58,7 +58,7 @@
                 min="0.5"
                 max="100"
                 step="any"
-                [value]="r.length"
+                [value]="r.before.length"
                 (input)="changeRoom($index, { length: $any($event.target).valueAsNumber })"
               />
             </label>
@@ -70,7 +70,7 @@
                 min="-200"
                 max="200"
                 step="any"
-                [value]="r.x"
+                [value]="r.before.x"
                 (input)="changeRoom($index, { x: $any($event.target).valueAsNumber })"
               />
             </label>
@@ -82,14 +82,14 @@
                 min="-200"
                 max="200"
                 step="any"
-                [value]="r.y"
+                [value]="r.before.y"
                 (input)="changeRoom($index, { y: $any($event.target).valueAsNumber })"
               />
             </label>
             <button
               type="button"
               class="chip"
-              [attr.aria-label]="i18n.t('coverage.removeRoom', { room: r.name })"
+              [attr.aria-label]="i18n.t('coverage.removeRoom', { room: r.now.name })"
               (click)="removeRoom($index)"
             >
               {{ i18n.t('coverage.remove') }}

@@ -173,8 +173,8 @@ export function viewTiles(view: View, width: number, height: number): MapTile[] 
 
 /** The lengths the scale bar picks from, in meters. */
 const SCALE_METERS = [
-  1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10_000, 20_000, 50_000, 100_000, 200_000,
-  500_000, 1_000_000,
+  0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10_000, 20_000, 50_000,
+  100_000, 200_000, 500_000, 1_000_000,
 ];
 
 /** The circumference of the earth at the equator, in meters, which the map is TILE units wide at zoom 0. */

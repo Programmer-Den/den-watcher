@@ -100,7 +100,12 @@ export class CoverageMap {
       this.map.show([...corners, ...floor.points].map(asPlace), floor.id !== this.shown);
       this.shown = floor.id;
     });
-    inject(DestroyRef).onDestroy(() => clearTimeout(this.timer));
+    inject(DestroyRef).onDestroy(() => this.cancel());
+  }
+
+  /** Forgets a tap once the user presses again, to zoom, move the map or pick a point. */
+  protected cancel(): void {
+    clearTimeout(this.timer);
   }
 
   private text(point: SurveyPoint, dBm: number | null): string {
@@ -119,7 +124,7 @@ export class CoverageMap {
 
   protected tap(event: MouseEvent): void {
     const box = (event.currentTarget as SVGSVGElement).getBoundingClientRect();
-    clearTimeout(this.timer);
+    this.cancel();
     if (event.detail > 1 || box.width === 0) {
       return;
     }

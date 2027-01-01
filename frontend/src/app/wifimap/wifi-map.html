@@ -23,33 +23,29 @@
   </div>
 }
 
-@if (answer()) {
+<div class="choices tabs" role="group" [attr.aria-label]="i18n.t('wifiMap.title')">
+  <button type="button" [attr.aria-pressed]="tab() === 'places'" (click)="showTab('places')">
+    {{ i18n.t('wifiMap.tabPlaces', { count: places().length }) }}
+  </button>
+  @if (places().length > 0) {
+    <button type="button" [attr.aria-pressed]="tab() === 'networks'" (click)="showTab('networks')">
+      {{ i18n.t('wifiMap.tabNetworks', { count: networks().length }) }}
+    </button>
+    <button type="button" [attr.aria-pressed]="tab() === 'town'" (click)="showTab('town')">
+      {{ i18n.t('wifiMap.tabTown') }}
+    </button>
+  }
+  <button type="button" [attr.aria-pressed]="tab() === 'coverage'" (click)="showTab('coverage')">
+    {{ i18n.t('wifiMap.tabCoverage') }}
+  </button>
+</div>
+@if (tab() === 'coverage') {
+  <app-wifi-coverage />
+} @else if (answer()) {
   @if (failed()) {
     <p class="detail" role="status">{{ i18n.t('wifiPositions.failed') }}</p>
   }
-  <div class="choices tabs" role="group" [attr.aria-label]="i18n.t('wifiMap.title')">
-    <button type="button" [attr.aria-pressed]="tab() === 'places'" (click)="showTab('places')">
-      {{ i18n.t('wifiMap.tabPlaces', { count: places().length }) }}
-    </button>
-    @if (places().length > 0) {
-      <button
-        type="button"
-        [attr.aria-pressed]="tab() === 'networks'"
-        (click)="showTab('networks')"
-      >
-        {{ i18n.t('wifiMap.tabNetworks', { count: networks().length }) }}
-      </button>
-      <button type="button" [attr.aria-pressed]="tab() === 'town'" (click)="showTab('town')">
-        {{ i18n.t('wifiMap.tabTown') }}
-      </button>
-    }
-    <button type="button" [attr.aria-pressed]="tab() === 'coverage'" (click)="showTab('coverage')">
-      {{ i18n.t('wifiMap.tabCoverage') }}
-    </button>
-  </div>
-  @if (tab() === 'coverage') {
-    <app-wifi-coverage />
-  } @else if (tab() === 'town') {
+  @if (tab() === 'town') {
     <app-town-wifi [seconds]="range().seconds" [search]="search()" />
   } @else if (places().length > 0) {
     <div class="overview" [class.stale]="connection.lost() || failed()">

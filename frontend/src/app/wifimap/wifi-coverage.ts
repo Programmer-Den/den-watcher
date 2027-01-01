@@ -2,7 +2,7 @@ import { formatDate } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
-import { Observable, catchError, of, switchMap } from 'rxjs';
+import { Observable, catchError, of, retry, switchMap } from 'rxjs';
 
 import {
   NetworkBox,
@@ -34,17 +34,29 @@ import { phoneName } from './phone-name';
 export const SURVEY_REFRESH_MS = 60_000;
 export const WAITING_REFRESH_MS = 3_000;
 
+/** How often the floors are read again after a change when that fails. */
+const READ_TRIES = 5;
+
 /** How many points the list shows until all are asked for. */
 export const LIST_POINTS = 12;
 
 /** A new room, until the user types its own size. */
 const NEW_ROOM = { width: 4, length: 4 };
 
+/**
+ * A room being typed. Its fields start with before and are never written back to: a browser tells an
+ * unfinished number, such as "5.", as none, and writing that would clear the field.
+ */
+interface DraftRoom {
+  before: SurveyRoom;
+  now: SurveyRoom;
+}
+
 /** A floor being added, with id null, or changed. */
 interface Draft {
   id: number | null;
   name: string;
-  rooms: SurveyRoom[];
+  rooms: DraftRoom[];
 }
 
 /**
@@ -164,7 +176,12 @@ export class WifiCoverage {
       return this.floor();
     }
     const points = draft.id === null ? [] : (this.floor()?.points ?? []);
-    return { id: draft.id ?? 0, name: draft.name, rooms: draft.rooms.filter(drawable), points };
+    return {
+      id: draft.id ?? 0,
+      name: draft.name,
+      rooms: draft.rooms.map((r) => r.now).filter(drawable),
+      points,
+    };
   });
 
   constructor() {
@@ -300,11 +317,11 @@ export class WifiCoverage {
   }
 
   protected newFloor(): void {
-    this.edit({ id: null, name: '', rooms: [{ name: '', x: 0, y: 0, ...NEW_ROOM }] });
+    this.edit({ id: null, name: '', rooms: [draftRoom({ name: '', x: 0, y: 0, ...NEW_ROOM })] });
   }
 
   protected editFloor(floor: SurveyFloor): void {
-    this.edit({ id: floor.id, name: floor.name, rooms: floor.rooms });
+    this.edit({ id: floor.id, name: floor.name, rooms: floor.rooms.map(draftRoom) });
   }
 
   private edit(draft: Draft): void {
@@ -320,16 +337,20 @@ export class WifiCoverage {
   /** Adds a room to the right of the last one. */
   protected addRoom(): void {
     this.draft.update((d) => {
-      const last = d?.rooms.at(-1);
+      const last = d?.rooms.at(-1)?.now;
       const at =
         last && drawable(last) ? { x: round(last.x + last.width), y: last.y } : { x: 0, y: 0 };
-      return d && { ...d, rooms: [...d.rooms, { name: '', ...at, ...NEW_ROOM }] };
+      return d && { ...d, rooms: [...d.rooms, draftRoom({ name: '', ...at, ...NEW_ROOM })] };
     });
   }
 
   protected changeRoom(index: number, change: Partial<SurveyRoom>): void {
     this.draft.update(
-      (d) => d && { ...d, rooms: d.rooms.map((r, i) => (i === index ? { ...r, ...change } : r)) },
+      (d) =>
+        d && {
+          ...d,
+          rooms: d.rooms.map((r, i) => (i === index ? { ...r, now: { ...r.now, ...change } } : r)),
+        },
     );
   }
 
@@ -338,15 +359,25 @@ export class WifiCoverage {
   }
 
   protected save(draft: Draft): void {
-    this.change(this.metrics.saveSurveyFloor(draft.id, draft.name.trim(), draft.rooms), (added) => {
-      this.draft.set(null);
-      if (added) {
-        this.pickedFloor.set(added.id);
-      }
-    });
+    this.change(
+      this.metrics.saveSurveyFloor(
+        draft.id,
+        draft.name.trim(),
+        draft.rooms.map((r) => r.now),
+      ),
+      (added) => {
+        this.draft.set(null);
+        if (added) {
+          this.pickedFloor.set(added.id);
+        }
+      },
+    );
   }
 
-  /** Sends a change, and reads the floors again once the hub has it. */
+  /**
+   * Sends a change, and reads the floors again once the hub has it, a few times where the Wi-Fi is
+   * weak: a point the user does not see would be added twice.
+   */
   private change<T>(request: Observable<T>, done?: (answer: T) => void): void {
     this.busy.set(true);
     this.problem.set('');
@@ -354,7 +385,10 @@ export class WifiCoverage {
       .pipe(
         switchMap((answer) => {
           done?.(answer);
-          return this.read();
+          return this.metrics.survey().pipe(
+            retry({ count: READ_TRIES, delay: WAITING_REFRESH_MS }),
+            catchError(() => of(null)),
+          );
         }),
       )
       .subscribe({
@@ -370,6 +404,10 @@ export class WifiCoverage {
         },
       });
   }
+}
+
+function draftRoom(room: SurveyRoom): DraftRoom {
+  return { before: room, now: room };
 }
 
 /** Whether a room being typed has a place and a size yet: an empty field is not a number. */
