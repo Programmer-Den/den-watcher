@@ -80,9 +80,15 @@ func handleSurvey(mux *http.ServeMux, store SurveyStore, devices Devices, locate
 	}))
 	mux.HandleFunc("PUT /api/wifi/survey/floors/{id}", located(surveyItem(func(w http.ResponseWriter, r *http.Request, id int64) {
 		var request floorRequest
-		if readJSONUpTo(w, r, &request, maxFloorBytes) {
-			writeSurveyChanged(w, store.SetSurveyFloor(r.Context(), id, request.Name, request.Rooms))
+		if !readJSONUpTo(w, r, &request, maxFloorBytes) {
+			return
 		}
+		// Left out by mistake, they would all be deleted.
+		if request.Rooms == nil {
+			writeJSON(w, http.StatusBadRequest, problemResponse{problemRequest, "a floor needs its rooms, [] for none"})
+			return
+		}
+		writeSurveyChanged(w, store.SetSurveyFloor(r.Context(), id, request.Name, request.Rooms))
 	})))
 	mux.HandleFunc("DELETE /api/wifi/survey/floors/{id}", located(surveyItem(func(w http.ResponseWriter, r *http.Request, id int64) {
 		writeSurveyChanged(w, store.DeleteSurveyFloor(r.Context(), id))

@@ -58,3 +58,25 @@ func TestASurveyPointIsMatchedByTheHubsClock(t *testing.T) {
 		})
 	}
 }
+
+func TestTheClockOffsetIsTheOneOfTheFastestPush(t *testing.T) {
+	start := time.Unix(1_800_000_000, 0)
+	p := &phone{}
+	for _, push := range []struct {
+		name               string
+		sent, took, behind time.Duration // behind is how far the phone's clock is
+		want               time.Duration
+	}{
+		{"the first push", 0, 4 * time.Second, time.Hour, time.Hour + 4*time.Second},
+		{"a faster one", 30 * time.Second, time.Second, time.Hour, time.Hour + time.Second},
+		{"a slow one", time.Minute, 6 * time.Second, time.Hour, time.Hour + time.Second},
+		{"after a long time", time.Hour, 2 * time.Second, time.Hour, time.Hour + 2*time.Second},
+		{"the clock set right", time.Hour + time.Minute, 0, 0, 0},
+		{"the clock set back", time.Hour + 2*time.Minute, 0, time.Minute, time.Minute},
+	} {
+		sent := start.Add(push.sent)
+		if got := p.clockOffset(sent.Add(-push.behind).Unix(), sent.Add(push.took)); got != push.want {
+			t.Errorf("%s: %v, want %v", push.name, got, push.want)
+		}
+	}
+}

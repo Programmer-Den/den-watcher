@@ -11,7 +11,7 @@ import (
 	"github.com/Programmer-Den/den-watcher/backend/internal/metrics"
 )
 
-var surveyTap = time.Date(2027, 1, 2, 10, 0, 0, 0, time.UTC)
+var surveyTap = time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 
 // heard is a scan made after the tap that found one access point of ssid.
 func heard(after time.Duration, ssid string) FoundScan {
@@ -61,6 +61,7 @@ func TestASurveyPointTakesThePhonesFirstScanAfterTheTap(t *testing.T) {
 		want  string // the network of the matched scan, or "" for none
 	}{
 		{"the first of several", "pixel", []FoundScan{heard(-time.Second, "before"), heard(20*time.Second, "first"), heard(50*time.Second, "second")}, "first"},
+		{"one without a network before it", "pixel", []FoundScan{{At: surveyTap.Add(time.Second)}, heard(20*time.Second, "first")}, "first"},
 		{"at the tap", "pixel", []FoundScan{heard(0, "first")}, "first"},
 		{"at the last moment", "pixel", []FoundScan{heard(time.Minute, "first")}, "first"},
 		{"too late", "pixel", []FoundScan{heard(61*time.Second, "late")}, ""},
@@ -133,12 +134,19 @@ func TestDeleteRouteDeletesTheSurveyPointsOfTheStretch(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// Tapped just before the stretch too, but its scan comes only once the
+	// stretch was deleted.
+	waiting := addPoint(t, store, floor, "pixel", surveyTap.Add(-2*time.Second))
+
 	if _, err := store.DeleteRoute(ctx, "pixel", surveyTap, surveyTap.Add(time.Hour), kept); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.MatchSurveyPoints(ctx, "pixel", []FoundScan{heard(10*time.Second, "Den")}); err != nil {
 		t.Fatal(err)
 	}
 
 	left := surveyPoints(t, store, surveyTap)
-	if len(left) != 3 || left[0].ID != before || left[1].ID != after || left[2].ID != other {
+	if len(left) != 4 || left[3].ID != waiting || left[3].Networks != nil || left[0].ID != before || left[1].ID != after || left[2].ID != other {
 		t.Errorf("points left = %+v, want those outside the stretch and the other phone's", left)
 	}
 }

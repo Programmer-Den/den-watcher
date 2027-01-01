@@ -39,11 +39,12 @@ func TestTheSurveyKeepsFloorsAndPoints(t *testing.T) {
 		{http.MethodPost, floors, `{"name":""}`, http.StatusBadRequest},
 		{http.MethodPost, floors, `{"name":"Upper","photo":"x"}`, http.StatusBadRequest},
 		{http.MethodPost, floors, `{"name":"` + strings.Repeat("x", maxFloorBytes) + `"}`, http.StatusBadRequest},
+		{http.MethodPut, floors + "/1", `{"name":"Ground floor"}`, http.StatusBadRequest},
 		{http.MethodPost, floors + "/1/points", `{"x":1,"y":2,"phone":"nas"}`, http.StatusBadRequest},
 		{http.MethodPost, floors + "/1/points", `{"x":1,"phone":"pixel"}`, http.StatusBadRequest},
 		{http.MethodPost, floors + "/1/points", `{"x":1000,"y":2,"phone":"pixel"}`, http.StatusBadRequest},
 		{http.MethodPost, floors + "/7/points", `{"x":1,"y":2,"phone":"pixel"}`, http.StatusNotFound},
-		{http.MethodPut, floors + "/7", `{"name":"Upper"}`, http.StatusNotFound},
+		{http.MethodPut, floors + "/7", `{"name":"Upper","rooms":[]}`, http.StatusNotFound},
 		{http.MethodDelete, floors + "/seven", "", http.StatusNotFound},
 		{http.MethodDelete, "/api/wifi/survey/points/1", "", http.StatusNotFound},
 	} {
@@ -73,7 +74,7 @@ func TestTheSurveyIsBehindTheLocationLock(t *testing.T) {
 	}{
 		{http.MethodGet, "/api/wifi/survey", "", http.StatusOK},
 		{http.MethodPost, "/api/wifi/survey/floors", `{"name":"Ground"}`, http.StatusCreated},
-		{http.MethodPut, "/api/wifi/survey/floors/1", `{"name":"Ground"}`, http.StatusNoContent},
+		{http.MethodPut, "/api/wifi/survey/floors/1", `{"name":"Ground","rooms":[]}`, http.StatusNoContent},
 		{http.MethodPost, "/api/wifi/survey/floors/1/points", `{"x":1,"y":2,"phone":"pixel"}`, http.StatusCreated},
 		{http.MethodDelete, "/api/wifi/survey/points/1", "", http.StatusNoContent},
 		{http.MethodDelete, "/api/wifi/survey/floors/1", "", http.StatusNoContent},
