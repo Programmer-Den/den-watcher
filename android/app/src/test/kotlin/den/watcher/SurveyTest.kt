@@ -129,11 +129,11 @@ class SurveyTest {
         results(true)
         results(true)
         assertEquals(1, queue.size)
-        queue.removeFirst()()
+        queue.removeAt(0)()
         assertEquals(1, recorded)
         results(true)
         Survey.stop()
-        queue.removeFirst()()
+        queue.removeAt(0)()
         assertEquals(1, recorded)
     }
 
