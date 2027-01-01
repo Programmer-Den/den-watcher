@@ -191,6 +191,9 @@ for (const [name, options] of [
     }
     await page.goto(`${origin}${base}v2#/wifi`);
     await page.locator('app-wifi-map').waitFor();
+    await page.locator('app-wifi-map .tabs button').last().click();
+    await page.locator('app-coverage-map .patch').first().waitFor();
+    await fits();
     await page.locator('header .brand').click();
     await page.locator('app-overview').waitFor();
     assert.deepEqual(errors, []);

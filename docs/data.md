@@ -164,6 +164,8 @@ Per device, the first 64 sensors, disks, network cards and GPUs each by name are
 
 *Download CSV*, next to the range above the charts, saves the history of the device shown over the range shown as a CSV file for a spreadsheet, with a column for each metric and a row for each time in UTC, in the steps the charts show; on the timeline, zoomed in, a second one saves the stretch zoomed into. See [`GET /api/history.csv`](architecture.md#http-api).
 
+Besides these, the hub keeps what you measure for the [Wi-Fi coverage map](setup.md#wi-fi-coverage-map): the floors with the rooms you enter, and for each point where you stood, with which phone and when, and of each access point its scan heard the name, the signal in dBm, the frequency and hashes of its hardware address. It is kept until you delete it.
+
 How these values are stored, averaged and deleted is described in [Database and history](database.md).
 
 ## Alerts

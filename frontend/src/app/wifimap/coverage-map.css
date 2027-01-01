@@ -1,0 +1,72 @@
+:host {
+  display: block;
+  /* The scale bar and its text, dark for the other maps' light tiles. */
+  --map-ink: var(--mat-sys-on-surface);
+  --map-halo: var(--mat-sys-surface);
+}
+
+svg {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--mat-sys-corner-medium);
+  background: var(--mat-sys-surface-container-lowest);
+}
+
+.patch {
+  fill: var(--level);
+  fill-opacity: 0.45;
+  shape-rendering: crispEdges;
+}
+
+.room {
+  fill: transparent;
+  stroke: var(--mat-sys-on-surface-variant);
+  stroke-width: 2;
+}
+
+text {
+  fill: var(--mat-sys-on-surface);
+  font-size: 13px;
+  pointer-events: none;
+}
+
+.name {
+  font-weight: 600;
+}
+
+.point {
+  cursor: pointer;
+
+  rect {
+    fill: var(--mat-sys-surface);
+    stroke: var(--level, var(--mat-sys-outline));
+    stroke-width: 2.5;
+  }
+
+  text {
+    font-weight: 600;
+    text-anchor: middle;
+  }
+
+  &[data-level='none'] rect {
+    stroke-dasharray: 4 3;
+  }
+
+  &.picked rect {
+    stroke: var(--mat-sys-on-surface);
+    stroke-width: 3.5;
+  }
+}
+
+/* Where Enter adds a point, once the map has the keyboard. */
+.cross {
+  display: none;
+  stroke: var(--mat-sys-primary);
+  stroke-width: 2;
+  pointer-events: none;
+}
+
+svg:focus-visible .cross {
+  display: inline;
+}

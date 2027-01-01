@@ -350,6 +350,42 @@ export class MetricsService {
     return this.http.put('/api/wifi/places', { places });
   }
 
+  /** The floors drawn for the Wi-Fi coverage map, and the points measured on them. */
+  survey(): Observable<SurveyFloor[]> {
+    return this.http
+      .get<{ floors: SurveyFloor[] }>('/api/wifi/survey')
+      .pipe(map((answer) => answer.floors));
+  }
+
+  /** Adds a floor to the coverage map, or changes the one with the id. */
+  saveSurveyFloor(
+    id: number | null,
+    name: string,
+    rooms: SurveyRoom[],
+  ): Observable<{ id: number } | null> {
+    return id === null
+      ? this.http.post<{ id: number }>('/api/wifi/survey/floors', { name, rooms })
+      : this.http.put<null>(`/api/wifi/survey/floors/${id}`, { name, rooms });
+  }
+
+  /** Deletes a floor of the coverage map with its points. */
+  deleteSurveyFloor(id: number): Observable<void> {
+    return this.http.delete<void>(`/api/wifi/survey/floors/${id}`);
+  }
+
+  /** Adds a point where the user stands now with the phone, which its next scan fills. */
+  addSurveyPoint(floor: number, x: number, y: number, phone: string): Observable<{ id: number }> {
+    return this.http.post<{ id: number }>(`/api/wifi/survey/floors/${floor}/points`, {
+      x,
+      y,
+      phone,
+    });
+  }
+
+  deleteSurveyPoint(id: number): Observable<void> {
+    return this.http.delete<void>(`/api/wifi/survey/points/${id}`);
+  }
+
   /** What happened to a device from `from` to `to`, both Unix seconds. */
   events(from: number, to: number, device = LOCAL_DEVICE.id): Observable<DeviceEvents> {
     return this.http.get<DeviceEvents>('/api/events', {
@@ -580,6 +616,46 @@ export interface PositionSighting {
   signalPercent: number;
   last: number;
   scans: number;
+}
+
+/** A floor of the Wi-Fi coverage map; all lengths are in meters, from any corner the user picked. */
+export interface SurveyFloor {
+  id: number;
+  name: string;
+  rooms: SurveyRoom[];
+  points: SurveyPoint[];
+}
+
+/** A room, a rectangle: x and width go to the right, y and length down. */
+export interface SurveyRoom {
+  name: string;
+  x: number;
+  y: number;
+  width: number;
+  length: number;
+}
+
+/** A point the user measured the Wi-Fi at. */
+export interface SurveyPoint {
+  id: number;
+  x: number;
+  y: number;
+  phone: string;
+  /** When the user tapped, in Unix seconds on the hub's clock. */
+  time: number;
+  /** Whether it waits for the phone's scan, got none within a minute, or has one. */
+  state: 'waiting' | 'failed' | 'done';
+  scanTime?: number;
+  networks?: SurveyNetwork[];
+}
+
+/** An access point the phone heard at a point; ids and boxes as in WiFiAccessPoint. */
+export interface SurveyNetwork {
+  id: string;
+  box: string;
+  ssid?: string;
+  signalDBm: number;
+  frequencyMHz?: number;
 }
 
 /** This computer's time in whole Unix seconds, as the history is asked for. */

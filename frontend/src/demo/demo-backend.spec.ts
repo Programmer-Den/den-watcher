@@ -244,6 +244,29 @@ describe('DemoBackend', () => {
     );
   });
 
+  it('has a house measured for the coverage map, which a visitor changes for the visit', async () => {
+    const floors = await firstValueFrom(metrics.survey());
+    expect(floors.map((f) => f.name)).toEqual(['Ground floor', 'Upper floor']);
+    const points = floors.flatMap((f) => f.points);
+    expect(points.every((p) => p.state === 'done' && p.networks!.length > 0)).toBe(true);
+    // The routers are the ones the other views show.
+    const now = Math.floor(Date.now() / 1000);
+    const known = new Set(demoWifi(now - 86400, now).accessPoints.map((ap) => ap.id));
+    expect(points.flatMap((p) => p.networks!).every((n) => known.has(n.id))).toBe(true);
+
+    const rooms = [{ name: 'Attic', x: 0, y: 0, width: 4, length: 4 }];
+    const added = await firstValueFrom(metrics.saveSurveyFloor(null, 'Attic', rooms));
+    await firstValueFrom(metrics.addSurveyPoint(added!.id, 1, 2, DEMO_PHONE));
+    await firstValueFrom(metrics.saveSurveyFloor(added!.id, 'Loft', rooms));
+    const loft = (await firstValueFrom(metrics.survey()))[2];
+    expect(loft).toMatchObject({ name: 'Loft', points: [{ x: 1, y: 2, state: 'waiting' }] });
+    await firstValueFrom(metrics.deleteSurveyPoint(loft.points[0].id));
+    expect((await firstValueFrom(metrics.survey()))[2].points).toEqual([]);
+    await firstValueFrom(metrics.deleteSurveyFloor(loft.id));
+    expect((await firstValueFrom(metrics.survey())).length).toBe(2);
+    await expect(firstValueFrom(metrics.deleteSurveyFloor(loft.id))).rejects.toThrow();
+  });
+
   it('tells the Wi-Fi networks the phone scanned at each point of its route, connected to one at a place', async () => {
     const to = Math.floor(Date.now() / 1000);
     const route = await firstValueFrom(metrics.phoneRoute(to - 2 * 86400, to, DEMO_PHONE));
