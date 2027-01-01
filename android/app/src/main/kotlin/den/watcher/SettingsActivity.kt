@@ -120,20 +120,10 @@ class SettingsActivity : Screen() {
         findViewById<TextView>(R.id.collect_hint).setText(if (locked) R.string.collect_locked else R.string.collect_hint)
     }
 
-    /**
-     * Asks for the location permission the networks nearby need: first while
-     * the app is open, then all the time, which Android asks for on its own
-     * and, from Android 11 on, only in its settings.
-     */
+    /** Asks for the location permission, or opens the app's settings once it was given. */
     private fun allowNearby() {
-        when {
-            !Nearby.allowed(this) -> requestPermissions(
-                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
-                NEARBY_REQUEST,
-            )
-            !Nearby.allowedAlways(this) ->
-                requestPermissions(arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION), NEARBY_REQUEST)
-            else -> runCatching {
+        if (!Nearby.askPermission(this, NEARBY_REQUEST)) {
+            runCatching {
                 startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
             }
         }

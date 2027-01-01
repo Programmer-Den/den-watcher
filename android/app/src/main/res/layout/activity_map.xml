@@ -324,6 +324,38 @@
                     android:visibility="gone" />
             </LinearLayout>
 
+            <!-- Measures the Wi-Fi for the hub's coverage map, set by SurveyCard. -->
+            <LinearLayout
+                android:id="@+id/survey_group"
+                style="@style/Card">
+
+                <TextView
+                    style="@style/Heading"
+                    android:text="@string/survey_title" />
+
+                <TextView
+                    style="@style/Hint"
+                    android:layout_marginTop="10dp"
+                    android:text="@string/survey_hint" />
+
+                <TextView
+                    android:id="@+id/survey_state"
+                    style="@style/Hint"
+                    android:accessibilityLiveRegion="polite"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/survey_problem"
+                    style="@style/Hint"
+                    android:accessibilityLiveRegion="polite"
+                    android:textColor="@color/error"
+                    android:visibility="gone" />
+
+                <Button
+                    android:id="@+id/survey_toggle"
+                    style="@style/Button.Filled" />
+            </LinearLayout>
+
             <LinearLayout
                 android:id="@+id/places_group"
                 style="@style/Card">

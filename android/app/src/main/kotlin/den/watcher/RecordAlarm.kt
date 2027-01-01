@@ -29,20 +29,10 @@ class RecordAlarm : BroadcastReceiver() {
         if (!running.compareAndSet(false, true)) {
             return
         }
-        val lock = app.getSystemService(PowerManager::class.java)
-            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "den.watcher:record")
-        lock.acquire(LOCK_MILLIS)
         // Not with goAsync: a phone back after a week sends up to a hundred
         // pushes, longer than Android waits for a receiver before it ends
         // the app. The service's notification keeps the app running instead.
-        worker.execute {
-            try {
-                runCatching { Recorder.recordAndPush(app) }
-            } finally {
-                running.set(false)
-                if (lock.isHeld) lock.release()
-            }
-        }
+        record(app) { running.set(false) }
     }
 
     companion object {
@@ -55,6 +45,21 @@ class RecordAlarm : BroadcastReceiver() {
 
         /** Whether a reading and its pushes run or wait on the worker. */
         private val running = AtomicBoolean(false)
+
+        /** Takes a reading and sends it, after the one running now, and then calls done on the worker. */
+        fun record(app: Context, done: () -> Unit) {
+            val lock = app.getSystemService(PowerManager::class.java)
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "den.watcher:record")
+            lock.acquire(LOCK_MILLIS)
+            worker.execute {
+                try {
+                    runCatching { Recorder.recordAndPush(app) }
+                } finally {
+                    done()
+                    if (lock.isHeld) lock.release()
+                }
+            }
+        }
 
         /** Rings at once, and from then on every half minute. */
         fun start(context: Context) = schedule(context.applicationContext, 0)

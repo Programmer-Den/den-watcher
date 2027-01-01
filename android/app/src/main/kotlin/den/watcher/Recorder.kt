@@ -56,7 +56,9 @@ object Recorder {
             // is kept and the ones kept before are not sent any more.
             // While tracking is switched off, no scan is kept or asked for, and the ones kept stay.
             if (choice.collectsNearby && !settings.noTracking) {
-                val scan = Nearby.read(app, reading.time)
+                // While surveying, Survey asks for the scans, as often as Android allows.
+                val survey = Survey.on
+                val scan = Nearby.read(app, reading.time, oneScan = survey)
                 scan?.takeIf { Nearby.isNew(it.time, settings.lastScan, reading.time) }?.let {
                     store.addScan(it)
                     store.addMapScan(SeenScan.of(it))
@@ -68,7 +70,7 @@ object Recorder {
                 // Its results are read at the next reading, half a minute or a minute later.
                 // While saving battery, only the scans Android makes on its own are read.
                 val now = System.currentTimeMillis()
-                if (!Saving.on(app) && Nearby.scanDue(settings.lastScanRequest, (scan?.time ?: 0) * 1000, now, every) && Nearby.requestScan(app)) {
+                if (!survey && !Saving.on(app) && Nearby.scanDue(settings.lastScanRequest, (scan?.time ?: 0) * 1000, now, every) && Nearby.requestScan(app)) {
                     settings.lastScanRequest = now
                     asked(app, settings)
                 }

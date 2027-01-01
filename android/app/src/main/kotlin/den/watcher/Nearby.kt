@@ -2,6 +2,7 @@ package den.watcher
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.Context
 import android.content.pm.PackageManager
 import android.net.wifi.WifiManager
@@ -61,6 +62,13 @@ data class Scan(val time: Long, val accessPoints: List<AccessPoint>) {
 object Nearby {
     /** Results Android saw longer ago than this are left out: it keeps the last ones it has. */
     private const val FRESH_SECONDS = 120L
+
+    /**
+     * How long one scan takes at most: during a survey, results seen longer
+     * than this before the newest are from the scan before, made where the
+     * user stood then.
+     */
+    private const val SCAN_SECONDS = 15L
 
     /**
      * How often the app asks for a scan: often enough to tell where the
@@ -124,10 +132,11 @@ object Nearby {
     /**
      * The networks Android last saw, at the time it saw them, or null when the
      * app may not read them or Android saw none within FRESH_SECONDS before now.
+     * With oneScan, only those of the newest scan (see SCAN_SECONDS).
      */
     // Lint cannot tell that allowed checks the permission.
     @SuppressLint("MissingPermission")
-    fun read(context: Context, now: Long): Scan? {
+    fun read(context: Context, now: Long, oneScan: Boolean = false): Scan? {
         if (!allowed(context)) {
             return null
         }
@@ -146,9 +155,10 @@ object Nearby {
         @Suppress("DEPRECATION")
         val connected = runCatching { wifi.connectionInfo?.bssid }.getOrNull()?.lowercase()
         val newest = fresh.maxOf { it.timestamp }
+        val kept = if (oneScan) fresh.filter { newest - it.timestamp <= SCAN_SECONDS * 1_000_000 } else fresh
         return Scan(
             time = now - (sinceBoot - newest) / 1_000_000,
-            accessPoints = fresh.map {
+            accessPoints = kept.map {
                 @Suppress("DEPRECATION")
                 val ssid = it.SSID ?: ""
                 AccessPoint(
@@ -163,6 +173,25 @@ object Nearby {
                 )
             },
         )
+    }
+
+    /**
+     * Asks for the location permission the networks nearby need: first while
+     * the app is open, then all the time, which Android asks for on its own
+     * and, from Android 11 on, only in its settings. Returns false when it
+     * was given already.
+     */
+    fun askPermission(activity: Activity, request: Int): Boolean {
+        when {
+            !allowed(activity) -> activity.requestPermissions(
+                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
+                request,
+            )
+            !allowedAlways(activity) ->
+                activity.requestPermissions(arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION), request)
+            else -> return false
+        }
+        return true
     }
 
     /** The six bytes of a hardware address such as 0a:1b:2c:3d:4e:5f, or null. */
