@@ -25,10 +25,6 @@ type SurveyStore interface {
 	DeleteSurveyPoint(ctx context.Context, id int64) error
 }
 
-// maxFloorBytes is the largest body with a floor: room for the most rooms
-// with the longest names.
-const maxFloorBytes = 64 << 10
-
 // surveyResponse is the body of GET /api/wifi/survey.
 type surveyResponse struct {
 	Floors []history.SurveyFloor `json:"floors"`
@@ -68,7 +64,7 @@ func handleSurvey(mux *http.ServeMux, store SurveyStore, devices Devices, locate
 	}))
 	mux.HandleFunc("POST /api/wifi/survey/floors", located(func(w http.ResponseWriter, r *http.Request) {
 		var request floorRequest
-		if !readJSONUpTo(w, r, &request, maxFloorBytes) {
+		if !readJSON(w, r, &request) {
 			return
 		}
 		id, err := store.AddSurveyFloor(r.Context(), request.Name, request.Rooms)
@@ -80,7 +76,7 @@ func handleSurvey(mux *http.ServeMux, store SurveyStore, devices Devices, locate
 	}))
 	mux.HandleFunc("PUT /api/wifi/survey/floors/{id}", located(surveyItem(func(w http.ResponseWriter, r *http.Request, id int64) {
 		var request floorRequest
-		if !readJSONUpTo(w, r, &request, maxFloorBytes) {
+		if !readJSON(w, r, &request) {
 			return
 		}
 		// Left out by mistake, they would all be deleted.

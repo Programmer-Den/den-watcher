@@ -38,7 +38,7 @@ func TestTheSurveyKeepsFloorsAndPoints(t *testing.T) {
 		// What is refused.
 		{http.MethodPost, floors, `{"name":""}`, http.StatusBadRequest},
 		{http.MethodPost, floors, `{"name":"Upper","photo":"x"}`, http.StatusBadRequest},
-		{http.MethodPost, floors, `{"name":"` + strings.Repeat("x", maxFloorBytes) + `"}`, http.StatusBadRequest},
+		{http.MethodPost, floors, `{"name":"` + strings.Repeat("x", maxChangeBytes) + `"}`, http.StatusBadRequest},
 		{http.MethodPut, floors + "/1", `{"name":"Ground floor"}`, http.StatusBadRequest},
 		{http.MethodPost, floors + "/1/points", `{"x":1,"y":2,"phone":"nas"}`, http.StatusBadRequest},
 		{http.MethodPost, floors + "/1/points", `{"x":1,"phone":"pixel"}`, http.StatusBadRequest},

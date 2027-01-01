@@ -16,8 +16,9 @@ import (
 	"github.com/Programmer-Den/den-watcher/backend/internal/password"
 )
 
-// maxChangeBytes is the largest request body that adds or removes a device.
-const maxChangeBytes = 4096
+// maxChangeBytes is the largest request body of a change: room for a floor
+// with the most rooms of a survey, each name escaped.
+const maxChangeBytes = 64 << 10
 
 // Hub adds and removes the other devices the site collects from. Problems
 // with the device asked for are hub.InputErrors.
@@ -352,17 +353,12 @@ func (c *deviceChanges) change(w http.ResponseWriter, r *http.Request, given str
 // browser does not send it from another site without asking this one first,
 // and this one never allows it, so other web pages cannot change devices.
 func readJSON(w http.ResponseWriter, r *http.Request, v any) bool {
-	return readJSONUpTo(w, r, v, maxChangeBytes)
-}
-
-// readJSONUpTo is readJSON for a body of at most the given bytes.
-func readJSONUpTo(w http.ResponseWriter, r *http.Request, v any, most int64) bool {
 	mediaType, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if mediaType != "application/json" {
 		writeJSON(w, http.StatusUnsupportedMediaType, problemResponse{problemRequest, "send the request as application/json"})
 		return false
 	}
-	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, most))
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxChangeBytes))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(v); err != nil {
 		writeJSON(w, http.StatusBadRequest, problemResponse{problemRequest, "the request is not valid JSON: " + err.Error()})
