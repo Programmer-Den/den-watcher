@@ -42,6 +42,7 @@ import { demoPhoneScan } from './phone-scan';
 import { demoPhoneWifi } from './phone-wifi';
 import { DEMO_PLACES, demoWifi } from './wifi';
 import { demoTownWifi } from './town-wifi';
+import { DemoSurvey } from './survey';
 import { DemoPlaceEdits, demoWifiPositions, emptyPlaceEdits } from './wifi-positions';
 
 /** How many days of history the demo hub keeps; more than 30 shows the "All" range. */
@@ -112,6 +113,8 @@ export class DemoBackend implements HttpBackend {
   private readonly released = new Map<string, number>();
   /** What the visitor told of the places on the Wi-Fi map, for this visit. */
   private readonly placeEdits: DemoPlaceEdits = emptyPlaceEdits();
+  /** The Wi-Fi coverage map, with what the visitor changed of it, for this visit. */
+  private readonly survey = new DemoSurvey();
 
   handle(request: HttpRequest<unknown>): Observable<HttpEvent<unknown>> {
     const url = new URL(request.urlWithParams, 'http://demo');
@@ -236,6 +239,14 @@ export class DemoBackend implements HttpBackend {
     }
     if (url.pathname === '/api/layout') {
       return this.layout(request);
+    }
+    if (url.pathname.startsWith('/api/wifi/survey')) {
+      if (request.method === 'GET') {
+        return respond(request, this.survey.read(now));
+      }
+      const path = url.pathname.slice('/api/wifi/survey'.length);
+      const answer = this.survey.change(request.method, path, request.body, now);
+      return answer === undefined ? fail(request, 404, 'not found') : respond(request, answer);
     }
     if (url.pathname === '/api/wifi/places') {
       return this.places(request);

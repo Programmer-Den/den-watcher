@@ -3,33 +3,35 @@
   <p class="detail">{{ i18n.t('wifiMap.intro') }}</p>
 </div>
 
-<div class="bar">
-  <div class="choices" role="group" [attr.aria-label]="i18n.t('history.range')">
-    @for (r of ranges; track r.seconds) {
-      <button type="button" [attr.aria-pressed]="r === range()" (click)="range.set(r)">
-        {{ i18n.t(r.label) }}
-      </button>
-    }
+@if (tab() !== 'coverage') {
+  <div class="bar">
+    <div class="choices" role="group" [attr.aria-label]="i18n.t('history.range')">
+      @for (r of ranges; track r.seconds) {
+        <button type="button" [attr.aria-pressed]="r === range()" (click)="range.set(r)">
+          {{ i18n.t(r.label) }}
+        </button>
+      }
+    </div>
+    <input
+      type="search"
+      class="search"
+      [value]="search()"
+      [placeholder]="i18n.t('wifiMap.search')"
+      [attr.aria-label]="i18n.t('wifiMap.search')"
+      (input)="search.set($any($event.target).value)"
+    />
   </div>
-  <input
-    type="search"
-    class="search"
-    [value]="search()"
-    [placeholder]="i18n.t('wifiMap.search')"
-    [attr.aria-label]="i18n.t('wifiMap.search')"
-    (input)="search.set($any($event.target).value)"
-  />
-</div>
+}
 
 @if (answer()) {
   @if (failed()) {
     <p class="detail" role="status">{{ i18n.t('wifiPositions.failed') }}</p>
   }
-  @if (places().length > 0) {
-    <div class="choices tabs" role="group" [attr.aria-label]="i18n.t('wifiMap.title')">
-      <button type="button" [attr.aria-pressed]="tab() === 'places'" (click)="showTab('places')">
-        {{ i18n.t('wifiMap.tabPlaces', { count: places().length }) }}
-      </button>
+  <div class="choices tabs" role="group" [attr.aria-label]="i18n.t('wifiMap.title')">
+    <button type="button" [attr.aria-pressed]="tab() === 'places'" (click)="showTab('places')">
+      {{ i18n.t('wifiMap.tabPlaces', { count: places().length }) }}
+    </button>
+    @if (places().length > 0) {
       <button
         type="button"
         [attr.aria-pressed]="tab() === 'networks'"
@@ -40,9 +42,14 @@
       <button type="button" [attr.aria-pressed]="tab() === 'town'" (click)="showTab('town')">
         {{ i18n.t('wifiMap.tabTown') }}
       </button>
-    </div>
-  }
-  @if (tab() === 'town') {
+    }
+    <button type="button" [attr.aria-pressed]="tab() === 'coverage'" (click)="showTab('coverage')">
+      {{ i18n.t('wifiMap.tabCoverage') }}
+    </button>
+  </div>
+  @if (tab() === 'coverage') {
+    <app-wifi-coverage />
+  } @else if (tab() === 'town') {
     <app-town-wifi [seconds]="range().seconds" [search]="search()" />
   } @else if (places().length > 0) {
     <div class="overview" [class.stale]="connection.lost() || failed()">

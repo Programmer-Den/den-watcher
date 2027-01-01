@@ -202,6 +202,20 @@ export function networkBoxes(history: WiFiHistory, ssid: string): NetworkBox[] {
     }));
 }
 
+/**
+ * How an access point of a network is named: as the device it is, or else by number and the device
+ * nearest it; name gives a device's name.
+ */
+export function boxName(box: NetworkBox, i18n: I18n, name: (device: string) => string): string {
+  if (box.router) {
+    return name(box.router);
+  }
+  const numbered = i18n.t('wifi.accessPoint', { number: box.number });
+  return box.nearest
+    ? `${numbered} · ${i18n.t('wifi.near', { device: name(box.nearest) })}`
+    : numbered;
+}
+
 /** How well one device hears the home network. */
 export interface HomeRow {
   device: string;

@@ -1,0 +1,48 @@
+<app-map-frame [map]="map">
+  <svg
+    [appMapZoom]="map"
+    [attr.viewBox]="'0 0 ' + map.width + ' ' + map.height"
+    role="application"
+    [attr.aria-label]="i18n.t('coverage.map', { floor: floor().name })"
+    (click)="tap($event)"
+    (keydown.enter)="enter($event)"
+  >
+    @for (p of drawnPatches(); track $index) {
+      <rect
+        class="patch"
+        [attr.data-level]="p.level"
+        [attr.x]="p.x"
+        [attr.y]="p.y"
+        [attr.width]="p.width"
+        [attr.height]="p.height"
+      />
+    }
+    @for (r of rooms(); track $index) {
+      <rect
+        class="room"
+        [attr.x]="r.x"
+        [attr.y]="r.y"
+        [attr.width]="r.width"
+        [attr.height]="r.height"
+      />
+      <text class="name" [attr.x]="r.x + 6" [attr.y]="r.y + 16">{{ r.name }}</text>
+    }
+    @for (m of markers(); track m.id) {
+      <g
+        class="point"
+        [class.picked]="m.id === picked()"
+        [attr.data-level]="m.level"
+        [attr.transform]="'translate(' + m.x + ' ' + m.y + ')'"
+        (click)="$event.stopPropagation(); pick.emit(m.id)"
+      >
+        <rect x="-17" y="-11" width="34" height="22" rx="11" />
+        <text dy="0.35em">{{ m.text }}</text>
+      </g>
+    }
+    <path
+      class="cross"
+      [attr.transform]="'translate(' + map.width / 2 + ' ' + map.height / 2 + ')'"
+      d="M-10 0H10M0 -10V10"
+    />
+  </svg>
+</app-map-frame>

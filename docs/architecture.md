@@ -301,6 +301,8 @@ Scans are matched on the hub's clock. For the minutes the hub keeps a phone's cl
 
 The app's survey mode (`Survey`) asks for a scan every 31 s, which keeps to Android's 4 in 2 minutes, and takes and sends a reading when Android tells that the scan is done instead of at the next alarm. Of the results it then keeps only the newest scan's, as Android also lists networks it last saw up to 2 minutes ago, at another spot. The scan gets the time it began, so one that was already running at a tap is not matched to it. Otherwise the scans go the app's usual way, and the usual requests pause meanwhile.
 
+The page draws the floor with the same zoomable map as the others, without tiles, its meters laid around the spot where the equator meets the prime meridian, where the map is not distorted (`asPlace`). Each room is colored in squares of 25 cm or more from the points in it up to 4 m away, each weighted by one over its distance squared (`signalBetween`). It reads the points again every 3 s while one waits for its scan, and otherwise once a minute.
+
 ## How often the page asks
 
 | What | Interval | Notes |

@@ -15,6 +15,7 @@ import { NetworkDetail } from './network-detail';
 import { MapNetwork, mapNetworks, networkMatches } from './networks';
 import { PlaceDetail } from './place-detail';
 import { TownWifi } from './town-wifi';
+import { WifiCoverage } from './wifi-coverage';
 import { matches, placeLabel } from './places';
 import { MAP_HEIGHT, MAP_WIDTH, PlacesMap } from './places-map';
 
@@ -45,7 +46,7 @@ interface Listed {
  */
 @Component({
   selector: 'app-wifi-map',
-  imports: [NetworkDetail, NgTemplateOutlet, PlaceDetail, PlacesMap, TownWifi],
+  imports: [NetworkDetail, NgTemplateOutlet, PlaceDetail, PlacesMap, TownWifi, WifiCoverage],
   templateUrl: './wifi-map.html',
   styleUrl: './wifi-map.css',
 })
@@ -95,9 +96,9 @@ export class WifiMap {
 
   /**
    * Whether the list shows the places, the networks heard at them, or the access points placed
-   * around town and the phones' ways placed by them.
+   * around town and the phones' ways placed by them, or how well the Wi-Fi covers the home.
    */
-  protected readonly tab = signal<'places' | 'networks' | 'town'>('places');
+  protected readonly tab = signal<'places' | 'networks' | 'town' | 'coverage'>('places');
 
   /** Every network heard at the places, the user's own first. */
   protected readonly networks = computed(() => mapNetworks(this.places()));
@@ -138,7 +139,7 @@ export class WifiMap {
     this.tab() === 'networks' ? (this.network()?.at[0]?.place ?? -1) : this.selected(),
   );
 
-  protected showTab(tab: 'places' | 'networks' | 'town'): void {
+  protected showTab(tab: 'places' | 'networks' | 'town' | 'coverage'): void {
     if (tab === this.tab()) {
       return;
     }

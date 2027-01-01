@@ -1,0 +1,248 @@
+<p class="detail">{{ i18n.t('coverage.intro') }}</p>
+@if (floors(); as all) {
+  @if (failed()) {
+    <p class="detail" role="status">{{ i18n.t('coverage.failed') }}</p>
+  }
+  @if (!draft()) {
+    <div class="choices floors" role="group" [attr.aria-label]="i18n.t('coverage.floors')">
+      @for (f of all; track f.id) {
+        <button type="button" [attr.aria-pressed]="f.id === floor()?.id" (click)="showFloor(f)">
+          {{ f.name }}
+        </button>
+      }
+      <button type="button" (click)="newFloor()">+ {{ i18n.t('coverage.addFloor') }}</button>
+    </div>
+  }
+  @if (draft(); as d) {
+    <form (submit)="$event.preventDefault(); save(d)">
+      <label class="wide">
+        {{ i18n.t('coverage.floorName') }}
+        <input
+          required
+          maxlength="100"
+          [value]="d.name"
+          [placeholder]="i18n.t('coverage.floorPlaceholder')"
+          (input)="rename($any($event.target).value)"
+        />
+      </label>
+      <p class="hint">{{ i18n.t('coverage.roomsHint') }}</p>
+      <ol class="rooms">
+        @for (r of d.rooms; track $index) {
+          <li>
+            <label class="wide">
+              {{ i18n.t('coverage.room') }}
+              <input
+                required
+                maxlength="100"
+                [value]="r.name"
+                (input)="changeRoom($index, { name: $any($event.target).value })"
+              />
+            </label>
+            <label>
+              {{ i18n.t('coverage.width') }}
+              <input
+                type="number"
+                required
+                min="0.5"
+                max="100"
+                step="any"
+                [value]="r.width"
+                (input)="changeRoom($index, { width: $any($event.target).valueAsNumber })"
+              />
+            </label>
+            <label>
+              {{ i18n.t('coverage.length') }}
+              <input
+                type="number"
+                required
+                min="0.5"
+                max="100"
+                step="any"
+                [value]="r.length"
+                (input)="changeRoom($index, { length: $any($event.target).valueAsNumber })"
+              />
+            </label>
+            <label>
+              {{ i18n.t('coverage.x') }}
+              <input
+                type="number"
+                required
+                min="-200"
+                max="200"
+                step="any"
+                [value]="r.x"
+                (input)="changeRoom($index, { x: $any($event.target).valueAsNumber })"
+              />
+            </label>
+            <label>
+              {{ i18n.t('coverage.y') }}
+              <input
+                type="number"
+                required
+                min="-200"
+                max="200"
+                step="any"
+                [value]="r.y"
+                (input)="changeRoom($index, { y: $any($event.target).valueAsNumber })"
+              />
+            </label>
+            <button
+              type="button"
+              class="chip"
+              [attr.aria-label]="i18n.t('coverage.removeRoom', { room: r.name })"
+              (click)="removeRoom($index)"
+            >
+              {{ i18n.t('coverage.remove') }}
+            </button>
+          </li>
+        }
+      </ol>
+      <div class="choices">
+        <button type="button" (click)="addRoom()">+ {{ i18n.t('coverage.addRoom') }}</button>
+        <button type="submit" [disabled]="busy()">{{ i18n.t('wifiMap.save') }}</button>
+        <button type="button" (click)="draft.set(null)">{{ i18n.t('wifiMap.cancel') }}</button>
+      </div>
+    </form>
+  } @else if (floor()) {
+    <div class="filters">
+      @if (phones().length > 1) {
+        <label>
+          {{ i18n.t('coverage.phone') }}
+          <select (change)="pickedPhone.set($any($event.target).value)">
+            <option value="">{{ i18n.t('coverage.pickPhone') }}</option>
+            @for (p of phones(); track p.id) {
+              <option [value]="p.id" [selected]="p.id === pickedPhone()">
+                {{ phoneLabel($index) }}
+              </option>
+            }
+          </select>
+        </label>
+      }
+      @if (networks().length > 0) {
+        <label>
+          {{ i18n.t('coverage.network') }}
+          <select (change)="pickNetwork($any($event.target).value)">
+            @for (n of networks(); track n) {
+              <option [value]="n" [selected]="n === network()">{{ n }}</option>
+            }
+          </select>
+        </label>
+        <label>
+          {{ i18n.t('coverage.band') }}
+          <select (change)="pickBand($any($event.target).value)">
+            <option value="0">{{ i18n.t('coverage.strongest') }}</option>
+            @for (b of bands(); track b) {
+              <option [value]="b" [selected]="b === band()">{{ bandName(b) }}</option>
+            }
+          </select>
+        </label>
+        <label>
+          {{ i18n.t('coverage.router') }}
+          <select (change)="pickRouter($any($event.target).value)">
+            <option value="">{{ i18n.t('coverage.strongest') }}</option>
+            @for (r of routers(); track r.box) {
+              <option [value]="r.box" [selected]="r.box === router()">{{ r.name }}</option>
+            }
+          </select>
+        </label>
+      }
+    </div>
+    <p class="hint">{{ i18n.t('coverage.how') }}</p>
+  } @else {
+    <p class="detail">{{ i18n.t('coverage.none') }}</p>
+  }
+  @if (problem()) {
+    <p class="problem" role="alert">{{ problem() }}</p>
+  }
+  <p class="waiting" role="status" [hidden]="!waiting()">
+    {{ waiting() ? i18n.t('coverage.waiting') : '' }}
+  </p>
+  @if (shown(); as f) {
+    <app-coverage-map
+      [class.stale]="connection.lost() || failed()"
+      [floor]="f"
+      [filter]="filter()"
+      [picked]="point()?.id ?? null"
+      (tapped)="add($event)"
+      (pick)="pick($event)"
+    />
+    <ul class="legend" [attr.aria-label]="i18n.t('coverage.legend')">
+      @for (l of LEVELS; track l.level) {
+        <li><span class="swatch" [attr.data-level]="l.level"></span>{{ levelText($index) }}</li>
+      }
+      <li><span class="mark">–</span>{{ i18n.t('coverage.notHeard') }}</li>
+      <li><span class="mark">…</span>{{ i18n.t('coverage.state.waiting') }}</li>
+      <li><span class="mark">!</span>{{ i18n.t('coverage.state.failed') }}</li>
+    </ul>
+  }
+  @if (!draft()) {
+    @if (floor(); as f) {
+      @if (weakest(); as w) {
+        <p class="weakest">
+          {{ i18n.t('coverage.weakest', { room: w.room.name, signal: signal(w.dBm) }) }}
+        </p>
+      }
+      @if (point(); as p) {
+        <section class="picked" aria-live="polite">
+          <strong>{{ describe(p) }}</strong>
+          <span class="hint">{{ name(p.phone) }} · {{ time(p.time) }}</span>
+          @if (p.state === 'failed') {
+            <span>{{ i18n.t('coverage.failedHint') }}</span>
+          }
+          <button type="button" class="chip" [disabled]="busy()" (click)="deletePoint(p)">
+            {{ i18n.t('coverage.deletePoint') }}
+          </button>
+        </section>
+      }
+      @if (newest().length > 0) {
+        <h3>{{ i18n.t('coverage.points', { count: newest().length }) }}</h3>
+        <ol>
+          @for (p of listed(); track p.id) {
+            <li>
+              <button
+                type="button"
+                class="pick"
+                [attr.aria-pressed]="p.id === point()?.id"
+                (click)="pick(p.id)"
+              >
+                <span class="label">{{ describe(p) }}</span>
+                <span class="hint scans">{{ time(p.time) }}</span>
+              </button>
+            </li>
+          }
+        </ol>
+        @if (newest().length > LIST_POINTS) {
+          <button type="button" class="link" (click)="showAll.set(!showAll())">
+            {{
+              showAll()
+                ? i18n.t('phoneWifi.showFewer')
+                : i18n.t('coverage.showAll', { count: newest().length })
+            }}
+          </button>
+        }
+      }
+      <div class="choices edit">
+        @if (deleting()) {
+          <span role="alert">{{
+            i18n.t('coverage.deleteFloorAsk', { floor: f.name, count: f.points.length })
+          }}</span>
+          <button type="button" [disabled]="busy()" (click)="deleteFloor(f)">
+            {{ i18n.t('coverage.deleteFloor') }}
+          </button>
+          <button type="button" (click)="deleting.set(false)">
+            {{ i18n.t('wifiMap.cancel') }}
+          </button>
+        } @else {
+          <button type="button" (click)="editFloor(f)">{{ i18n.t('coverage.editFloor') }}</button>
+          <button type="button" (click)="deleting.set(true)">
+            {{ i18n.t('coverage.deleteFloor') }}
+          </button>
+        }
+      </div>
+    }
+  }
+} @else if (failed()) {
+  <p class="detail">{{ i18n.t(access.locked() ? 'locationLock.card' : 'coverage.failed') }}</p>
+} @else {
+  <p class="detail">{{ i18n.t('dashboard.loading') }}</p>
+}

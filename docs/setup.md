@@ -353,9 +353,21 @@ Once the hub's code is scanned, *Open the hub's page* in the app opens the hub's
 
 Before you put the app on a phone someone else uses, read [Intended use](../README.md#intended-use): the times the phone was at home and in use tell a lot about that person.
 
+### Wi-Fi coverage map
+
+The *Coverage* tab of the *Wi-Fi map* shows how strong your Wi-Fi is in each room, measured with an Android phone that has the Den-Watcher app:
+
+1. On the tab, click *Add a floor* and enter its rooms: each a name, its width and length, and how far it is from the left and the top of the plan, all in meters. A new room goes to the right of the last one, and the map below shows the rooms as you type. A rough sketch is enough.
+2. In the phone's app, tap *Start survey* on the *Route* tab. It asks for a scan about every 30 seconds and stops after 20 minutes.
+3. Open the hub's page in the phone's browser. With more than one phone, pick the one you carry. Tap where you stand, and stay there until the point has its value, up to about 45 seconds. A point that got no scan within a minute shows **!**; delete it and tap again.
+
+Each point shows the signal there in dBm. Between the points the room is colored by the points in the same room only, as a wall changes the signal at once, the nearer ones counting more; what is more than 4 m from any point stays uncolored. A point that did not hear the network shows **–** and counts as -95 dBm in between. The map opens on your home network with the strongest signal of any router and band; pick a band or a router to see that one alone, also the nodes of a mesh, which share one name. Below the map the page names the room with the weakest measured signal once two rooms were measured.
+
+The hub keeps up to 10 floors with 50 rooms and 500 points each, until you delete them, also with `PHONE_RETENTION_DAYS` set. Deleting a floor deletes its points, and *Delete its route* on the phone's page those of that day.
+
 ### Lock where phones and laptops were
 
-The page shows everyone on the home network where the phones and laptops were: their routes, the Wi-Fi networks a phone joined, Wi-Fi places and ways. To keep that from guests on your Wi-Fi, open *Devices* › *Location lock* on the hub's page and tap *Lock*, with the password for changing devices. A browser then sees the locations only after it gave that password once (it is remembered for 30 days); everything else on the page stays open to the network, also the *Wi-Fi networks nearby* card, which a laptop fills only while the hub reaches it. *Wi-Fi nearby* under *Compare devices* then shows only the hub and the servers: the networks a phone or a laptop saw tell where it was. *Unlock* shows them to everyone again.
+The page shows everyone on the home network where the phones and laptops were: their routes, the Wi-Fi networks a phone joined, Wi-Fi places and ways, and the [Wi-Fi coverage map](#wi-fi-coverage-map) of your rooms. To keep that from guests on your Wi-Fi, open *Devices* › *Location lock* on the hub's page and tap *Lock*, with the password for changing devices. A browser then sees the locations only after it gave that password once (it is remembered for 30 days); everything else on the page stays open to the network, also the *Wi-Fi networks nearby* card, which a laptop fills only while the hub reaches it. *Wi-Fi nearby* under *Compare devices* then shows only the hub and the servers: the networks a phone or a laptop saw tell where it was. *Unlock* shows them to everyone again.
 
 ## 5. Show the router
 

@@ -10,6 +10,18 @@ export const MAX_ZOOM = 19;
 /** The closest zoom a map opens at: a street, so a single point still shows where it is. */
 export const FIT_ZOOM = 17;
 
+/** How close a map zooms. */
+export interface ZoomRange {
+  /** The closest zoom, and the closest the map opens at. */
+  max: number;
+  fit: number;
+  /** The steps between the zooms it picks the one it opens at from. */
+  step: number;
+}
+
+/** A map of the tiles, which are sharpest at whole zoom levels. */
+const STREETS: ZoomRange = { max: MAX_ZOOM, fit: FIT_ZOOM, step: 1 };
+
 /** How much one step of the zoom buttons or a double click zooms, in zoom levels. */
 export const ZOOM_STEP = 1;
 
@@ -55,22 +67,28 @@ export function project(lat: number, lon: number): Spot {
   };
 }
 
-function clampZoom(zoom: number): number {
-  return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
+function clampZoom(zoom: number, max: number): number {
+  return Math.min(max, Math.max(MIN_ZOOM, zoom));
 }
 
 /**
  * The view that shows all the places, centered on them, with `padding` map units around: the
- * closest whole zoom level that holds them, at most FIT_ZOOM.
+ * closest zoom level that holds them, whole for a map of the tiles, and at most the range's fit.
  */
-export function fitView(places: LatLon[], width: number, height: number, padding: number): View {
+export function fitView(
+  places: LatLon[],
+  width: number,
+  height: number,
+  padding: number,
+  range = STREETS,
+): View {
   const spots = places.map((p) => project(p.lat, p.lon));
   const west = Math.min(...spots.map((s) => s.x));
   const east = Math.max(...spots.map((s) => s.x));
   const north = Math.min(...spots.map((s) => s.y));
   const south = Math.max(...spots.map((s) => s.y));
   let zoom = MIN_ZOOM;
-  for (let z = FIT_ZOOM; z >= MIN_ZOOM; z--) {
+  for (let z = range.fit; z >= MIN_ZOOM; z -= range.step) {
     const scale = 2 ** z;
     if (
       (east - west) * scale <= width - 2 * padding &&
@@ -90,8 +108,9 @@ export function zoomAround(
   at: Spot,
   width: number,
   height: number,
+  max = MAX_ZOOM,
 ): View {
-  const zoom = clampZoom(view.zoom + levels);
+  const zoom = clampZoom(view.zoom + levels, max);
   const before = 2 ** view.zoom;
   const after = 2 ** zoom;
   // The world spot under `at` stays under it.
@@ -154,12 +173,12 @@ export function viewTiles(view: View, width: number, height: number): MapTile[] 
 
 /** The lengths the scale bar picks from, in meters. */
 const SCALE_METERS = [
-  5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10_000, 20_000, 50_000, 100_000, 200_000, 500_000,
-  1_000_000,
+  1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10_000, 20_000, 50_000, 100_000, 200_000,
+  500_000, 1_000_000,
 ];
 
 /** The circumference of the earth at the equator, in meters, which the map is TILE units wide at zoom 0. */
-const EARTH_CIRCUMFERENCE = 40_075_016.686;
+export const EARTH_CIRCUMFERENCE = 40_075_016.686;
 
 /**
  * The scale bar for a view: the longest round length that fits in `most` map units, at the view's
@@ -202,13 +221,14 @@ export class MapViewport {
   readonly hint = signal(false);
 
   /** Whether the map can be zoomed in or out further. */
-  readonly canZoomIn = computed(() => (this.view()?.zoom ?? MAX_ZOOM) < MAX_ZOOM);
+  readonly canZoomIn = computed(() => (this.view()?.zoom ?? this.range.max) < this.range.max);
   readonly canZoomOut = computed(() => (this.view()?.zoom ?? MIN_ZOOM) > MIN_ZOOM);
 
   constructor(
     readonly width: number,
     readonly height: number,
     private readonly padding = 32,
+    private readonly range = STREETS,
   ) {}
 
   /** Where a place is drawn, in map units; only valid while the map has a view. */
@@ -223,7 +243,7 @@ export class MapViewport {
    */
   show(places: LatLon[], again = false): void {
     this.whole.set(
-      places.length > 0 ? fitView(places, this.width, this.height, this.padding) : null,
+      places.length > 0 ? fitView(places, this.width, this.height, this.padding, this.range) : null,
     );
     if (again || places.length === 0) {
       this.moved.set(null);
@@ -238,7 +258,7 @@ export class MapViewport {
   /** Zooms in on some of the places, all of them on the map, as the user would. */
   focus(places: LatLon[]): void {
     if (places.length > 0) {
-      const view = fitView(places, this.width, this.height, this.padding);
+      const view = fitView(places, this.width, this.height, this.padding, this.range);
       const whole = this.whole();
       // A focus that shows what the whole map does leaves it whole, so it is not zoomed.
       const same = whole && view.zoom === whole.zoom && view.x === whole.x && view.y === whole.y;
@@ -250,7 +270,7 @@ export class MapViewport {
   zoom(levels: number, at: Spot = { x: this.width / 2, y: this.height / 2 }): void {
     const view = this.view();
     if (view) {
-      this.moved.set(zoomAround(view, levels, at, this.width, this.height));
+      this.moved.set(zoomAround(view, levels, at, this.width, this.height, this.range.max));
     }
   }
 
@@ -267,7 +287,11 @@ export class MapViewport {
     const view = this.view();
     if (view) {
       const p = project(place.lat, place.lon);
-      this.moved.set({ zoom: clampZoom(Math.max(view.zoom, zoom)), x: p.x, y: p.y });
+      this.moved.set({
+        zoom: clampZoom(Math.max(view.zoom, zoom), this.range.max),
+        x: p.x,
+        y: p.y,
+      });
     }
   }
 }
