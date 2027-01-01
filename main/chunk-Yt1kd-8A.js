@@ -1,1 +1,0 @@
-import{t as ne}from"./chunk-Daa1AKsv.js";import{t as Wt}from"./chunk-B-tK9kwC.js";import"./main-NNZ7QVGL.js";import"./chunk-BJmKITLQ.js";import"./chunk-CUbXY5xV.js";function d(o,r){return o.get(Wt).open(ne,{data:r,injector:o}).afterClosed()}export{d as askPassword};
