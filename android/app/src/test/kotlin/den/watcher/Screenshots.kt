@@ -221,6 +221,19 @@ class Screenshots {
     }
 
     @Test
+    fun survey() = shot(
+        "27-survey",
+        permissions = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_BACKGROUND_LOCATION),
+        screen = MapActivity::class.java,
+        fill = ::keepRoute,
+        tap = { it.findViewById<View>(R.id.survey_toggle).performClick() },
+    ) {
+        hubAddress = "192.168.1.20:9393"
+        recording = true
+        lastPush = LAST_PUSH
+    }
+
+    @Test
     fun mapPoint() = shot(
         "13-map-point",
         screen = MapActivity::class.java,
@@ -375,6 +388,7 @@ class Screenshots {
             bar.draw(canvas)
             canvas.restore()
             File(folder, "$name-$mode.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            Survey.stop()
             // Closes a map's thread and database before the next one fills it.
             controller.pause().stop().destroy()
         }

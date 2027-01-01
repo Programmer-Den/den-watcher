@@ -35,6 +35,7 @@ class RecorderService : Service() {
 
     override fun onDestroy() {
         RecordAlarm.stop(this)
+        Survey.stop()
         super.onDestroy()
     }
 

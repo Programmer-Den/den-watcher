@@ -18,12 +18,13 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * The Route tab: how the phone tracks where it is (TrackingCard), and its
- * own location route on a map, as the hub's page shows it, from what the
- * phone kept for it: over the last day or week, how far it went, the
- * places it stayed at, and for a tapped point the Wi-Fi networks the phone
- * scanned there. It works anywhere, also without the hub; only the map's
- * tiles come from OpenStreetMap. The points and scans are read off the
+ * The Route tab: how the phone tracks where it is (TrackingCard), the survey
+ * for the hub's Wi-Fi coverage map (SurveyCard), and its own location route on
+ * a map, as the hub's page shows it, from what the phone kept for it: over
+ * the last day or week, how far it went, the places it stayed at, and for a
+ * tapped point the Wi-Fi networks the phone scanned there. It works
+ * anywhere, also without the hub; only the map's tiles come from
+ * OpenStreetMap. The points and scans are read off the
  * main thread, on one thread of its own with one connection to the
  * database, and every minute while the map is shown it looks whether the
  * recorder kept new points.
@@ -31,6 +32,7 @@ import kotlin.math.roundToInt
 class MapActivity : Activity() {
     private lateinit var map: RouteMapView
     private lateinit var tracking: TrackingCard
+    private lateinit var survey: SurveyCard
     private var days = 1
     private var points: List<RoutePoint> = emptyList()
 
@@ -77,6 +79,7 @@ class MapActivity : Activity() {
         selectedTime = savedInstanceState?.getLong(SELECTED, -1)?.takeIf { it >= 0 }
         map = findViewById(R.id.map)
         tracking = TrackingCard(this)
+        survey = SurveyCard(this)
         map.onSelect = { i ->
             val time = points.getOrNull(i)?.time
             selectedTime = if (time == selectedTime) null else time
@@ -118,12 +121,15 @@ class MapActivity : Activity() {
         super.onResume()
         Tabs.show(this)
         resumed = true
+        Survey.onChange = survey::show
+        survey.show()
         load()
     }
 
     override fun onPause() {
         super.onPause()
         resumed = false
+        Survey.onChange = null
         main.removeCallbacks(reload)
     }
 
