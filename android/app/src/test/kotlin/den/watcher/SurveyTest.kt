@@ -81,7 +81,6 @@ class SurveyTest {
         assertTrue(Survey.on)
         pass(1)
         assertFalse(Survey.on)
-        assertEquals(0, Survey.since)
         val scans = asked.size
         assertEquals((Survey.LENGTH_MILLIS / Survey.EVERY_MILLIS + 1).toInt(), scans)
         // Never a fifth within Android's 2 minutes.
@@ -103,8 +102,6 @@ class SurveyTest {
     @Test
     fun sendsEachNewScanAtOnce() {
         Survey.start(app)
-        assertTrue(Survey.since > 0)
-        assertEquals(Survey.since, Push.body(600, null, emptyList(), surveySince = Survey.since).getLong("surveySince"))
         results(true)
         assertEquals(1, recorded)
         assertTrue(Survey.sentAt > 0)
@@ -209,6 +206,9 @@ class SurveyTest {
         val one = Nearby.read(app, now, oneScan = true)!!
         assertEquals(2, one.accessPoints.size)
         assertEquals(now - 6, one.time)
+        // The hub takes no others for its coverage map.
+        assertTrue(one.json().getBoolean("survey"))
+        assertFalse(usual.json().has("survey"))
     }
 
     @Test

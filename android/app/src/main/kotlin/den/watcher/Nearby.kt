@@ -44,10 +44,14 @@ data class AccessPoint(
     }
 }
 
-/** What the phone's Wi-Fi saw nearby, at time in Unix seconds on the phone's clock. */
-data class Scan(val time: Long, val accessPoints: List<AccessPoint>) {
+/**
+ * What the phone's Wi-Fi saw nearby, at time in Unix seconds on the phone's clock;
+ * survey marks one for the hub's coverage map, which takes no others.
+ */
+data class Scan(val time: Long, val accessPoints: List<AccessPoint>, val survey: Boolean = false) {
     fun json(): JSONObject = JSONObject()
         .put("time", time)
+        .apply { if (survey) put("survey", true) }
         .put("accessPoints", JSONArray().apply { accessPoints.mapNotNull { it.json() }.forEach { put(it) } })
 }
 
@@ -132,7 +136,7 @@ object Nearby {
     /**
      * The networks Android last saw, at the time it saw them, or null when the
      * app may not read them or Android saw none within FRESH_SECONDS before now.
-     * With oneScan, only those of the newest scan (see SCAN_SECONDS), at the time
+     * With oneScan, as during a survey, only those of the newest scan (see SCAN_SECONDS), at the time
      * it saw the first of them: a scan that began before the user tapped heard
      * some of them on the way there, so it must not count as made after the tap.
      */
@@ -174,6 +178,7 @@ object Nearby {
                     connected = it.BSSID?.lowercase() == connected,
                 )
             },
+            survey = oneScan,
         )
     }
 

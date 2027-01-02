@@ -37,6 +37,10 @@ const (
 type NearbyScan struct {
 	Time         int64                       `json:"time"`
 	AccessPoints []metrics.NearbyAccessPoint `json:"accessPoints"`
+	// Survey is set by the app on a scan of its survey for the coverage map.
+	// Only those are matched to the map's points: its other ones may hold
+	// networks heard up to 2 minutes before, at another spot.
+	Survey bool `json:"survey,omitempty"`
 }
 
 // AddWiFi keeps what the device's Wi-Fi sees nearby at a reading, once every

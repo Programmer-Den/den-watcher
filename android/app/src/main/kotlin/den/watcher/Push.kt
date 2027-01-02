@@ -64,8 +64,7 @@ object Push {
      * The body of a push sent at now, with the newest reading when there is
      * one, the scans of the networks nearby, the uses of apps, the
      * connections to a Wi-Fi and the points of the location route, asking
-     * for the phone's key when needKey is set. surveySince is when the survey
-     * that runs began, whose scans the hub may use for its coverage map, or 0.
+     * for the phone's key when needKey is set.
      */
     fun body(
         now: Long,
@@ -76,12 +75,10 @@ object Push {
         uses: List<JSONObject> = emptyList(),
         connections: List<JSONObject> = emptyList(),
         route: List<JSONObject> = emptyList(),
-        surveySince: Long = 0,
     ): JSONObject = JSONObject().apply {
         put("now", now)
         if (needKey) put("needKey", true)
         if (scans.isNotEmpty()) put("wifi", JSONArray().apply { scans.forEach { put(it) } })
-        if (surveySince > 0) put("surveySince", surveySince)
         if (uses.isNotEmpty()) put("uses", JSONArray().apply { uses.forEach { put(it) } })
         if (connections.isNotEmpty()) put("connections", JSONArray().apply { connections.forEach { put(it) } })
         if (route.isNotEmpty()) put("route", JSONArray().apply { route.forEach { put(it) } })

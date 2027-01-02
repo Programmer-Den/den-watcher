@@ -41,9 +41,9 @@ func TestASurveyPointIsMatchedByTheHubsClock(t *testing.T) {
 			// one with the phone's time now, so the offset is sure.
 			phoneNow := now.Add(off)
 			for _, push := range []Push{{Now: now.Unix()}, {Now: phoneNow.Unix()}, {
-				Now: phoneNow.Unix(), SurveySince: phoneNow.Add(-time.Minute).Unix(), WiFi: []history.NearbyScan{
-					{Time: phoneNow.Add(-10 * time.Second).Unix(), AccessPoints: found("after")},
-					{Time: phoneNow.Add(-35 * time.Second).Unix(), AccessPoints: found("before")},
+				Now: phoneNow.Unix(), WiFi: []history.NearbyScan{
+					{Time: phoneNow.Add(-10 * time.Second).Unix(), AccessPoints: found("after"), Survey: true},
+					{Time: phoneNow.Add(-35 * time.Second).Unix(), AccessPoints: found("before"), Survey: true},
 				},
 			}} {
 				if _, err := h.Receive(ctx, "7KQM-X2RP", push); err != nil {
@@ -81,21 +81,19 @@ func TestOnlyASureScanOfASurveyIsMatched(t *testing.T) {
 	dbm := -50.0
 	for _, push := range []struct {
 		name         string
-		since, scan  time.Duration // before now; since 0 is no survey
+		survey       bool
+		scan         time.Duration // before now
 		wantNetworks int
 	}{
-		{"the first push", time.Minute, 40 * time.Second, 0},
-		{"no survey", 0, 30 * time.Second, 0},
-		{"a scan before the survey", 15 * time.Second, 20 * time.Second, 0},
-		{"a scan of the survey", 15 * time.Second, 10 * time.Second, 1},
+		{"the first push", true, 40 * time.Second, 0},
+		{"no survey", false, 30 * time.Second, 0},
+		{"a scan of the survey", true, 10 * time.Second, 1},
 	} {
 		sent := Push{Now: now.Unix(), WiFi: []history.NearbyScan{{
 			Time:         now.Add(-push.scan).Unix(),
+			Survey:       push.survey,
 			AccessPoints: []metrics.NearbyAccessPoint{{ID: "0000000000aa", Box: "0000000000bb", SignalDBm: &dbm}},
 		}}}
-		if push.since > 0 {
-			sent.SurveySince = now.Add(-push.since).Unix()
-		}
 		if _, err := h.Receive(ctx, "7KQM-X2RP", sent); err != nil {
 			t.Fatal(err)
 		}

@@ -58,10 +58,6 @@ type Push struct {
 	// first, at most ScansPerPush of them, also from while it was away, so
 	// the hub can tell where it was.
 	WiFi []history.NearbyScan `json:"wifi,omitempty"`
-	// SurveySince is when the app's survey for the coverage map began, while
-	// it runs. Only scans from then on are matched to the map's points: the
-	// app's other ones may hold networks heard up to 2 minutes before.
-	SurveySince int64 `json:"surveySince,omitempty"`
 	// Uses are the times apps were in use on the phone and it was unlocked,
 	// which the phone kept, at most UsesPerPush of them, also from while it
 	// was away. Each is sent once it is over.
@@ -559,7 +555,7 @@ func (p *phone) receiveWiFi(ctx context.Context, push Push, now time.Time) (int6
 			continue
 		}
 		cleaned := metrics.CleanNearbyWiFi(&metrics.NearbyWiFi{AccessPoints: scan.AccessPoints})
-		if sure && push.SurveySince > 0 && scan.Time >= push.SurveySince {
+		if sure && scan.Survey {
 			surveyed = append(surveyed, history.FoundScan{At: time.Unix(scan.Time, 0).Add(offset), Found: cleaned.AccessPoints})
 		}
 		if keep {

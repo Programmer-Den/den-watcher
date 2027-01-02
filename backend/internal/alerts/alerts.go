@@ -127,6 +127,10 @@ const (
 	LogLimit = 200
 	// pruneInterval is how often alerts older than the retention are deleted.
 	pruneInterval = time.Hour
+	// unreadFor is how long a device that answers keeps the conditions it was
+	// waiting on while its usage cannot be read: a few checks, not the hours
+	// a router may refuse the login.
+	unreadFor = time.Minute
 )
 
 // Watcher checks the devices every Interval and keeps the alerts in the
@@ -138,14 +142,17 @@ type Watcher struct {
 
 	mu     sync.Mutex
 	active map[string]*Alert
-	// pending is when a condition that must last a while before it is an
-	// alert was first seen, by key.
-	pending map[string]time.Time
+	// pending are the conditions that must last a while before they are an
+	// alert, by key.
+	pending map[string]wait
 	// forgotten has, for each device Forget deleted, what forgets was then.
 	// forgets counts the calls to Forget.
 	forgotten map[string]uint64
 	forgets   uint64
 }
+
+// wait is when a condition was first and last seen.
+type wait struct{ first, last time.Time }
 
 // Open prepares the alerts table in db and takes up the alerts that were
 // active when the program last stopped. devices lists the devices to check;
@@ -154,7 +161,7 @@ func Open(ctx context.Context, db *sql.DB, devices func() []Target, retention ti
 	if _, err := db.ExecContext(ctx, schema); err != nil {
 		return nil, fmt.Errorf("create the alerts table: %w", err)
 	}
-	w := &Watcher{db: db, devices: devices, retention: retention, active: map[string]*Alert{}, pending: map[string]time.Time{}, forgotten: map[string]uint64{}}
+	w := &Watcher{db: db, devices: devices, retention: retention, active: map[string]*Alert{}, pending: map[string]wait{}, forgotten: map[string]uint64{}}
 	open, err := w.query(ctx, selectAlerts+` WHERE ended IS NULL`)
 	if err != nil {
 		return nil, err
@@ -223,16 +230,16 @@ func (w *Watcher) Check(ctx context.Context, now time.Time) {
 	}
 	// The alerts of a device whose usage could not be read for a moment, or
 	// of a server that does not answer, last on. Only a device that answers
-	// keeps the conditions it was waiting on: a hold counts only while it
-	// is seen. A device that answers is not offline, even when its usage
+	// keeps the conditions it was waiting on, for unreadFor: a hold counts
+	// only while it is seen. A device that answers is not offline, even when its usage
 	// cannot be read, as of a router the hub cannot log in to.
 	for key, a := range w.active {
 		if unknown[a.Device] && (a.Kind != KindOffline || !unread[a.Device]) {
 			seen[key] = *a
 		}
 	}
-	for key := range w.pending {
-		if _, ok := seen[key]; !ok && !unread[deviceOf(key)] {
+	for key, p := range w.pending {
+		if _, ok := seen[key]; !ok && (!unread[deviceOf(key)] || now.Sub(p.last) > unreadFor) {
 			delete(w.pending, key)
 		}
 	}
@@ -242,15 +249,16 @@ func (w *Watcher) Check(ctx context.Context, now time.Time) {
 			continue
 		}
 		if hold := holdFor(c.Kind); hold > 0 {
-			first, ok := w.pending[key]
+			p, ok := w.pending[key]
 			if !ok {
-				w.pending[key] = now
+				p.first = now
+			}
+			p.last = now
+			w.pending[key] = p
+			if now.Sub(p.first) < hold {
 				continue
 			}
-			if now.Sub(first) < hold {
-				continue
-			}
-			c.Started = first
+			c.Started = p.first
 		} else if c.Started.IsZero() {
 			c.Started = now
 		}
@@ -379,7 +387,7 @@ func (w *Watcher) Forget(ctx context.Context, device string) error {
 	w.forgets++
 	w.forgotten[device] = w.forgets
 	maps.DeleteFunc(w.active, func(_ string, a *Alert) bool { return a.Device == device })
-	maps.DeleteFunc(w.pending, func(key string, _ time.Time) bool { return deviceOf(key) == device })
+	maps.DeleteFunc(w.pending, func(key string, _ wait) bool { return deviceOf(key) == device })
 	if _, err := w.db.ExecContext(ctx, `DELETE FROM alerts WHERE device = ?`, device); err != nil {
 		return fmt.Errorf("delete the alerts of a removed device: %w", err)
 	}
