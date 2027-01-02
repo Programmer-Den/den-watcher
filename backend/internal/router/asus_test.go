@@ -289,6 +289,19 @@ func TestASUSSwitchedOffAfterARefusedLoginDoesNotAnswer(t *testing.T) {
 	}
 }
 
+func TestAnotherDeviceAtAnASUSRoutersAddressRefusesNoLogin(t *testing.T) {
+	for _, body := range []string{`{"detail":"Not Found"}`, "<html>NAS</html>"} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = w.Write([]byte(body))
+		}))
+		reader := NewASUS(strings.TrimPrefix(server.URL, "http://"), "admin", "right")
+		if _, err := reader.Collect(t.Context()); err == nil || errors.Is(err, metrics.ErrLoginRefused) {
+			t.Errorf("%s: %v, want an error that is no refused login", body, err)
+		}
+		server.Close()
+	}
+}
+
 func TestASUSRetriesALoginWithoutAnswerAtOnce(t *testing.T) {
 	router := newFakeASUSRouter(t)
 	router.busy = true

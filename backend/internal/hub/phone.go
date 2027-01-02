@@ -495,6 +495,10 @@ type clockReading struct {
 // last clockKept is the closest; a change of more than maxPushTime is the
 // phone's clock set anew. It is not sure while only one push tells it, which
 // may be a slow one. The caller holds pushing.
+//
+// shortcut: a clock set back by less than maxPushTime looks like slow pushes
+// for clockKept, so points may get no scan meanwhile; have the app send each
+// scan's age if that ever happens.
 func (p *phone) clockOffset(phoneNow int64, now time.Time) (offset time.Duration, sure bool) {
 	least := func() time.Duration {
 		return slices.MinFunc(p.clock, func(a, b clockReading) int { return cmp.Compare(a.offset, b.offset) }).offset
