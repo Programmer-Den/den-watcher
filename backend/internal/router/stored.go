@@ -140,6 +140,12 @@ func (s *Stored) read() (stored, error) {
 	return last, nil
 }
 
+// storedRefusal is a metrics.ErrLoginRefused with the reason the add-on wrote.
+type storedRefusal string
+
+func (r storedRefusal) Error() string { return string(r) }
+func (r storedRefusal) Unwrap() error { return metrics.ErrLoginRefused }
+
 // Collect returns the usage the add-on last read, and fails as the add-on's
 // read did, or when it has not read the router lately.
 func (s *Stored) Collect(context.Context) (metrics.Snapshot, error) {
@@ -151,7 +157,7 @@ func (s *Stored) Collect(context.Context) (metrics.Snapshot, error) {
 		return metrics.Snapshot{}, fmt.Errorf("the router add-on (den-watcher-router) has not read the router since %s", last.Time.Format(time.RFC3339))
 	}
 	if last.LoginRefused {
-		return metrics.Snapshot{}, metrics.ErrLoginRefused
+		return metrics.Snapshot{}, storedRefusal(last.Error)
 	}
 	if last.Error != "" {
 		return metrics.Snapshot{}, errors.New(last.Error)

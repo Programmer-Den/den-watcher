@@ -804,6 +804,7 @@ export const de: Messages = {
   'coverage.waiting': 'Bleib, wo du bist: Der nächste Scan des Handys steht noch aus.',
   'coverage.stillWaiting':
     'Der vorige Punkt wartet noch auf seinen Scan. Bleib dort oder lösche ihn.',
+  'coverage.busy': 'Die letzte Änderung wird noch gespeichert. Tippe gleich noch einmal.',
   'coverage.tapRoom': 'Tippe in einen Raum.',
   'coverage.failedHint':
     'Innerhalb einer Minute kam kein Scan. Prüfe, ob die Messung in der App des Handys läuft, lösche dann diesen Punkt und tippe erneut.',

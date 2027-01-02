@@ -36,17 +36,19 @@ func TestASurveyPointIsMatchedByTheHubsClock(t *testing.T) {
 			if _, err := store.AddSurveyPoint(ctx, floor, 1, 1, "pixel", now.Add(-30*time.Second)); err != nil {
 				t.Fatal(err)
 			}
-			// A push before, with the right time, which the offset is kept from
-			// while the clock moves by less than maxClockJitter.
-			if _, err := h.Receive(ctx, "7KQM-X2RP", Push{Now: now.Unix()}); err != nil {
-				t.Fatal(err)
-			}
+			// A push before, with the right time, which the minutes' offset is
+			// kept from while the clock moves by less than maxClockJitter, and
+			// one with the phone's time now, so the offset is sure.
 			phoneNow := now.Add(off)
-			if _, err := h.Receive(ctx, "7KQM-X2RP", Push{Now: phoneNow.Unix(), WiFi: []history.NearbyScan{
-				{Time: phoneNow.Add(-10 * time.Second).Unix(), AccessPoints: found("after")},
-				{Time: phoneNow.Add(-35 * time.Second).Unix(), AccessPoints: found("before")},
-			}}); err != nil {
-				t.Fatal(err)
+			for _, push := range []Push{{Now: now.Unix()}, {Now: phoneNow.Unix()}, {
+				Now: phoneNow.Unix(), WiFi: []history.NearbyScan{
+					{Time: phoneNow.Add(-10 * time.Second).Unix(), AccessPoints: found("after"), Survey: true},
+					{Time: phoneNow.Add(-35 * time.Second).Unix(), AccessPoints: found("before"), Survey: true},
+				},
+			}} {
+				if _, err := h.Receive(ctx, "7KQM-X2RP", push); err != nil {
+					t.Fatal(err)
+				}
 			}
 			floors, err := store.Survey(ctx, now)
 			if err != nil {
@@ -59,6 +61,52 @@ func TestASurveyPointIsMatchedByTheHubsClock(t *testing.T) {
 	}
 }
 
+// Only a scan of a running survey is matched, and only once the phone's clock
+// is sure: a later one then still can be.
+func TestOnlyASureScanOfASurveyIsMatched(t *testing.T) {
+	ctx := context.Background()
+	store := openTestStore(t)
+	h := openTestHub(t, store, nil)
+	if _, err := h.AddPhone(ctx, "Pixel", "7KQM-X2RP"); err != nil {
+		t.Fatal(err)
+	}
+	floor, err := store.AddSurveyFloor(ctx, "Ground", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	if _, err := store.AddSurveyPoint(ctx, floor, 1, 1, "pixel", now.Add(-50*time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	dbm := -50.0
+	for _, push := range []struct {
+		name         string
+		survey       bool
+		scan         time.Duration // before now
+		wantNetworks int
+	}{
+		{"the first push", true, 40 * time.Second, 0},
+		{"no survey", false, 30 * time.Second, 0},
+		{"a scan of the survey", true, 10 * time.Second, 1},
+	} {
+		sent := Push{Now: now.Unix(), WiFi: []history.NearbyScan{{
+			Time:         now.Add(-push.scan).Unix(),
+			Survey:       push.survey,
+			AccessPoints: []metrics.NearbyAccessPoint{{ID: "0000000000aa", Box: "0000000000bb", SignalDBm: &dbm}},
+		}}}
+		if _, err := h.Receive(ctx, "7KQM-X2RP", sent); err != nil {
+			t.Fatal(err)
+		}
+		floors, err := store.Survey(ctx, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := len(floors[0].Points[0].Networks); got != push.wantNetworks {
+			t.Fatalf("%s: the point has %d networks, want %d", push.name, got, push.wantNetworks)
+		}
+	}
+}
+
 func TestTheClockOffsetIsTheOneOfTheFastestPush(t *testing.T) {
 	start := time.Unix(1_800_000_000, 0)
 	p := &phone{}
@@ -66,17 +114,20 @@ func TestTheClockOffsetIsTheOneOfTheFastestPush(t *testing.T) {
 		name               string
 		sent, took, behind time.Duration // behind is how far the phone's clock is
 		want               time.Duration
+		sure               bool
 	}{
-		{"the first push", 0, 4 * time.Second, time.Hour, time.Hour + 4*time.Second},
-		{"a faster one", 30 * time.Second, time.Second, time.Hour, time.Hour + time.Second},
-		{"a slow one", time.Minute, 6 * time.Second, time.Hour, time.Hour + time.Second},
-		{"after a long time", time.Hour, 2 * time.Second, time.Hour, time.Hour + 2*time.Second},
-		{"the clock set right", time.Hour + time.Minute, 0, 0, 0},
-		{"the clock set back", time.Hour + 2*time.Minute, 0, time.Minute, time.Minute},
+		{"the first push", 0, 4 * time.Second, time.Hour, time.Hour + 4*time.Second, false},
+		{"a faster one", 30 * time.Second, time.Second, time.Hour, time.Hour + time.Second, true},
+		{"a slow one", time.Minute, 18 * time.Second, time.Hour, time.Hour + time.Second, true},
+		{"one later", 6 * time.Minute, 3 * time.Second, time.Hour, time.Hour + time.Second, true},
+		{"a slow one once the fastest is old", 11 * time.Minute, 12 * time.Second, time.Hour, time.Hour + 3*time.Second, true},
+		{"after a long time", time.Hour, 2 * time.Second, time.Hour, time.Hour + 2*time.Second, false},
+		{"the clock set right", time.Hour + time.Minute, 0, 0, 0, false},
+		{"the clock set back", time.Hour + 2*time.Minute, 0, time.Minute, time.Minute, false},
 	} {
 		sent := start.Add(push.sent)
-		if got := p.clockOffset(sent.Add(-push.behind).Unix(), sent.Add(push.took)); got != push.want {
-			t.Errorf("%s: %v, want %v", push.name, got, push.want)
+		if got, sure := p.clockOffset(sent.Add(-push.behind).Unix(), sent.Add(push.took)); got != push.want || sure != push.sure {
+			t.Errorf("%s: %v, sure %t, want %v, %t", push.name, got, sure, push.want, push.sure)
 		}
 	}
 }

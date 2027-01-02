@@ -359,7 +359,7 @@ The *Coverage* tab of the *Wi-Fi map* shows how strong your Wi-Fi is in each roo
 
 1. On the tab, click *Add a floor* and enter its rooms: each a name, its width and length, and how far it is from the left and the top of the plan, all in meters. A new room goes to the right of the last one, and the map below shows the rooms as you type. A rough sketch is enough.
 2. In the phone's app, tap *Start survey* on the *Route* tab. It asks for a scan about every 30 seconds and stops after 20 minutes.
-3. Open the hub's page in the phone's browser. With more than one phone, pick the one you carry. Tap where you stand, and stay there until the point has its value, up to about 45 seconds. A point that got no scan within a minute shows **!**; delete it and tap again.
+3. Open the hub's page in the phone's browser. With more than one phone, pick the one you carry. Tap where you stand, and stay there until the point has its value, up to about 45 seconds. A point that got no scan within a minute and a half shows **!**; delete it and tap again.
 
 Each point shows the signal there in dBm. Between the points the room is colored by the points in the same room only, as a wall changes the signal at once, the nearer ones counting more; what is more than 4 m from any point stays uncolored. A point that did not hear the network shows **–** and counts as -95 dBm in between. The map opens on your home network with the strongest signal of any router and band; pick a band or a router to see that one alone, also the nodes of a mesh, which share one name. Below the map the page names the room with the weakest measured signal once two rooms were measured.
 

@@ -803,6 +803,8 @@ export const fr: Messages = {
     "Touchez l'endroit où vous êtes pour ajouter un point, puis restez-y jusqu'à ce qu'il ait sa valeur, environ 45 secondes au plus. Touchez un point pour le voir ou le supprimer. Au clavier, les flèches déplacent la carte et Entrée ajoute un point en son milieu.",
   'coverage.waiting': 'Restez où vous êtes : en attente du prochain scan du téléphone.',
   'coverage.stillWaiting': 'Le point précédent attend encore son scan. Restez-y ou supprimez-le.',
+  'coverage.busy':
+    'La dernière modification est encore en cours d’enregistrement. Touchez à nouveau dans un instant.',
   'coverage.tapRoom': "Touchez l'intérieur d'une pièce.",
   'coverage.failedHint':
     "Aucun scan en une minute. Vérifiez que la mesure est lancée dans l'app du téléphone, puis supprimez ce point et touchez à nouveau.",

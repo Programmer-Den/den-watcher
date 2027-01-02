@@ -14,6 +14,11 @@ app-coverage-map {
   gap: 0.5rem 0.75rem;
 }
 
+/* Only to close the form while it is saved. */
+fieldset {
+  display: contents;
+}
+
 label {
   display: grid;
   gap: 0.25rem;

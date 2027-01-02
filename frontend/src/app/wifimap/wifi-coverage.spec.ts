@@ -222,11 +222,58 @@ describe('the Wi-Fi coverage', () => {
     http.expectOne('/api/wifi/survey/floors/7/points').flush({ id: 9 });
     http.expectOne('/api/wifi/survey').error(new ProgressEvent('error'));
     tap(0.5, 0.5);
+    expect(element.querySelector('.problem')?.textContent).toContain('Still saving');
     vi.advanceTimersByTime(WAITING_REFRESH_MS);
     reply(floors([WAITING]));
+    expect(element.querySelector('.problem')).toBeNull();
     expect(values().at(-1)).toBe('…');
     vi.advanceTimersByTime(0);
     reply(floors([WAITING]));
+  });
+
+  it('shows a changed floor before the floors are read again, and edits it only then', () => {
+    reply();
+    click('Edit the rooms');
+    const name = element.querySelector<HTMLInputElement>('form input')!;
+    name.value = 'Attic';
+    name.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    element.querySelector('form')!.dispatchEvent(new Event('submit'));
+    http.expectOne({ method: 'PUT', url: '/api/wifi/survey/floors/7' }).flush(null);
+    fixture.detectChanges();
+    expect(element.querySelector('.floors [aria-pressed=true]')?.textContent).toContain('Attic');
+    expect(button('Edit the rooms').disabled).toBe(true);
+    reply();
+    expect(button('Edit the rooms').disabled).toBe(false);
+  });
+
+  it('asks about no other floor once the one to delete is gone', () => {
+    const upper = { ...floors()[0], id: 8, name: 'Upper floor' };
+    reply([...floors(), upper]);
+    click('Upper floor');
+    click('Delete the floor');
+    expect(element.querySelector('.edit')?.textContent).toContain('Delete Upper floor');
+    vi.advanceTimersByTime(SURVEY_REFRESH_MS);
+    reply();
+    expect(element.querySelector('.edit')?.textContent).not.toContain('Delete Ground floor');
+  });
+
+  it('leaves out an answer from before a change', () => {
+    reply(floors([{ ...WAITING, state: 'failed' }]));
+    vi.advanceTimersByTime(SURVEY_REFRESH_MS);
+    const before = http.expectOne('/api/wifi/survey');
+    element
+      .querySelectorAll('g.point')[3]
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    fixture.detectChanges();
+    click('Delete the point');
+    http.expectOne({ method: 'DELETE', url: '/api/wifi/survey/points/9' }).flush(null);
+    reply();
+    before.flush({ floors: floors([{ ...WAITING, state: 'failed' }]) });
+    fixture.detectChanges();
+    expect(values()).not.toContain('!');
+    vi.advanceTimersByTime(SURVEY_REFRESH_MS);
+    reply();
   });
 
   it('asks which phone is carried when there are several', () => {
@@ -242,7 +289,7 @@ describe('the Wi-Fi coverage', () => {
     const request = http.expectOne('/api/wifi/survey/floors/7/points');
     expect((request.request.body as { phone: string }).phone).toBe('galaxy');
     request.flush({ problem: 'request' }, { status: 400, statusText: 'Bad Request' });
-    fixture.detectChanges();
+    reply();
     expect(element.querySelector('.problem')?.textContent).toContain('The hub refused it');
   });
 
@@ -292,7 +339,16 @@ describe('the Wi-Fi coverage', () => {
       { name: 'Office', x: 5.5, y: 0, width: 3, length: 4 },
     ];
     expect(request.request.body).toEqual({ name: 'Upper floor', rooms });
-    request.flush({ id: 8 });
+    // Nothing is typed while it is saved, which the answer would throw away.
+    fixture.detectChanges();
+    const form = element.querySelector('fieldset')!;
+    expect(form.disabled).toBe(true);
+    request.error(new ProgressEvent('error'));
+    // The hub may have it all the same.
+    reply([]);
+    expect(form.disabled).toBe(false);
+    element.querySelector('form')!.dispatchEvent(new Event('submit'));
+    http.expectOne({ method: 'POST', url: '/api/wifi/survey/floors' }).flush({ id: 8 });
     const added = { id: 8, name: 'Upper floor', rooms, points: [] };
     reply([...floors(), added]);
     expect(element.querySelector('.floors [aria-pressed=true]')?.textContent).toContain('Upper');

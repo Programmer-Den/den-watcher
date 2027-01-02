@@ -2,7 +2,7 @@ import { formatDate } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
-import { Observable, catchError, of, retry, switchMap } from 'rxjs';
+import { Observable, catchError, filter, of, retry, switchMap } from 'rxjs';
 
 import {
   NetworkBox,
@@ -163,9 +163,13 @@ export class WifiCoverage {
   );
 
   protected readonly draft = signal<Draft | null>(null);
-  /** Whether the user is asked if the floor is to be deleted. */
-  protected readonly deleting = signal(false);
+  /** The floor the user is asked about deleting: not the one shown once that is gone. */
+  protected readonly deleting = signal<number | null>(null);
   protected readonly busy = signal(false);
+  /** Whether the floor being changed is sent: its form is closed then, so nothing typed meanwhile is lost. */
+  protected readonly saving = signal(false);
+  /** Counts up when a change is sent and when the hub has it, so an older answer is known. */
+  private changes = 0;
   /** What went wrong last, or ''. */
   protected readonly problem = signal('');
 
@@ -203,8 +207,13 @@ export class WifiCoverage {
       .subscribe((history) => this.history.set(history));
   }
 
+  /** Reads the floors; an answer from before a change is left out, as it would undo it on the page. */
   private read(): Observable<SurveyFloor[] | null> {
-    return this.metrics.survey().pipe(catchError(() => of(null)));
+    const changes = this.changes;
+    return this.metrics.survey().pipe(
+      catchError(() => of(null)),
+      filter(() => changes === this.changes),
+    );
   }
 
   private show(floors: SurveyFloor[] | null): void {
@@ -226,7 +235,7 @@ export class WifiCoverage {
     this.pickedFloor.set(floor.id);
     this.pickedPoint.set(null);
     this.showAll.set(false);
-    this.deleting.set(false);
+    this.deleting.set(null);
     this.problem.set('');
   }
 
@@ -288,7 +297,11 @@ export class WifiCoverage {
   /** Adds a point where the user tapped, unless the one before still waits for its scan. */
   protected add(spot: Spot): void {
     const floor = this.floor();
-    if (!floor || this.draft() || this.busy()) {
+    if (!floor || this.draft()) {
+      return;
+    }
+    if (this.busy()) {
+      this.problem.set(this.i18n.t('coverage.busy'));
       return;
     }
     const phone = this.phone();
@@ -313,7 +326,7 @@ export class WifiCoverage {
   }
 
   protected deleteFloor(floor: SurveyFloor): void {
-    this.change(this.metrics.deleteSurveyFloor(floor.id), () => this.deleting.set(false));
+    this.change(this.metrics.deleteSurveyFloor(floor.id), () => this.deleting.set(null));
   }
 
   protected newFloor(): void {
@@ -326,7 +339,7 @@ export class WifiCoverage {
 
   private edit(draft: Draft): void {
     this.problem.set('');
-    this.deleting.set(false);
+    this.deleting.set(null);
     this.draft.set(draft);
   }
 
@@ -359,19 +372,20 @@ export class WifiCoverage {
   }
 
   protected save(draft: Draft): void {
-    this.change(
-      this.metrics.saveSurveyFloor(
-        draft.id,
-        draft.name.trim(),
-        draft.rooms.map((r) => r.now),
-      ),
-      (added) => {
-        this.draft.set(null);
-        if (added) {
-          this.pickedFloor.set(added.id);
-        }
-      },
-    );
+    const name = draft.name.trim();
+    const rooms = draft.rooms.map((r) => r.now);
+    this.saving.set(true);
+    this.change(this.metrics.saveSurveyFloor(draft.id, name, rooms), (added) => {
+      this.saving.set(false);
+      this.draft.set(null);
+      // At once, as editing it again before the floors are read would undo this.
+      this.floors.update(
+        (all) => all && all.map((f) => (f.id === draft.id ? { ...f, name, rooms } : f)),
+      );
+      if (added) {
+        this.pickedFloor.set(added.id);
+      }
+    });
   }
 
   /**
@@ -381,9 +395,11 @@ export class WifiCoverage {
   private change<T>(request: Observable<T>, done?: (answer: T) => void): void {
     this.busy.set(true);
     this.problem.set('');
+    this.changes++;
     request
       .pipe(
         switchMap((answer) => {
+          this.changes++;
           done?.(answer);
           return this.metrics.survey().pipe(
             retry({ count: READ_TRIES, delay: WAITING_REFRESH_MS }),
@@ -394,13 +410,19 @@ export class WifiCoverage {
       .subscribe({
         next: (floors) => {
           this.busy.set(false);
+          // What a tap meanwhile was told.
+          this.problem.set('');
           this.show(floors);
         },
         error: (error: HttpErrorResponse) => {
           this.busy.set(false);
+          this.saving.set(false);
           this.problem.set(
             this.i18n.t(error.status === 400 ? 'coverage.refused' : 'coverage.changeFailed'),
           );
+          // The hub may have it all the same, when only its answer was lost.
+          this.changes++;
+          this.read().subscribe((floors) => this.show(floors));
         },
       });
   }

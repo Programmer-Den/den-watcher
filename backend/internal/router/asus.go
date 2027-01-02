@@ -217,10 +217,10 @@ func (a *ASUSReader) login(ctx context.Context) error {
 		Token       string `json:"asus_token"`
 		ErrorStatus any    `json:"error_status"`
 	}
-	if json.Unmarshal(data, &answer) != nil {
-		// Not an answer to the login, as from a busy router: tried again at
-		// the next reading.
-		return fmt.Errorf("log in to %s: %w: answered %s without a login answer", a.base, metrics.ErrLoginRefused, response.Status)
+	if json.Unmarshal(data, &answer) != nil || answer.Token == "" && answer.ErrorStatus == nil {
+		// Not an answer to the login, as from a busy router or another device
+		// at its address: no refusal, and tried again at the next reading.
+		return fmt.Errorf("log in to %s: answered %s without a login answer", a.base, response.Status)
 	}
 	if answer.Token == "" {
 		a.refusedAt = time.Now()

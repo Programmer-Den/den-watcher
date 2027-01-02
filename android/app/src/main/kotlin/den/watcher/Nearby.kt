@@ -44,10 +44,15 @@ data class AccessPoint(
     }
 }
 
-/** What the phone's Wi-Fi saw nearby, at time in Unix seconds on the phone's clock. */
-data class Scan(val time: Long, val accessPoints: List<AccessPoint>) {
+/**
+ * What the phone's Wi-Fi saw nearby, at time in Unix seconds on the phone's clock;
+ * survey marks one for the hub's coverage map, which takes no others. newest is when
+ * it saw the last of them, which tells the same scan read again, as isNew does.
+ */
+data class Scan(val time: Long, val accessPoints: List<AccessPoint>, val survey: Boolean = false, val newest: Long = time) {
     fun json(): JSONObject = JSONObject()
         .put("time", time)
+        .apply { if (survey) put("survey", true) }
         .put("accessPoints", JSONArray().apply { accessPoints.mapNotNull { it.json() }.forEach { put(it) } })
 }
 
@@ -107,7 +112,7 @@ object Nearby {
     }
 
     /**
-     * Whether a scan at time is another one than the one last kept, at last,
+     * Whether a scan, whose newest result is from time, is another one than the one last kept, at last,
      * when it is now. The time of the same scan read again can come out a
      * second earlier or later, as now is in whole seconds; Android scans
      * far less often than that. After the clock went back, any scan is new.
@@ -132,13 +137,15 @@ object Nearby {
     /**
      * The networks Android last saw, at the time it saw them, or null when the
      * app may not read them or Android saw none within FRESH_SECONDS before now.
-     * With oneScan, only those of the newest scan (see SCAN_SECONDS), at the time
+     * With oneScan, as during a survey, only those of the newest scan (see SCAN_SECONDS), at the time
      * it saw the first of them: a scan that began before the user tapped heard
      * some of them on the way there, so it must not count as made after the tap.
+     * What the scan last kept, whose newest result is from last, saw too is left
+     * out then: a network not heard again would date the new scan back to it.
      */
     // Lint cannot tell that allowed checks the permission.
     @SuppressLint("MissingPermission")
-    fun read(context: Context, now: Long, oneScan: Boolean = false): Scan? {
+    fun read(context: Context, now: Long, oneScan: Boolean = false, last: Long = 0): Scan? {
         if (!allowed(context)) {
             return null
         }
@@ -157,9 +164,16 @@ object Nearby {
         @Suppress("DEPRECATION")
         val connected = runCatching { wifi.connectionInfo?.bssid }.getOrNull()?.lowercase()
         val newest = fresh.maxOf { it.timestamp }
-        val kept = if (oneScan) fresh.filter { newest - it.timestamp <= SCAN_SECONDS * 1_000_000 } else fresh
+        fun seen(timestamp: Long) = now - (sinceBoot - timestamp) / 1_000_000
+        val one = fresh.filter { newest - it.timestamp <= SCAN_SECONDS * 1_000_000 }
+        val kept = when {
+            !oneScan -> fresh
+            isNew(seen(newest), last, now) -> one.filter { isNew(seen(it.timestamp), last, now) }
+            // The same scan read again, which is not kept.
+            else -> one
+        }
         return Scan(
-            time = now - (sinceBoot - if (oneScan) kept.minOf { it.timestamp } else newest) / 1_000_000,
+            time = seen(if (oneScan) kept.minOf { it.timestamp } else newest),
             accessPoints = kept.map {
                 @Suppress("DEPRECATION")
                 val ssid = it.SSID ?: ""
@@ -174,6 +188,8 @@ object Nearby {
                     connected = it.BSSID?.lowercase() == connected,
                 )
             },
+            survey = oneScan,
+            newest = seen(newest),
         )
     }
 

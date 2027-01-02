@@ -791,6 +791,7 @@ export const en = {
     'Tap where you stand to add a point, then stay there until it has its value, up to about 45 seconds. Tap a point to see or delete it. With the keyboard, move the map with the arrow keys and press Enter to add a point in its middle.',
   'coverage.waiting': 'Stay where you are: waiting for the next scan of the phone.',
   'coverage.stillWaiting': 'The point before still waits for its scan. Stay there, or delete it.',
+  'coverage.busy': 'Still saving the last change. Tap again in a moment.',
   'coverage.tapRoom': 'Tap inside a room.',
   'coverage.failedHint':
     "No scan came within a minute. Check that the survey runs in the phone's app, then delete this point and tap again.",

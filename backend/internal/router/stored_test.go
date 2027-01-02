@@ -64,8 +64,8 @@ func TestStoredTellsARefusedLogin(t *testing.T) {
 		t.Fatal(err)
 	}
 	stored := NewStored(dir, "home")
-	if _, err := stored.Collect(t.Context()); !errors.Is(err, metrics.ErrLoginRefused) || !stored.LoginRefused() {
-		t.Errorf("a refused login: %v, want %v", err, metrics.ErrLoginRefused)
+	if _, err := stored.Collect(t.Context()); !errors.Is(err, metrics.ErrLoginRefused) || err.Error() != errASUSLogin.Error() || !stored.LoginRefused() {
+		t.Errorf("a refused login: %v, want %v", err, errASUSLogin)
 	}
 
 	// Nothing is known of the nodes then but whether they answer a ping.
@@ -77,6 +77,17 @@ func TestStoredTellsARefusedLogin(t *testing.T) {
 	node.answering = &fakeMesh{err: errors.New("no answer")}
 	if _, err := node.Collect(t.Context()); err == nil || errors.Is(err, metrics.ErrLoginRefused) {
 		t.Errorf("a node that is off: %v", err)
+	}
+
+	// The node's address is the one the main router told last, also once the
+	// add-on forgot its list.
+	if node.pinging([]MeshNode{{MAC: "AA:00:00:00:00:02", IP: "192.168.1.2"}}) != node.answering {
+		t.Error("the same address got another reader")
+	}
+	node.pinging([]MeshNode{{MAC: "AA:00:00:00:00:03", IP: "192.168.1.3"}, {MAC: "AA:00:00:00:00:02", IP: "192.168.1.7"}})
+	node.pinging(nil)
+	if _, fake := node.answering.(*fakeMesh); fake || node.address != "192.168.1.7" {
+		t.Errorf("the node is pinged at %s, want its new address", node.address)
 	}
 
 	stored.now = func() time.Time { return now.Add(storedStale + time.Second) }

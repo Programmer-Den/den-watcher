@@ -247,6 +247,7 @@
     <string name="devices_no_answer">No answer</string>
     <string name="devices_not_in_use">Not in use</string>
     <string name="devices_answers">Answers</string>
+    <string name="devices_login_refused">The hub cannot log in</string>
     <string name="devices_memory">Memory %1$d %%</string>
     <string name="devices_battery">Battery %1$d %%</string>
     <plurals name="devices_alerts">

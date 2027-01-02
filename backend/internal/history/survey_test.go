@@ -72,7 +72,7 @@ func TestASurveyPointTakesThePhonesFirstScanAfterTheTap(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			store := openTestStore(t)
 			addPoint(t, store, addFloor(t, store, "Ground"), "pixel", surveyTap)
-			if got := surveyPoints(t, store, surveyTap.Add(time.Minute)); len(got) != 1 || got[0].State != SurveyWaiting {
+			if got := surveyPoints(t, store, surveyTap.Add(SurveyScanWithin+surveyLate)); len(got) != 1 || got[0].State != SurveyWaiting {
 				t.Fatalf("before any scan: %+v, want it waiting", got)
 			}
 			// Each in a push of its own.
@@ -118,6 +118,24 @@ func TestASurveyPointKeepsItsNetworksPastThePhonesRetention(t *testing.T) {
 	p := surveyPoints(t, store, surveyTap.Add(time.Hour))[0]
 	if len(p.Networks) != 2 || p.Networks[0].SSID != "Den" || p.Networks[1].ID != "c" {
 		t.Errorf("networks = %+v, want the two with a signal in dBm, the strongest first", p.Networks)
+	}
+}
+
+func TestAScanGoesOnlyToTheLastPointTappedBefore(t *testing.T) {
+	store := openTestStore(t)
+	floor := addFloor(t, store, "Ground")
+	// The page did not learn of the first, so the user could tap again.
+	addPoint(t, store, floor, "pixel", surveyTap)
+	addPoint(t, store, floor, "pixel", surveyTap.Add(20*time.Second))
+	addPoint(t, store, floor, "pixel", surveyTap.Add(40*time.Second))
+	for _, scan := range []FoundScan{heard(30*time.Second, "second"), heard(35*time.Second, "later")} {
+		if err := store.MatchSurveyPoints(context.Background(), "pixel", []FoundScan{scan}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	p := surveyPoints(t, store, surveyTap.Add(time.Hour))
+	if p[0].Networks != nil || len(p[1].Networks) != 1 || p[1].Networks[0].SSID != "second" || p[2].Networks != nil {
+		t.Errorf("points = %+v, want the scan only at the second", p)
 	}
 }
 

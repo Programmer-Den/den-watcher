@@ -400,6 +400,7 @@ class Screenshots {
             FleetDevice("hub", "Host Hub", "server", true, 0, 12.0, 41.0, 48.0, null),
             FleetDevice("pc", "Desktop PC", "pc", true, 0, 4.0, 38.0, 52.0, null),
             FleetDevice("router", "Router", "server", true, 0, 8.0, 27.0, 61.0, null),
+            FleetDevice("garden", "Garden router", "server", true, 0, null, null, null, null, loginRefused = true),
             FleetDevice("tablet", "Tablet", "phone", false, 0, null, null, null, null),
             FleetDevice("phone", "Phone", "phone", true, 0, null, 64.0, 31.0, 71.0),
             FleetDevice("garage", "Garage Pi", "server", false, 1, null, null, null, null),

@@ -155,6 +155,32 @@ func TestARouterThatAnswersButRefusesTheLoginIsNoLongerOffline(t *testing.T) {
 	}
 }
 
+func TestAConditionIsNotHeldOverALongTimeWithoutUsage(t *testing.T) {
+	ctx := context.Background()
+	u := &usage{snapshot: metrics.Snapshot{CPU: metrics.CPU{Cores: 4, UsagePercent: 99}}}
+	targets := []Target{{ID: "router", Name: "Router", Usage: u}}
+	for _, unread := range []time.Duration{45 * time.Second, 8 * time.Hour} {
+		w, _ := openTest(t, &targets)
+		at := time.Unix(1_800_000_000, 0)
+		u.err = nil
+		w.Check(ctx, at)
+		u.err = metrics.ErrLoginRefused
+		for end := at.Add(unread); at.Before(end); {
+			at = at.Add(Interval)
+			w.Check(ctx, at)
+		}
+		u.err = nil
+		for range 18 {
+			at = at.Add(Interval)
+			w.Check(ctx, at)
+		}
+		// 5 minutes and 15 seconds after the first check, or 4:15 after the login worked again.
+		if got, want := len(w.Active("router")) == 1, unread < unreadFor; got != want {
+			t.Errorf("%v without usage: alert %t, want %t", unread, got, want)
+		}
+	}
+}
+
 func TestAServerThatDoesNotAnswerIsAnAlertButAPCIsNot(t *testing.T) {
 	ctx := context.Background()
 	now := time.Unix(1_800_000_000, 0)

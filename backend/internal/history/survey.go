@@ -43,6 +43,9 @@ CREATE INDEX IF NOT EXISTS survey_points_by_device ON survey_points (device, tim
 const (
 	// SurveyScanWithin is how long after the tap the phone's scan may be made.
 	SurveyScanWithin = time.Minute
+	// surveyLate is how much longer a point waits, for a scan made in time that
+	// comes only with the app's next push, 30 seconds later, as over weak Wi-Fi.
+	surveyLate = 30 * time.Second
 
 	// The limits of what the page may send: more than any home has.
 	maxSurveyFloors    = 10
@@ -84,7 +87,7 @@ type SurveyFloor struct {
 // What became of a point's scan.
 const (
 	SurveyWaiting = "waiting" // none yet, but one can still come
-	SurveyFailed  = "failed"  // none within SurveyScanWithin
+	SurveyFailed  = "failed"  // none within SurveyScanWithin that came by surveyLate after
 	SurveyDone    = "done"
 )
 
@@ -155,7 +158,7 @@ func (s *Store) Survey(ctx context.Context, now time.Time) ([]SurveyFloor, error
 			if err := json.Unmarshal([]byte(networks.String), &p.Networks); err != nil {
 				return fmt.Errorf("read the networks of point %d: %w", p.ID, err)
 			}
-		case now.UnixMilli() <= tapped+SurveyScanWithin.Milliseconds():
+		case now.UnixMilli() <= tapped+(SurveyScanWithin+surveyLate).Milliseconds():
 			p.State = SurveyWaiting
 		default:
 			p.State = SurveyFailed
@@ -289,7 +292,9 @@ func foundSurveyItem(result sql.Result, err error) error {
 
 // MatchSurveyPoints gives the scans of the phone stored as device, the
 // oldest first, to its points that wait for one: each point takes the first
-// scan made from its tap up to SurveyScanWithin later that found a network. A
+// scan made from its tap up to SurveyScanWithin later that found a network,
+// unless another point was tapped with the phone before that scan: the user
+// stood there then, as when the page did not learn of the point before. A
 // phone's scans come in the order they were made, so the first one to come is
 // the first made. One in a stretch the user deleted (see DeleteRoute) is left out.
 func (s *Store) MatchSurveyPoints(ctx context.Context, device string, scans []FoundScan) error {
@@ -305,7 +310,8 @@ func (s *Store) MatchSurveyPoints(ctx context.Context, device string, scans []Fo
 		at := scan.At.UnixMilli()
 		if _, err := s.db.ExecContext(ctx, `
 			UPDATE survey_points SET scan_time = ?3, networks = ?4
-			WHERE device = ?1 AND scan_time IS NULL AND time >= ?2 AND time <= ?3 AND `+notDeleted,
+			WHERE device = ?1 AND scan_time IS NULL AND time >= ?2 AND time <= ?3 AND `+notDeleted+`
+				AND id = (SELECT id FROM survey_points WHERE device = ?1 AND time <= ?3 ORDER BY time DESC, id DESC LIMIT 1)`,
 			device, at-SurveyScanWithin.Milliseconds(), at, string(networks)); err != nil {
 			return err
 		}
