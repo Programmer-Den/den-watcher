@@ -289,7 +289,9 @@ func foundSurveyItem(result sql.Result, err error) error {
 
 // MatchSurveyPoints gives the scans of the phone stored as device, the
 // oldest first, to its points that wait for one: each point takes the first
-// scan made from its tap up to SurveyScanWithin later that found a network. A
+// scan made from its tap up to SurveyScanWithin later that found a network,
+// unless another point was tapped with the phone before that scan: the user
+// stood there then, as when the page did not learn of the point before. A
 // phone's scans come in the order they were made, so the first one to come is
 // the first made. One in a stretch the user deleted (see DeleteRoute) is left out.
 func (s *Store) MatchSurveyPoints(ctx context.Context, device string, scans []FoundScan) error {
@@ -305,7 +307,8 @@ func (s *Store) MatchSurveyPoints(ctx context.Context, device string, scans []Fo
 		at := scan.At.UnixMilli()
 		if _, err := s.db.ExecContext(ctx, `
 			UPDATE survey_points SET scan_time = ?3, networks = ?4
-			WHERE device = ?1 AND scan_time IS NULL AND time >= ?2 AND time <= ?3 AND `+notDeleted,
+			WHERE device = ?1 AND scan_time IS NULL AND time >= ?2 AND time <= ?3 AND `+notDeleted+`
+				AND id = (SELECT id FROM survey_points WHERE device = ?1 AND time <= ?3 ORDER BY time DESC, id DESC LIMIT 1)`,
 			device, at-SurveyScanWithin.Milliseconds(), at, string(networks)); err != nil {
 			return err
 		}

@@ -262,7 +262,7 @@ describe('the Wi-Fi coverage', () => {
     const request = http.expectOne('/api/wifi/survey/floors/7/points');
     expect((request.request.body as { phone: string }).phone).toBe('galaxy');
     request.flush({ problem: 'request' }, { status: 400, statusText: 'Bad Request' });
-    fixture.detectChanges();
+    reply();
     expect(element.querySelector('.problem')?.textContent).toContain('The hub refused it');
   });
 
@@ -317,7 +317,8 @@ describe('the Wi-Fi coverage', () => {
     const form = element.querySelector('fieldset')!;
     expect(form.disabled).toBe(true);
     request.error(new ProgressEvent('error'));
-    fixture.detectChanges();
+    // The hub may have it all the same.
+    reply([]);
     expect(form.disabled).toBe(false);
     element.querySelector('form')!.dispatchEvent(new Event('submit'));
     http.expectOne({ method: 'POST', url: '/api/wifi/survey/floors' }).flush({ id: 8 });

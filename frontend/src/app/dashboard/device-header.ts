@@ -43,14 +43,12 @@ export function deviceIcon(device: Device): DeviceIcon {
 }
 
 /**
- * How a device is doing: a router the hub cannot log in to, not in use or not answering while it
- * does not answer, else by its worst alert, with how many it has of that level, else fine.
+ * How a device is doing: not in use or not answering while it does not answer, else by its worst
+ * alert, with how many it has of that level, else fine. A router the hub cannot log in to answers,
+ * and says so unless an alert lasts.
  */
 export function deviceStatus(device: Device, unanswered: boolean, i18n: I18n): DeviceStatus {
-  if (device.loginRefused) {
-    return { level: 'warning', text: i18n.t('home.loginRefused') };
-  }
-  if (unanswered) {
+  if (unanswered && !device.loginRefused) {
     // A phone reports only while it is on the home Wi-Fi, so it is away rather than off.
     if (device.kind === 'phone') {
       return { level: 'off', text: i18n.t('deviceHeader.away') };
@@ -64,6 +62,9 @@ export function deviceStatus(device: Device, unanswered: boolean, i18n: I18n): D
   if (level === 'alert') {
     const count = alerts.filter((a) => a.level === 'alert').length;
     return { level, text: i18n.plural(count, 'alerts.count.one', 'alerts.count.other') };
+  }
+  if (device.loginRefused) {
+    return { level: 'warning', text: i18n.t('home.loginRefused') };
   }
   if (level === 'warning') {
     return {

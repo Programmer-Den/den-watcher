@@ -421,6 +421,9 @@ export class WifiCoverage {
           this.problem.set(
             this.i18n.t(error.status === 400 ? 'coverage.refused' : 'coverage.changeFailed'),
           );
+          // The hub may have it all the same, when only its answer was lost.
+          this.changes++;
+          this.read().subscribe((floors) => this.show(floors));
         },
       });
   }

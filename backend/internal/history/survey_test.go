@@ -121,6 +121,24 @@ func TestASurveyPointKeepsItsNetworksPastThePhonesRetention(t *testing.T) {
 	}
 }
 
+func TestAScanGoesOnlyToTheLastPointTappedBefore(t *testing.T) {
+	store := openTestStore(t)
+	floor := addFloor(t, store, "Ground")
+	// The page did not learn of the first, so the user could tap again.
+	addPoint(t, store, floor, "pixel", surveyTap)
+	addPoint(t, store, floor, "pixel", surveyTap.Add(20*time.Second))
+	addPoint(t, store, floor, "pixel", surveyTap.Add(40*time.Second))
+	for _, scan := range []FoundScan{heard(30*time.Second, "second"), heard(35*time.Second, "later")} {
+		if err := store.MatchSurveyPoints(context.Background(), "pixel", []FoundScan{scan}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	p := surveyPoints(t, store, surveyTap.Add(time.Hour))
+	if p[0].Networks != nil || len(p[1].Networks) != 1 || p[1].Networks[0].SSID != "second" || p[2].Networks != nil {
+		t.Errorf("points = %+v, want the scan only at the second", p)
+	}
+}
+
 func TestDeleteRouteDeletesTheSurveyPointsOfTheStretch(t *testing.T) {
 	ctx := context.Background()
 	store := openTestStore(t)

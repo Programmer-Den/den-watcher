@@ -70,6 +70,17 @@ describe('deviceStatus', () => {
     expect(deviceStatus(mixed, false, i18n)).toEqual({ level: 'alert', text: '1 alert' });
   });
 
+  it('tells of a refused login, but not instead of an alert', () => {
+    const router: Device = { id: 'r', name: 'R', kind: 'server', router: true, loginRefused: true };
+    const refused = { level: 'warning', text: 'The hub cannot log in' };
+    expect(deviceStatus(router, true, i18n)).toEqual(refused);
+    expect(deviceStatus({ ...router, alerts: [alert('warning', 1)] }, true, i18n)).toEqual(refused);
+    expect(deviceStatus({ ...router, alerts: [alert('alert', 1)] }, true, i18n)).toEqual({
+      level: 'alert',
+      text: '1 alert',
+    });
+  });
+
   it('tells a device that does not answer by its kind', () => {
     expect(deviceStatus({ id: 'a', name: 'A', kind: 'server' }, true, i18n)).toEqual({
       level: 'alert',

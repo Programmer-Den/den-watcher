@@ -295,7 +295,7 @@ A phone is often away from home and asleep, so the hub cannot ask it as it asks 
 
 ### Wi-Fi coverage map
 
-The hub keeps floors with rooms, drawn as rectangles in meters, and the points at which the user measured the Wi-Fi with a phone (`survey_floors` and `survey_points`). A new point has the time its request reached the hub. It takes the first scan its phone made from then up to 60 s later, as soon as the phone sends it, and keeps the scan's networks itself, so the map stays as the phone's scans age out. A scan that comes late still counts, also for a point that already shows as failed.
+The hub keeps floors with rooms, drawn as rectangles in meters, and the points at which the user measured the Wi-Fi with a phone (`survey_floors` and `survey_points`). A new point has the time its request reached the hub. It takes the first scan its phone made from then up to 60 s later, as soon as the phone sends it, and keeps the scan's networks itself, so the map stays as the phone's scans age out. A scan goes to no point but the last one tapped with the phone before it, as the user stood there then. A scan that comes late still counts, also for a point that already shows as failed.
 
 Scans are matched on the hub's clock. For the minutes the hub keeps a phone's clock offset until it moved by more than 10 s, which could take a scan from before the tap, so for the points it compares each push's `now` with when it came and takes the least of the last 10 minutes, as a push over weak Wi-Fi can take seconds. That is right to about a second. While only one push told the offset, which may have been a slow one, no scan is matched.
 
