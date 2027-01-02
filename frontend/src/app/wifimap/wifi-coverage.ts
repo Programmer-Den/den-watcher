@@ -163,8 +163,8 @@ export class WifiCoverage {
   );
 
   protected readonly draft = signal<Draft | null>(null);
-  /** Whether the user is asked if the floor is to be deleted. */
-  protected readonly deleting = signal(false);
+  /** The floor the user is asked about deleting: not the one shown once that is gone. */
+  protected readonly deleting = signal<number | null>(null);
   protected readonly busy = signal(false);
   /** Whether the floor being changed is sent: its form is closed then, so nothing typed meanwhile is lost. */
   protected readonly saving = signal(false);
@@ -235,7 +235,7 @@ export class WifiCoverage {
     this.pickedFloor.set(floor.id);
     this.pickedPoint.set(null);
     this.showAll.set(false);
-    this.deleting.set(false);
+    this.deleting.set(null);
     this.problem.set('');
   }
 
@@ -326,7 +326,7 @@ export class WifiCoverage {
   }
 
   protected deleteFloor(floor: SurveyFloor): void {
-    this.change(this.metrics.deleteSurveyFloor(floor.id), () => this.deleting.set(false));
+    this.change(this.metrics.deleteSurveyFloor(floor.id), () => this.deleting.set(null));
   }
 
   protected newFloor(): void {
@@ -339,7 +339,7 @@ export class WifiCoverage {
 
   private edit(draft: Draft): void {
     this.problem.set('');
-    this.deleting.set(false);
+    this.deleting.set(null);
     this.draft.set(draft);
   }
 

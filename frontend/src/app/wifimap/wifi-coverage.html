@@ -224,21 +224,21 @@
         }
       }
       <div class="choices edit">
-        @if (deleting()) {
+        @if (deleting() === f.id) {
           <span role="alert">{{
             i18n.t('coverage.deleteFloorAsk', { floor: f.name, count: f.points.length })
           }}</span>
           <button type="button" [disabled]="busy()" (click)="deleteFloor(f)">
             {{ i18n.t('coverage.deleteFloor') }}
           </button>
-          <button type="button" (click)="deleting.set(false)">
+          <button type="button" (click)="deleting.set(null)">
             {{ i18n.t('wifiMap.cancel') }}
           </button>
         } @else {
           <button type="button" [disabled]="busy()" (click)="editFloor(f)">
             {{ i18n.t('coverage.editFloor') }}
           </button>
-          <button type="button" (click)="deleting.set(true)">
+          <button type="button" (click)="deleting.set(f.id)">
             {{ i18n.t('coverage.deleteFloor') }}
           </button>
         }

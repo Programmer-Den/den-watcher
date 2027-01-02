@@ -247,6 +247,17 @@ describe('the Wi-Fi coverage', () => {
     expect(button('Edit the rooms').disabled).toBe(false);
   });
 
+  it('asks about no other floor once the one to delete is gone', () => {
+    const upper = { ...floors()[0], id: 8, name: 'Upper floor' };
+    reply([...floors(), upper]);
+    click('Upper floor');
+    click('Delete the floor');
+    expect(element.querySelector('.edit')?.textContent).toContain('Delete Upper floor');
+    vi.advanceTimersByTime(SURVEY_REFRESH_MS);
+    reply();
+    expect(element.querySelector('.edit')?.textContent).not.toContain('Delete Ground floor');
+  });
+
   it('leaves out an answer from before a change', () => {
     reply(floors([{ ...WAITING, state: 'failed' }]));
     vi.advanceTimersByTime(SURVEY_REFRESH_MS);
