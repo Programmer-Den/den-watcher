@@ -206,6 +206,8 @@ class SurveyTest {
         val one = Nearby.read(app, now, oneScan = true)!!
         assertEquals(2, one.accessPoints.size)
         assertEquals(now - 6, one.time)
+        // The usual reading after the survey does not keep the same scan again.
+        assertFalse(Nearby.isNew(usual.newest, one.newest, now))
         // The hub takes no others for its coverage map.
         assertTrue(one.json().getBoolean("survey"))
         assertFalse(usual.json().has("survey"))

@@ -59,10 +59,10 @@ object Recorder {
                 // While surveying, Survey asks for the scans, as often as Android allows.
                 val survey = Survey.on
                 val scan = Nearby.read(app, reading.time, oneScan = survey)
-                scan?.takeIf { Nearby.isNew(it.time, settings.lastScan, reading.time) }?.let {
+                scan?.takeIf { Nearby.isNew(it.newest, settings.lastScan, reading.time) }?.let {
                     store.addScan(it)
                     store.addMapScan(SeenScan.of(it))
-                    settings.lastScan = it.time
+                    settings.lastScan = it.newest
                     val place = Still.place(it)
                     settings.wifiStill = Still.samePlace(settings.lastPlace, place)
                     settings.lastPlace = place

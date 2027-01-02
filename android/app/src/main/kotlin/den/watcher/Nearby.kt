@@ -46,9 +46,10 @@ data class AccessPoint(
 
 /**
  * What the phone's Wi-Fi saw nearby, at time in Unix seconds on the phone's clock;
- * survey marks one for the hub's coverage map, which takes no others.
+ * survey marks one for the hub's coverage map, which takes no others. newest is when
+ * it saw the last of them, which tells the same scan read again, as isNew does.
  */
-data class Scan(val time: Long, val accessPoints: List<AccessPoint>, val survey: Boolean = false) {
+data class Scan(val time: Long, val accessPoints: List<AccessPoint>, val survey: Boolean = false, val newest: Long = time) {
     fun json(): JSONObject = JSONObject()
         .put("time", time)
         .apply { if (survey) put("survey", true) }
@@ -111,7 +112,7 @@ object Nearby {
     }
 
     /**
-     * Whether a scan at time is another one than the one last kept, at last,
+     * Whether a scan, whose newest result is from time, is another one than the one last kept, at last,
      * when it is now. The time of the same scan read again can come out a
      * second earlier or later, as now is in whole seconds; Android scans
      * far less often than that. After the clock went back, any scan is new.
@@ -179,6 +180,7 @@ object Nearby {
                 )
             },
             survey = oneScan,
+            newest = now - (sinceBoot - newest) / 1_000_000,
         )
     }
 

@@ -293,7 +293,7 @@ func TestASUSRetriesALoginWithoutAnswerAtOnce(t *testing.T) {
 	router := newFakeASUSRouter(t)
 	router.busy = true
 	reader := router.reader("right")
-	if _, err := reader.Collect(t.Context()); err == nil || errors.Is(err, errASUSLogin) {
+	if _, err := reader.Collect(t.Context()); err == nil || errors.Is(err, metrics.ErrLoginRefused) {
 		t.Fatalf("got %v, want an error that is not a refused login", err)
 	}
 	router.mu.Lock()
