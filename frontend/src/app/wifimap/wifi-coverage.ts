@@ -372,21 +372,20 @@ export class WifiCoverage {
   }
 
   protected save(draft: Draft): void {
+    const name = draft.name.trim();
+    const rooms = draft.rooms.map((r) => r.now);
     this.saving.set(true);
-    this.change(
-      this.metrics.saveSurveyFloor(
-        draft.id,
-        draft.name.trim(),
-        draft.rooms.map((r) => r.now),
-      ),
-      (added) => {
-        this.saving.set(false);
-        this.draft.set(null);
-        if (added) {
-          this.pickedFloor.set(added.id);
-        }
-      },
-    );
+    this.change(this.metrics.saveSurveyFloor(draft.id, name, rooms), (added) => {
+      this.saving.set(false);
+      this.draft.set(null);
+      // At once, as editing it again before the floors are read would undo this.
+      this.floors.update(
+        (all) => all && all.map((f) => (f.id === draft.id ? { ...f, name, rooms } : f)),
+      );
+      if (added) {
+        this.pickedFloor.set(added.id);
+      }
+    });
   }
 
   /**

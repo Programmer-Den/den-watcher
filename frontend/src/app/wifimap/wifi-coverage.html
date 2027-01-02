@@ -235,7 +235,9 @@
             {{ i18n.t('wifiMap.cancel') }}
           </button>
         } @else {
-          <button type="button" (click)="editFloor(f)">{{ i18n.t('coverage.editFloor') }}</button>
+          <button type="button" [disabled]="busy()" (click)="editFloor(f)">
+            {{ i18n.t('coverage.editFloor') }}
+          </button>
           <button type="button" (click)="deleting.set(true)">
             {{ i18n.t('coverage.deleteFloor') }}
           </button>

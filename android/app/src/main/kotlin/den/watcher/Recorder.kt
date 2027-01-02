@@ -58,8 +58,10 @@ object Recorder {
             if (choice.collectsNearby && !settings.noTracking) {
                 // While surveying, Survey asks for the scans, as often as Android allows.
                 val survey = Survey.on
-                val scan = Nearby.read(app, reading.time, oneScan = survey, last = settings.lastScan)
-                scan?.takeIf { Nearby.isNew(it.newest, settings.lastScan, reading.time) }?.let {
+                // Not reading.time, from before the slow reads above, which would date the same scan differently each time.
+                val readAt = System.currentTimeMillis() / 1000
+                val scan = Nearby.read(app, readAt, oneScan = survey, last = settings.lastScan)
+                scan?.takeIf { Nearby.isNew(it.newest, settings.lastScan, readAt) }?.let {
                     store.addScan(it)
                     store.addMapScan(SeenScan.of(it))
                     settings.lastScan = it.newest

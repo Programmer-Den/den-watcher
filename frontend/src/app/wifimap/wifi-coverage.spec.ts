@@ -231,6 +231,22 @@ describe('the Wi-Fi coverage', () => {
     reply(floors([WAITING]));
   });
 
+  it('shows a changed floor before the floors are read again, and edits it only then', () => {
+    reply();
+    click('Edit the rooms');
+    const name = element.querySelector<HTMLInputElement>('form input')!;
+    name.value = 'Attic';
+    name.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    element.querySelector('form')!.dispatchEvent(new Event('submit'));
+    http.expectOne({ method: 'PUT', url: '/api/wifi/survey/floors/7' }).flush(null);
+    fixture.detectChanges();
+    expect(element.querySelector('.floors [aria-pressed=true]')?.textContent).toContain('Attic');
+    expect(button('Edit the rooms').disabled).toBe(true);
+    reply();
+    expect(button('Edit the rooms').disabled).toBe(false);
+  });
+
   it('leaves out an answer from before a change', () => {
     reply(floors([{ ...WAITING, state: 'failed' }]));
     vi.advanceTimersByTime(SURVEY_REFRESH_MS);
