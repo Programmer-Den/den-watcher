@@ -43,6 +43,9 @@ CREATE INDEX IF NOT EXISTS survey_points_by_device ON survey_points (device, tim
 const (
 	// SurveyScanWithin is how long after the tap the phone's scan may be made.
 	SurveyScanWithin = time.Minute
+	// surveyLate is how much longer a point waits, for a scan made in time that
+	// comes only with the app's next push, 30 seconds later, as over weak Wi-Fi.
+	surveyLate = 30 * time.Second
 
 	// The limits of what the page may send: more than any home has.
 	maxSurveyFloors    = 10
@@ -84,7 +87,7 @@ type SurveyFloor struct {
 // What became of a point's scan.
 const (
 	SurveyWaiting = "waiting" // none yet, but one can still come
-	SurveyFailed  = "failed"  // none within SurveyScanWithin
+	SurveyFailed  = "failed"  // none within SurveyScanWithin that came by surveyLate after
 	SurveyDone    = "done"
 )
 
@@ -155,7 +158,7 @@ func (s *Store) Survey(ctx context.Context, now time.Time) ([]SurveyFloor, error
 			if err := json.Unmarshal([]byte(networks.String), &p.Networks); err != nil {
 				return fmt.Errorf("read the networks of point %d: %w", p.ID, err)
 			}
-		case now.UnixMilli() <= tapped+SurveyScanWithin.Milliseconds():
+		case now.UnixMilli() <= tapped+(SurveyScanWithin+surveyLate).Milliseconds():
 			p.State = SurveyWaiting
 		default:
 			p.State = SurveyFailed

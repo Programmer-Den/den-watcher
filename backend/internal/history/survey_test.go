@@ -72,7 +72,7 @@ func TestASurveyPointTakesThePhonesFirstScanAfterTheTap(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			store := openTestStore(t)
 			addPoint(t, store, addFloor(t, store, "Ground"), "pixel", surveyTap)
-			if got := surveyPoints(t, store, surveyTap.Add(time.Minute)); len(got) != 1 || got[0].State != SurveyWaiting {
+			if got := surveyPoints(t, store, surveyTap.Add(SurveyScanWithin+surveyLate)); len(got) != 1 || got[0].State != SurveyWaiting {
 				t.Fatalf("before any scan: %+v, want it waiting", got)
 			}
 			// Each in a push of its own.
