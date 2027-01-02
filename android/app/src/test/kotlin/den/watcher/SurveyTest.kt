@@ -206,6 +206,12 @@ class SurveyTest {
         val one = Nearby.read(app, now, oneScan = true)!!
         assertEquals(2, one.accessPoints.size)
         assertEquals(now - 6, one.time)
+        // What another scan saw just before does not date it back to that one.
+        val after = Nearby.read(app, now, oneScan = true, last = now - 6)!!
+        assertEquals(1, after.accessPoints.size)
+        assertEquals(now - 1, after.time)
+        // The same scan read again keeps its time.
+        assertEquals(now - 6, Nearby.read(app, now, oneScan = true, last = now - 1)!!.time)
         // The usual reading after the survey does not keep the same scan again.
         assertFalse(Nearby.isNew(usual.newest, one.newest, now))
         // The hub takes no others for its coverage map.

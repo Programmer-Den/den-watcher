@@ -64,8 +64,8 @@ func TestStoredTellsARefusedLogin(t *testing.T) {
 		t.Fatal(err)
 	}
 	stored := NewStored(dir, "home")
-	if _, err := stored.Collect(t.Context()); !errors.Is(err, metrics.ErrLoginRefused) || !stored.LoginRefused() {
-		t.Errorf("a refused login: %v, want %v", err, metrics.ErrLoginRefused)
+	if _, err := stored.Collect(t.Context()); !errors.Is(err, metrics.ErrLoginRefused) || err.Error() != errASUSLogin.Error() || !stored.LoginRefused() {
+		t.Errorf("a refused login: %v, want %v", err, errASUSLogin)
 	}
 
 	// Nothing is known of the nodes then but whether they answer a ping.

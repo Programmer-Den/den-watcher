@@ -140,10 +140,12 @@ object Nearby {
      * With oneScan, as during a survey, only those of the newest scan (see SCAN_SECONDS), at the time
      * it saw the first of them: a scan that began before the user tapped heard
      * some of them on the way there, so it must not count as made after the tap.
+     * What the scan last kept, whose newest result is from last, saw too is left
+     * out then: a network not heard again would date the new scan back to it.
      */
     // Lint cannot tell that allowed checks the permission.
     @SuppressLint("MissingPermission")
-    fun read(context: Context, now: Long, oneScan: Boolean = false): Scan? {
+    fun read(context: Context, now: Long, oneScan: Boolean = false, last: Long = 0): Scan? {
         if (!allowed(context)) {
             return null
         }
@@ -162,9 +164,16 @@ object Nearby {
         @Suppress("DEPRECATION")
         val connected = runCatching { wifi.connectionInfo?.bssid }.getOrNull()?.lowercase()
         val newest = fresh.maxOf { it.timestamp }
-        val kept = if (oneScan) fresh.filter { newest - it.timestamp <= SCAN_SECONDS * 1_000_000 } else fresh
+        fun seen(timestamp: Long) = now - (sinceBoot - timestamp) / 1_000_000
+        val one = fresh.filter { newest - it.timestamp <= SCAN_SECONDS * 1_000_000 }
+        val kept = when {
+            !oneScan -> fresh
+            isNew(seen(newest), last, now) -> one.filter { isNew(seen(it.timestamp), last, now) }
+            // The same scan read again, which is not kept.
+            else -> one
+        }
         return Scan(
-            time = now - (sinceBoot - if (oneScan) kept.minOf { it.timestamp } else newest) / 1_000_000,
+            time = seen(if (oneScan) kept.minOf { it.timestamp } else newest),
             accessPoints = kept.map {
                 @Suppress("DEPRECATION")
                 val ssid = it.SSID ?: ""
@@ -180,7 +189,7 @@ object Nearby {
                 )
             },
             survey = oneScan,
-            newest = now - (sinceBoot - newest) / 1_000_000,
+            newest = seen(newest),
         )
     }
 
