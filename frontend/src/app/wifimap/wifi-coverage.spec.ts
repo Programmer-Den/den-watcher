@@ -222,8 +222,10 @@ describe('the Wi-Fi coverage', () => {
     http.expectOne('/api/wifi/survey/floors/7/points').flush({ id: 9 });
     http.expectOne('/api/wifi/survey').error(new ProgressEvent('error'));
     tap(0.5, 0.5);
+    expect(element.querySelector('.problem')?.textContent).toContain('Still saving');
     vi.advanceTimersByTime(WAITING_REFRESH_MS);
     reply(floors([WAITING]));
+    expect(element.querySelector('.problem')).toBeNull();
     expect(values().at(-1)).toBe('…');
     vi.advanceTimersByTime(0);
     reply(floors([WAITING]));
@@ -310,7 +312,15 @@ describe('the Wi-Fi coverage', () => {
       { name: 'Office', x: 5.5, y: 0, width: 3, length: 4 },
     ];
     expect(request.request.body).toEqual({ name: 'Upper floor', rooms });
-    request.flush({ id: 8 });
+    // Nothing is typed while it is saved, which the answer would throw away.
+    fixture.detectChanges();
+    const form = element.querySelector('fieldset')!;
+    expect(form.disabled).toBe(true);
+    request.error(new ProgressEvent('error'));
+    fixture.detectChanges();
+    expect(form.disabled).toBe(false);
+    element.querySelector('form')!.dispatchEvent(new Event('submit'));
+    http.expectOne({ method: 'POST', url: '/api/wifi/survey/floors' }).flush({ id: 8 });
     const added = { id: 8, name: 'Upper floor', rooms, points: [] };
     reply([...floors(), added]);
     expect(element.querySelector('.floors [aria-pressed=true]')?.textContent).toContain('Upper');

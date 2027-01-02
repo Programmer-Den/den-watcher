@@ -803,6 +803,7 @@ export const es: Messages = {
     'Toca donde estás para añadir un punto y quédate ahí hasta que tenga su valor, unos 45 segundos como mucho. Toca un punto para verlo o eliminarlo. Con el teclado, las flechas mueven el mapa e Intro añade un punto en su centro.',
   'coverage.waiting': 'Quédate donde estás: esperando el próximo escaneo del teléfono.',
   'coverage.stillWaiting': 'El punto anterior aún espera su escaneo. Quédate ahí o elimínalo.',
+  'coverage.busy': 'Aún se guarda el último cambio. Vuelve a tocar en un momento.',
   'coverage.tapRoom': 'Toca dentro de una habitación.',
   'coverage.failedHint':
     'No llegó ningún escaneo en un minuto. Comprueba que la medición está en marcha en la app del teléfono, elimina este punto y toca de nuevo.',

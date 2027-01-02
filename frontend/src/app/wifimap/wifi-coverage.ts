@@ -166,6 +166,8 @@ export class WifiCoverage {
   /** Whether the user is asked if the floor is to be deleted. */
   protected readonly deleting = signal(false);
   protected readonly busy = signal(false);
+  /** Whether the floor being changed is sent: its form is closed then, so nothing typed meanwhile is lost. */
+  protected readonly saving = signal(false);
   /** Counts up when a change is sent and when the hub has it, so an older answer is known. */
   private changes = 0;
   /** What went wrong last, or ''. */
@@ -295,7 +297,11 @@ export class WifiCoverage {
   /** Adds a point where the user tapped, unless the one before still waits for its scan. */
   protected add(spot: Spot): void {
     const floor = this.floor();
-    if (!floor || this.draft() || this.busy()) {
+    if (!floor || this.draft()) {
+      return;
+    }
+    if (this.busy()) {
+      this.problem.set(this.i18n.t('coverage.busy'));
       return;
     }
     const phone = this.phone();
@@ -366,6 +372,7 @@ export class WifiCoverage {
   }
 
   protected save(draft: Draft): void {
+    this.saving.set(true);
     this.change(
       this.metrics.saveSurveyFloor(
         draft.id,
@@ -373,6 +380,7 @@ export class WifiCoverage {
         draft.rooms.map((r) => r.now),
       ),
       (added) => {
+        this.saving.set(false);
         this.draft.set(null);
         if (added) {
           this.pickedFloor.set(added.id);
@@ -403,10 +411,13 @@ export class WifiCoverage {
       .subscribe({
         next: (floors) => {
           this.busy.set(false);
+          // What a tap meanwhile was told.
+          this.problem.set('');
           this.show(floors);
         },
         error: (error: HttpErrorResponse) => {
           this.busy.set(false);
+          this.saving.set(false);
           this.problem.set(
             this.i18n.t(error.status === 400 ? 'coverage.refused' : 'coverage.changeFailed'),
           );
