@@ -41,7 +41,7 @@ enum class SurveyProblem {
  * it goes to the point the user tapped on the hub's page. Only the scans are
  * asked for here: Recorder reads, keeps and sends them as always. It also
  * runs while saving battery, as the user asked for it. It is not kept over a
- * restart of the app. Used on the main thread; on is read from any.
+ * restart of the app. Used on the main thread; on and since are read from any.
  */
 @SuppressLint("StaticFieldLeak") // The application's context only.
 object Survey {
@@ -57,6 +57,11 @@ object Survey {
 
     @Volatile
     var on = false
+        private set
+
+    /** When it began, in Unix seconds, which a push tells the hub; 0 while none runs. */
+    @Volatile
+    var since = 0L
         private set
 
     /** What is wrong, or null; kept after the survey ended, until the next one starts. */
@@ -118,8 +123,10 @@ object Survey {
         problem = blocker(app)
         if (problem == null) {
             this.app = app
+            val now = System.currentTimeMillis()
             on = true
-            endsAt = System.currentTimeMillis() + LENGTH_MILLIS
+            since = now / 1000
+            endsAt = now + LENGTH_MILLIS
             sentAt = 0
             notSent = false
             app.registerReceiver(results, IntentFilter(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION))
@@ -129,8 +136,8 @@ object Survey {
                 .apply { acquire(LENGTH_MILLIS) }
             main.postDelayed(end, LENGTH_MILLIS)
             // The scan the app asked for last counts to Android's limit too.
-            val since = System.currentTimeMillis() - Settings(app).lastScanRequest
-            main.postDelayed(ask, if (since in 0 until EVERY_MILLIS) EVERY_MILLIS - since else 0)
+            val ago = now - Settings(app).lastScanRequest
+            main.postDelayed(ask, if (ago in 0 until EVERY_MILLIS) EVERY_MILLIS - ago else 0)
         }
         onChange?.invoke()
     }
@@ -140,6 +147,7 @@ object Survey {
             return
         }
         on = false
+        since = 0
         main.removeCallbacks(ask)
         main.removeCallbacks(end)
         app?.unregisterReceiver(results)

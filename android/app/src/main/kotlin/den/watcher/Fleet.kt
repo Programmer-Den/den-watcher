@@ -25,6 +25,8 @@ data class FleetDevice(
     /** The hottest of its temperatures. */
     val celsius: Double?,
     val batteryPercent: Double?,
+    /** Whether it is a router that answers, but that the hub cannot log in to. */
+    val loginRefused: Boolean = false,
 )
 
 /**
@@ -158,7 +160,7 @@ object Fleet {
     /**
      * The devices of GET /api/devices, in its order, with their usage from
      * GET /api/devices/metrics: a device answers when the hub does not
-     * call it unreachable and has its usage.
+     * call it unreachable and has its usage, or cannot log in to it.
      */
     fun parse(devices: JSONObject, metrics: JSONObject): List<FleetDevice> {
         val list = devices.optJSONArray("devices") ?: JSONArray()
@@ -166,12 +168,13 @@ object Fleet {
             val device = list.optJSONObject(i) ?: return@mapNotNull null
             val id = device.optString("id").ifEmpty { return@mapNotNull null }
             val usage = metrics.optJSONObject(id)
+            val loginRefused = device.optBoolean("loginRefused")
             val temperatures = usage?.optJSONArray("temperatures")
             FleetDevice(
                 id = id,
                 name = device.optString("name").ifEmpty { id },
                 kind = device.optString("kind", "server"),
-                answering = !device.optBoolean("unreachable") && usage != null,
+                answering = !device.optBoolean("unreachable") && (usage != null || loginRefused),
                 alerts = device.optJSONArray("alerts")?.length() ?: 0,
                 cpuPercent = usage?.optJSONObject("cpu")?.number("usagePercent")
                     ?.takeIf { usage.optJSONObject("cpu")?.optInt("cores", 0) != 0 },
@@ -180,6 +183,7 @@ object Fleet {
                 },
                 celsius = temperatures?.let { t -> (0 until t.length()).mapNotNull { t.optJSONObject(it)?.number("celsius") }.maxOrNull() },
                 batteryPercent = usage?.optJSONObject("battery")?.number("percent"),
+                loginRefused = loginRefused,
             )
         }
     }

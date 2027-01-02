@@ -79,6 +79,17 @@ func TestStoredTellsARefusedLogin(t *testing.T) {
 		t.Errorf("a node that is off: %v", err)
 	}
 
+	// The node's address is the one the main router told last, also once the
+	// add-on forgot its list.
+	if node.pinging([]MeshNode{{MAC: "AA:00:00:00:00:02", IP: "192.168.1.2"}}) != node.answering {
+		t.Error("the same address got another reader")
+	}
+	node.pinging([]MeshNode{{MAC: "AA:00:00:00:00:03", IP: "192.168.1.3"}, {MAC: "AA:00:00:00:00:02", IP: "192.168.1.7"}})
+	node.pinging(nil)
+	if _, fake := node.answering.(*fakeMesh); fake || node.address != "192.168.1.7" {
+		t.Errorf("the node is pinged at %s, want its new address", node.address)
+	}
+
 	stored.now = func() time.Time { return now.Add(storedStale + time.Second) }
 	if stored.LoginRefused() {
 		t.Error("LoginRefused() = true long after the add-on stopped")

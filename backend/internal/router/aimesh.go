@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Programmer-Den/den-watcher/backend/internal/metrics"
@@ -244,13 +245,29 @@ type NodeReader struct {
 		LoginRefused() bool
 	}
 	mac string
-	// answering pings the node itself while the hub cannot log in to the main
-	// router, which then tells nothing about it.
+	// answering pings the node itself, at address, while the hub cannot log in
+	// to the main router, which then tells nothing about it. Both are guarded
+	// by mu, as the node may get another address.
+	mu        sync.Mutex
+	address   string
 	answering Reader
 }
 
 func newNodeReader(mesh Mesh, mac, address string) *NodeReader {
-	return &NodeReader{mesh: mesh, mac: strings.ToUpper(mac), answering: reach.New(reach.Config{Host: address})}
+	return &NodeReader{mesh: mesh, mac: strings.ToUpper(mac), address: address, answering: reach.New(reach.Config{Host: address})}
+}
+
+// pinging returns the reader that pings the node, at the address the main
+// router last told for it among nodes, or else the one known before.
+func (r *NodeReader) pinging(nodes []MeshNode) Reader {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	i := slices.IndexFunc(nodes, func(n MeshNode) bool { return n.MAC == r.mac })
+	if i >= 0 && nodes[i].IP != "" && nodes[i].IP != r.address {
+		r.address = nodes[i].IP
+		r.answering = reach.New(reach.Config{Host: r.address})
+	}
+	return r.answering
 }
 
 // Node returns the reader of the node with the hardware address mac in the
@@ -270,9 +287,12 @@ func (a *ASUSReader) LoginRefused() bool {
 // whether the node answers a ping.
 func (r *NodeReader) Collect(ctx context.Context) (metrics.Snapshot, error) {
 	nodes, at := r.mesh.MeshNodes()
+	// Also while it is not needed, as the router add-on may forget its list
+	// when it starts again.
+	pinging := r.pinging(nodes)
 	if at.IsZero() || time.Since(at) > meshStale {
 		if r.mesh.LoginRefused() {
-			if _, err := r.answering.Collect(ctx); err != nil {
+			if _, err := pinging.Collect(ctx); err != nil {
 				return metrics.Snapshot{}, err
 			}
 			return metrics.Snapshot{}, metrics.ErrLoginRefused

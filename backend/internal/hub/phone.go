@@ -58,6 +58,10 @@ type Push struct {
 	// first, at most ScansPerPush of them, also from while it was away, so
 	// the hub can tell where it was.
 	WiFi []history.NearbyScan `json:"wifi,omitempty"`
+	// SurveySince is when the app's survey for the coverage map began, while
+	// it runs. Only scans from then on are matched to the map's points: the
+	// app's other ones may hold networks heard up to 2 minutes before.
+	SurveySince int64 `json:"surveySince,omitempty"`
 	// Uses are the times apps were in use on the phone and it was unlocked,
 	// which the phone kept, at most UsesPerPush of them, also from while it
 	// was away. Each is sent once it is over.
@@ -239,10 +243,9 @@ type phone struct {
 	// wifiAfter is the phone's time of the newest scan counted, under
 	// pushing.
 	wifiAfter int64
-	// clock is how far the hub's clock is ahead of the phone's, as its push
-	// that came fastest told at clockAt, under pushing (see clockOffset).
-	clock   time.Duration
-	clockAt time.Time
+	// clock is how far the hub's clock looked ahead of the phone's at each
+	// push of the last clockKept, under pushing (see clockOffset).
+	clock []clockReading
 	// started is when the hub began to take its pushes, and proofs when the
 	// proofs of late were taken, by their HMAC, under mu (see takeProof).
 	started time.Time
@@ -473,21 +476,43 @@ func (p *phone) receive(ctx context.Context, push Push, now time.Time, key []byt
 	return answer, err
 }
 
-// clockKept is how long the offset of a phone's clock is taken from the push
-// that came fastest.
-const clockKept = 10 * time.Minute
+const (
+	// clockKept is how long a push tells about the offset of a phone's clock.
+	clockKept = 10 * time.Minute
+	// maxClockReadings is how many pushes are kept for that at most, more than
+	// the app sends in clockKept.
+	maxClockReadings = 100
+	// maxPushTime is more than a push takes from when its Now was read, as the
+	// app gives up after 10 seconds to connect and 10 to wait for the answer.
+	maxPushTime = 30 * time.Second
+)
+
+// clockReading is how far the hub's clock looked ahead of a phone's at a push.
+type clockReading struct {
+	at     time.Time
+	offset time.Duration
+}
 
 // clockOffset returns how far the hub's clock is ahead of the phone's, whose
 // push sent at phoneNow came at now. A push that took long, as over weak
 // Wi-Fi, makes that look more than it is, never less, so the least of the
-// last clockKept is the closest; a change of more than maxClockJitter is the
-// phone's clock set anew. The caller holds pushing.
-func (p *phone) clockOffset(phoneNow int64, now time.Time) time.Duration {
-	offset := now.Sub(time.Unix(phoneNow, 0))
-	if offset < p.clock || offset > p.clock+maxClockJitter || now.Sub(p.clockAt) > clockKept {
-		p.clock, p.clockAt = offset, now
+// last clockKept is the closest; a change of more than maxPushTime is the
+// phone's clock set anew. It is not sure while only one push tells it, which
+// may be a slow one. The caller holds pushing.
+func (p *phone) clockOffset(phoneNow int64, now time.Time) (offset time.Duration, sure bool) {
+	least := func() time.Duration {
+		return slices.MinFunc(p.clock, func(a, b clockReading) int { return cmp.Compare(a.offset, b.offset) }).offset
 	}
-	return p.clock
+	offset = now.Sub(time.Unix(phoneNow, 0))
+	p.clock = slices.DeleteFunc(p.clock, func(r clockReading) bool { return now.Sub(r.at) > clockKept })
+	if len(p.clock) > 0 && (offset-least()).Abs() > maxPushTime {
+		p.clock = nil
+	}
+	if len(p.clock) == maxClockReadings {
+		p.clock = slices.Delete(p.clock, 0, 1)
+	}
+	p.clock = append(p.clock, clockReading{at: now, offset: offset})
+	return least(), len(p.clock) > 1
 }
 
 // receiveWiFi counts the scans of a push the hub does not have yet into the
@@ -516,7 +541,7 @@ func (p *phone) receiveWiFi(ctx context.Context, push Push, now time.Time) (int6
 	// For the points of the coverage map, whose scan must be made after the
 	// tap, as f.offset may be maxClockJitter off.
 	var surveyed []history.FoundScan
-	offset := p.clockOffset(push.Now, now)
+	offset, sure := p.clockOffset(push.Now, now)
 	for _, scan := range scans {
 		if scan.Time <= after {
 			continue
@@ -534,7 +559,9 @@ func (p *phone) receiveWiFi(ctx context.Context, push Push, now time.Time) (int6
 			continue
 		}
 		cleaned := metrics.CleanNearbyWiFi(&metrics.NearbyWiFi{AccessPoints: scan.AccessPoints})
-		surveyed = append(surveyed, history.FoundScan{At: time.Unix(scan.Time, 0).Add(offset), Found: cleaned.AccessPoints})
+		if sure && push.SurveySince > 0 && scan.Time >= push.SurveySince {
+			surveyed = append(surveyed, history.FoundScan{At: time.Unix(scan.Time, 0).Add(offset), Found: cleaned.AccessPoints})
+		}
 		if keep {
 			found = append(found, history.FoundScan{At: at, Found: cleaned.AccessPoints})
 		}

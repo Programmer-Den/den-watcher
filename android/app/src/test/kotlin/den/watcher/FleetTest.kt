@@ -80,6 +80,14 @@ class FleetTest {
     }
 
     @Test
+    fun aRouterTheHubCannotLogInToAnswers() {
+        val routers = """{"devices": [{"id": "a", "loginRefused": true}, {"id": "b", "loginRefused": true, "unreachable": true}]}"""
+        val list = Fleet.parse(JSONObject(routers), JSONObject("{}"))
+        assertEquals(listOf(true, false), list.map { it.answering })
+        assertTrue(list[0].loginRefused)
+    }
+
+    @Test
     fun theHubCountsAsAtHomeUntilItsNetworkIsKnown() {
         val hub = "192.168.1.10:9393"
         // Right after pairing no network is known yet, so the hub is asked.

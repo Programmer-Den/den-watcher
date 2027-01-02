@@ -81,6 +81,7 @@ class SurveyTest {
         assertTrue(Survey.on)
         pass(1)
         assertFalse(Survey.on)
+        assertEquals(0, Survey.since)
         val scans = asked.size
         assertEquals((Survey.LENGTH_MILLIS / Survey.EVERY_MILLIS + 1).toInt(), scans)
         // Never a fifth within Android's 2 minutes.
@@ -102,6 +103,8 @@ class SurveyTest {
     @Test
     fun sendsEachNewScanAtOnce() {
         Survey.start(app)
+        assertTrue(Survey.since > 0)
+        assertEquals(Survey.since, Push.body(600, null, emptyList(), surveySince = Survey.since).getLong("surveySince"))
         results(true)
         assertEquals(1, recorded)
         assertTrue(Survey.sentAt > 0)

@@ -229,6 +229,24 @@ describe('the Wi-Fi coverage', () => {
     reply(floors([WAITING]));
   });
 
+  it('leaves out an answer from before a change', () => {
+    reply(floors([{ ...WAITING, state: 'failed' }]));
+    vi.advanceTimersByTime(SURVEY_REFRESH_MS);
+    const before = http.expectOne('/api/wifi/survey');
+    element
+      .querySelectorAll('g.point')[3]
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    fixture.detectChanges();
+    click('Delete the point');
+    http.expectOne({ method: 'DELETE', url: '/api/wifi/survey/points/9' }).flush(null);
+    reply();
+    before.flush({ floors: floors([{ ...WAITING, state: 'failed' }]) });
+    fixture.detectChanges();
+    expect(values()).not.toContain('!');
+    vi.advanceTimersByTime(SURVEY_REFRESH_MS);
+    reply();
+  });
+
   it('asks which phone is carried when there are several', () => {
     TestBed.inject(DeviceService).devices.update((d) => [
       ...d,

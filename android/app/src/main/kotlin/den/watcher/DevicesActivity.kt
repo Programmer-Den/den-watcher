@@ -160,6 +160,9 @@ class DevicesActivity : Activity() {
         if (!device.answering) {
             return getString(if (device.kind == "server") R.string.devices_no_answer else R.string.devices_not_in_use)
         }
+        if (device.loginRefused) {
+            return getString(R.string.devices_login_refused)
+        }
         return listOfNotNull(
             device.cpuPercent?.let { getString(R.string.devices_cpu, Math.round(it)) },
             device.memoryPercent?.let { getString(R.string.devices_memory, Math.round(it)) },

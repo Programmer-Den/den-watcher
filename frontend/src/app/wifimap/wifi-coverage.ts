@@ -2,7 +2,7 @@ import { formatDate } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
-import { Observable, catchError, of, retry, switchMap } from 'rxjs';
+import { Observable, catchError, filter, of, retry, switchMap } from 'rxjs';
 
 import {
   NetworkBox,
@@ -166,6 +166,8 @@ export class WifiCoverage {
   /** Whether the user is asked if the floor is to be deleted. */
   protected readonly deleting = signal(false);
   protected readonly busy = signal(false);
+  /** Counts up when a change is sent and when the hub has it, so an older answer is known. */
+  private changes = 0;
   /** What went wrong last, or ''. */
   protected readonly problem = signal('');
 
@@ -203,8 +205,13 @@ export class WifiCoverage {
       .subscribe((history) => this.history.set(history));
   }
 
+  /** Reads the floors; an answer from before a change is left out, as it would undo it on the page. */
   private read(): Observable<SurveyFloor[] | null> {
-    return this.metrics.survey().pipe(catchError(() => of(null)));
+    const changes = this.changes;
+    return this.metrics.survey().pipe(
+      catchError(() => of(null)),
+      filter(() => changes === this.changes),
+    );
   }
 
   private show(floors: SurveyFloor[] | null): void {
@@ -381,9 +388,11 @@ export class WifiCoverage {
   private change<T>(request: Observable<T>, done?: (answer: T) => void): void {
     this.busy.set(true);
     this.problem.set('');
+    this.changes++;
     request
       .pipe(
         switchMap((answer) => {
+          this.changes++;
           done?.(answer);
           return this.metrics.survey().pipe(
             retry({ count: READ_TRIES, delay: WAITING_REFRESH_MS }),
